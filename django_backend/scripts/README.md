@@ -548,7 +548,8 @@ CUDA 包。各輪 manifest 記錄所選 backend，仍不修改正式設定或模
 從 [官方 v1.9.1 Release](https://github.com/ggml-org/whisper.cpp/releases/tag/v1.9.1)
 取得 `whisper-cublas-12.4.0-bin-x64.zip`。安裝器固定校驗 archive SHA-256
 `106a2030eff8998e4ef320fe72e263a78449e9040386ee27c41ea80b001b601b`，
-只接受原有 large-v3 Q5_0 權重，不下載或替換模型。
+使用磁碟上的 large-v3 Q5_0 或 large-v3-turbo Q5_0 權重，不下載或替換模型。
+預設 `--model large-v3 --language ja`，語言可選 `ja`、`zh` 或 `en`，請與樣本一致。
 
 ```powershell
 .\.subtitle-venv\Scripts\python.exe scripts/setup_whisper_cuda.py --archive ABS_ZIP --data ABS_ENGINE_DATA --sample ABS_PCM_WAV --output ABS_NEW_DIAGNOSTIC_DIR
@@ -562,6 +563,20 @@ sample 為 1–300 秒已知含語音的 PCM16 mono 16kHz WAV。先在全新 out
 加 `--install` 才將驗證包複製到 DataDir 的獨立 `subtitle_tools/whisper-cuda/v1.9.1/Release`，
 既有目的地會拒絕覆蓋。CPU 目錄、模型與使用者字幕不變；部署的 ASRBackend=auto 才會選用。
 驗證與安裝也使用共用 GPU 鎖並等待現有模型自然釋放，從不強制卸載 Ollama 模型。
+
+若上述目錄已有通過驗證的 CUDA 包，改用 `--installed`，不需重新取得壓縮檔。
+下例使用中文語音驗證 turbo，並在成功後將驗證紀錄加入同一套執行環境。
+
+```powershell
+.\.subtitle-venv\Scripts\python.exe scripts/setup_whisper_cuda.py --installed --model large-v3-turbo --language zh --data ABS_ENGINE_DATA --sample ABS_PCM_WAV --output ABS_NEW_DIAGNOSTIC_DIR --install
+```
+
+腳本會核對既有主回條的版本、封存檔與執行檔雜湊，再核對所選模型的 SHA-256。
+推論須在日誌中證實 CUDA0、回傳指定語言，並通過非空字幕與時間戳檢查。
+每次需提供新的診斷目錄，內含樣本副本、日誌、原始 JSON 與本次驗證紀錄，請妥善保管。
+省略 `--install` 時僅輸出診斷資料。加上 `--install` 才會在既有 Release 下
+原子建立 `nassav-cuda-<模型 SHA-256>.json`，保留原有 `nassav-cuda.json`。
+同模型已有有效紀錄時沿用，衝突則停止且不覆寫。
 完整 60／300／1800 秒 A/B 仍需另用上述效能探針執行，短煙測不代替品質驗收。
 
 `uv run python scripts/benchmark_subtitles.py --audio AUDIO --output REPORT.json`

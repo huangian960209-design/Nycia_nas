@@ -106,12 +106,24 @@ Phase 5 沿用同一 `context-translations.sqlite3` 及兩欄 translations 表�
 `Subtitles.ASRBackend`／`NASSAV_ASR_BACKEND` 支援 `auto`（預設）、`cuda`、`cpu`。
 Auto 只使用有本機實測回條且逐檔 SHA-256 符合的 CUDA 包；初始化、顯存或執行失敗時
 記錄原因並在本次任務固定回退 CPU。CUDA 模式失敗即停止，CPU 模式維持原有執行包。
-取消與原生程序逾時不觸發 CPU 重跑。只有通過同一模型 SHA-256 驗證的 large-v3 Q5_0
-可使用本次 CUDA 回條；其他模型仍走明確備援或報錯，不偷偷換模型。
+取消與原生程序逾時不觸發 CPU 重跑。large-v3 Q5_0 與 large-v3-turbo Q5_0
+各自需要相符的模型 SHA-256 和實測紀錄。未通過驗證的權重仍走明確備援或報錯。
 
 `Subtitles.CudaRuntime`／`NASSAV_ASR_CUDA_RUNTIME` 可指定已驗證目錄；未指定時使用
 `DataDir/subtitle_tools/whisper-cuda/v1.9.1/Release`。其中必須有 `nassav-cuda.json`，
 記錄官方 archive 雜湊、模型雜湊、逐檔雜湊及真實推論回條。CPU 套件完整保留。
+若看到 `Model differs from the CUDA validation model`，請使用
+[CUDA 增量驗證](../scripts/README.md#官方-whisper-cuda-驗證與安裝)
+為已下載的模型執行語音測試。原有主回條繼續生效，其他模型逐一讀取同目錄下的
+`nassav-cuda-<模型 SHA-256>.json`。其執行包版本、封存檔與逐檔雜湊必須與主回條
+一致，且須有 CUDA0、語音樣本及非空字幕的驗證紀錄。
+
+驗收時選擇未辨識過的片段，確認 `quality_report.asr.setup.model_sha256`
+對應使用中的權重。檢查 `events` 內有 `device=cuda`、`evidence=using CUDA0 backend`
+及原生日誌提供的 `gpu_name`。比較速度時應排除原文及視窗快取命中，
+取 `performance.native[].wall_seconds` 量測 Whisper 程序的執行時間。
+自動語言偵測另有 CPU 步驟，若只比較語音轉寫，請指定相同來源語言。
+
 官方 CUDA 12.4 包在 SM 12.0 完成實測，但其編譯 ARCHS 沒有列出 120，不能宣稱包含
 原生 sm_120 cubin；首次相容執行可能有額外初始化成本。無需安裝 PyTorch 或 CUDA Toolkit。
 

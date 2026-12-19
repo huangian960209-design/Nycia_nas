@@ -91,6 +91,42 @@ def verified_runtime(directory):
     return root / "whisper-cli.exe", receipt
 
 
+def valid_model_receipt(receipt, primary, digest):
+    """Only accept a real speech probe for the very same verified native bundle."""
+    if not isinstance(receipt, dict):
+        return False
+    seconds = receipt.get("sample_seconds")
+    return (
+        receipt.get("schema") == 1
+        and receipt.get("validated") is True
+        and receipt.get("model_sha256") == digest
+        and receipt.get("files") == primary["files"]
+        and bool(primary.get("version"))
+        and receipt.get("version") == primary["version"]
+        and bool(re.fullmatch("[0-9a-f]{64}", str(primary.get("archive_sha256"))))
+        and receipt.get("archive_sha256") == primary["archive_sha256"]
+        and receipt.get("evidence") == "using CUDA0 backend"
+        and bool(re.fullmatch("[0-9a-f]{64}", str(receipt.get("sample_sha256"))))
+        and (type(seconds) is int or type(seconds) is float)
+        and 1 <= seconds <= 300
+        and type(receipt.get("cues")) is int
+        and receipt["cues"] > 0
+    )
+
+
+def validated_model(executable, primary, digest):
+    if digest == primary["model_sha256"]:
+        return True  # Original, single-model installations remain valid.
+    path = executable.with_name(f"nassav-cuda-{digest}.json")
+    try:
+        if path.resolve().parent != executable.parent or path.stat().st_size > 65536:
+            return False
+        receipt = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return valid_model_receipt(receipt, primary, digest)
+
+
 @contextmanager
 def gpu_lease(data, cancelled, *, timeout=120, clock=time.monotonic, sleep=time.sleep):
     """An OS lock is released on crashes; a stale file does not retain ownership."""
@@ -178,6 +214,7 @@ class ASRBackend(RecognitionBackend):
         self.reason = ""
         self.events = []
         self.model_digest = None
+        self.primary_receipt = {}
         self.cache_identity = None
         self.cuda_asset_seconds = 0.0
         self.cuda_asset_checks = 0
@@ -188,7 +225,9 @@ class ASRBackend(RecognitionBackend):
                 self.cuda, receipt = verified_runtime(
                     runtime or self.data / "subtitle_tools/whisper-cuda/v1.9.1/Release"
                 )
-                self.model_digest = receipt["model_sha256"]
+                if not re.fullmatch("[0-9a-f]{64}", str(receipt["model_sha256"])):
+                    raise ValueError("CUDA receipt is incomplete")
+                self.primary_receipt = receipt
                 self.cache_identity = receipt["files"]
             except (OSError, ValueError, KeyError) as exc:
                 self.cuda = None
@@ -200,7 +239,6 @@ class ASRBackend(RecognitionBackend):
                 LOG.warning("ASR Auto selected CPU: %s", self.reason, exc_info=True)
             finally:
                 self.cuda_asset_seconds += time.monotonic() - asset_began
-        self.checked_models = set()
         # All local data directories cooperate, including isolated diagnostics.
         self.lock_root = Path(
             os.environ.get("NYXIA_SUBTITLE_GPU_LOCK_DIR")
@@ -308,8 +346,11 @@ class ASRBackend(RecognitionBackend):
 
         engine._nassav_cached_asr = cached
 
-        def cpu(exe, model, work_dir, names, index, cancelled, **kwargs):
+        def cpu(event, exe, model, work_dir, names, index, cancelled, **kwargs):
+            self.events.append(event)
+            started = time.monotonic()
             result = original(exe, model, work_dir, names, index, cancelled, **kwargs)
+            event["native_seconds"] = round(time.monotonic() - started, 3)
             return [
                 dict(
                     payload, nassav_asr_runtime={"device": "cpu", "reason": self.reason}
@@ -335,27 +376,21 @@ class ASRBackend(RecognitionBackend):
             def check():
                 return bool(cancelled and cancelled())
 
-            if self.cuda is None:
-                self.events.append({"device": "cpu", "reason": self.reason})
-                return cpu(exe, model, work_dir, names, index, cancelled, **kwargs)
-            try:
-                model_path = Path(model)
-                stat = model_path.stat()
-                identity = (
-                    str(model_path.resolve()),
-                    stat.st_dev,
-                    stat.st_ino,
-                    stat.st_size,
-                    stat.st_mtime_ns,
-                    stat.st_ctime_ns,
-                )
-                if identity not in self.checked_models:
-                    from .assets import install_asset_digests
+            from .assets import install_asset_digests
 
-                    digest = install_asset_digests(engine).digest(model_path, cancelled)
-                    if digest != self.model_digest:
-                        raise ValueError("Model differs from the CUDA validation model")
-                    self.checked_models.add(identity)
+            # AssetDigests already caches only unchanged file identities. Never
+            # report the primary receipt's hash as the active model's digest.
+            self.model_digest = install_asset_digests(engine).digest(model, cancelled)
+            if self.cuda is None:
+                event = {"device": "cpu", "reason": self.reason}
+                return cpu(
+                    event, exe, model, work_dir, names, index, cancelled, **kwargs
+                )
+            try:
+                if not validated_model(
+                    self.cuda, self.primary_receipt, self.model_digest
+                ):
+                    raise ValueError("Model differs from the CUDA validation model")
                 began = time.monotonic()
                 if callback:
                     callback("waiting_gpu", None)
@@ -406,9 +441,11 @@ class ASRBackend(RecognitionBackend):
                         raise ValueError(
                             "Native runtime did not confirm CUDA0 execution"
                         )
+                    device = re.search(r"Device 0:\s*([^,\r\n]{1,120})", evidence)
                     self.events.append(
                         {
                             "device": "cuda",
+                            "gpu_name": device.group(1).strip() if device else None,
                             "wait_seconds": round(waited, 3),
                             "gpu_lock_wait_seconds": round(lock_waited, 6),
                             "vram_probe_wait_seconds": round(memory_waited, 6),
@@ -461,25 +498,25 @@ class ASRBackend(RecognitionBackend):
                         "CUDA ASR failed: " + self.reason
                     ) from exc
                 self.cuda = None  # One fallback per task; no repeated load/unload loop.
-                self.events.append(
-                    {
-                        "device": "cpu",
-                        "reason": self.reason,
-                        "diagnostic_id": diagnostic,
-                        "wait_seconds": round(
-                            waited
-                            if attempted
-                            else time.monotonic() - began
-                            if began is not None
-                            else 0,
-                            3,
-                        ),
-                    }
-                )
+                event = {
+                    "device": "cpu",
+                    "reason": self.reason,
+                    "diagnostic_id": diagnostic,
+                    "wait_seconds": round(
+                        waited
+                        if attempted
+                        else time.monotonic() - began
+                        if began is not None
+                        else 0,
+                        3,
+                    ),
+                }
                 # A failed native process may leave output JSON: never count it as new progress.
                 for name in names:
                     (Path(work_dir) / (name + ".json")).unlink(missing_ok=True)
-                return cpu(exe, model, work_dir, names, index, cancelled, **kwargs)
+                return cpu(
+                    event, exe, model, work_dir, names, index, cancelled, **kwargs
+                )
 
         engine._whisper_cli_batch_args = args
         engine._run_whisper_cli_batch = batch

@@ -82,7 +82,10 @@ def native(tmp_path, *, fail=None, gpu_evidence=True):
             if fail:
                 raise fail
             (Path(work) / f"batch-{index:05d}.log").write_text(
-                "using CUDA0 backend" if gpu_evidence else "CPU only"
+                "ggml_cuda_init:   Device 0: NVIDIA GeForce RTX 5060 Ti, compute capability 12.0\n"
+                "using CUDA0 backend"
+                if gpu_evidence
+                else "CPU only"
             )
         return [{"transcription": []} for _ in names]
 
@@ -169,6 +172,112 @@ def test_changed_model_rejected_before_inference(runtime, tmp_path):
     with pytest.raises(NativeError, match="Model differs"):
         invoke(engine, model, tmp_path)
     assert not calls
+
+
+def add_model_receipt(root, model, **overrides):
+    digest = hashlib.sha256(model.read_bytes()).hexdigest()
+    primary = root / "nassav-cuda.json"
+    base = json.loads(primary.read_text())
+    base.update(version="v1.9.1", archive_sha256="a" * 64)
+    primary.write_text(json.dumps(base))
+    receipt = dict(
+        base,
+        model_sha256=digest,
+        sample_sha256="b" * 64,
+        sample_seconds=12.5,
+        cues=3,
+        evidence="using CUDA0 backend",
+    )
+    receipt.update(overrides)
+    (root / f"nassav-cuda-{digest}.json").write_text(json.dumps(receipt))
+    return digest
+
+
+@pytest.mark.parametrize("mode", ["auto", "cuda"])
+def test_additional_model_uses_its_own_evidence_and_keeps_primary(
+    runtime, tmp_path, mode
+):
+    root, first = runtime
+    turbo = tmp_path / "turbo.bin"
+    turbo.write_bytes(b"turbo")
+    digest = add_model_receipt(root, turbo)
+    backend = ASRBackend(tmp_path, mode, str(root), memory=lambda: 4096)
+    engine, calls = native(tmp_path)
+    backend.install(engine)
+    for model in (turbo, first, turbo):
+        invoke(engine, model, tmp_path)
+        report = backend.report()
+        assert (
+            report["setup"]["model_sha256"]
+            == hashlib.sha256(model.read_bytes()).hexdigest()
+        )
+        assert report["events"][-1]["device"] == "cuda"
+        assert report["events"][-1]["gpu_name"] == "NVIDIA GeForce RTX 5060 Ti"
+        assert not report["fallback_reason"]
+    assert all("-ng" not in cmd for cmd in calls)
+    assert backend.report()["setup"]["model_sha256"] == digest
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"files": {}},
+        {"validated": False},
+        {"version": "other"},
+        {"archive_sha256": "0" * 64},
+        {"model_sha256": "c" * 64},
+        {"evidence": "CPU"},
+        {"sample_sha256": "bad"},
+        {"sample_seconds": 0},
+        {"cues": 0},
+        {"cues": True},
+        {"schema": 2},
+    ],
+)
+def test_invalid_extra_receipt_cannot_authorize_cuda(runtime, tmp_path, change):
+    root, _ = runtime
+    turbo = tmp_path / "turbo.bin"
+    turbo.write_bytes(b"turbo")
+    add_model_receipt(root, turbo, **change)
+    engine, calls = native(tmp_path)
+    ASRBackend(tmp_path, "cuda", str(root), memory=lambda: 4096).install(engine)
+    with pytest.raises(NativeError, match="Model differs"):
+        invoke(engine, turbo, tmp_path)
+    assert not calls
+
+
+def test_unvalidated_model_fallback_reports_actual_hash_and_cpu_duration(
+    runtime, tmp_path
+):
+    root, model = runtime
+    model.write_bytes(b"unvalidated")
+    backend = ASRBackend(tmp_path, "auto", str(root), memory=lambda: 4096)
+    engine, calls = native(tmp_path)
+    backend.install(engine)
+    invoke(engine, model, tmp_path)
+    assert calls[0][0] == "cpu.exe"
+    report = backend.report()
+    assert (
+        report["setup"]["model_sha256"]
+        == hashlib.sha256(model.read_bytes()).hexdigest()
+    )
+    assert report["events"][-1]["native_seconds"] >= 0
+
+
+def test_forced_cpu_records_the_same_model_without_cuda_validation(runtime, tmp_path):
+    _, model = runtime
+    backend = ASRBackend(tmp_path, "cpu")
+    engine, calls = native(tmp_path)
+    backend.install(engine)
+    invoke(engine, model, tmp_path)
+    report = backend.report()
+    assert (
+        report["setup"]["model_sha256"]
+        == hashlib.sha256(model.read_bytes()).hexdigest()
+    )
+    assert report["setup"]["cuda_asset_checks"] == 0
+    assert report["events"][-1]["native_seconds"] >= 0
+    assert "-ng" in calls[0]
 
 
 def test_fallback_report_does_not_disclose_private_paths(runtime, tmp_path):

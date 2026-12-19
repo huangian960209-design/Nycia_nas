@@ -53,7 +53,8 @@
   固定短中長樣本、隔離快取、GPU／token 回條及效能彙整，操作見 `scripts/README.md`。
   實測與限制見 `django_backend/doc/subtitle-phase12-report.md`。
 - Whisper CUDA 選擇／GPU 資源鎖：`subtitles/asr_backend.py`、`subtitles/runner.py`；
-  `scripts/setup_whisper_cuda.py` 驗證官方包後才安裝；`tests/test_subtitle_asr_backend.py`。
+  `scripts/setup_whisper_cuda.py` 驗證官方包，`--installed --model large-v3-turbo` 可為既有安裝追加模型驗證。
+  測試見 `tests/test_subtitle_asr_backend.py`、`tests/test_subtitle_cuda_setup.py`。
   模式與回退設定見 `django_backend/doc/subtitles.md`。
   驗收與回退紀錄見 `django_backend/doc/subtitle-cuda-report.md`。
 - 字幕模型生命週期：`subtitles/model_runtime.py`、`Subtitles.ModelLifecycle`；

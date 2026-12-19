@@ -176,7 +176,7 @@ function flushScrollChecks() {
       }
     }
   }
-  if (anyWake && trackedEngine) trackedEngine.wake()
+  if (anyWake) getGlassEngine()?.wake()
 }
 
 function handleSharedScroll(e: Event) {

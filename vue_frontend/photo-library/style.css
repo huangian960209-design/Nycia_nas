@@ -29,7 +29,7 @@
 }
 .photo-toolbar {
   position: sticky;
-  top: 0;
+  top: var(--photo-top-inset, 0px);
   z-index: 5;
   padding: 0 0 8px;
   margin-bottom: 8px;
@@ -315,7 +315,7 @@
   max-width: none;
   width: auto;
   min-width: 0;
-  padding-top: 0;
+  padding-top: var(--photo-top-inset, 0px);
   padding-left: 0;
   padding-right: 0;
 }
@@ -344,8 +344,17 @@
   display: flex;
   gap: 8px;
   overflow-x: auto;
+  overflow-y: hidden;
   min-width: 0;
   flex: 1;
+}
+/* Keep the glass halo out of the tag strip and the page's scrollable bounds. */
+.photo-categories .photo-button[data-glass-host],
+.photo-favorite[data-glass-host] {
+  overflow: clip;
+}
+.photo-categories .photo-button:focus-visible {
+  outline-offset: -2px;
 }
 .photo-categories .photo-button {
   white-space: nowrap;
@@ -431,7 +440,6 @@
   }
   .photo-toolbar {
     padding: 0 0 8px;
-    top: 48px;
     backdrop-filter: blur(12px);
   }
   .photo-tools {
@@ -447,9 +455,20 @@
   }
 }
 
-@media (max-width: 700px) {
+/* The initial and sticky positions must both clear the host's fixed controls. */
+@media (max-width: 767px) {
   #app .main-content:has(.photo-library) {
-    padding-top: 48px;
+    --photo-top-inset: calc(49px + env(safe-area-inset-top, 0px));
+  }
+}
+html[data-layout='mobile'] #app .main-content:has(.photo-library) {
+  --photo-top-inset: calc(49px + env(safe-area-inset-top, 0px));
+}
+@media (min-width: 768px) {
+  html.desktop-chrome-active:not([data-layout='mobile']):not(.desktop-chrome-hidden)
+    #app
+    .main-content:has(.photo-library) {
+    --photo-top-inset: var(--desktop-titlebar-height);
   }
 }
 

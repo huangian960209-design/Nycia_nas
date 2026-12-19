@@ -391,6 +391,13 @@
 .photo-popover {
   position: relative;
 }
+/* Keep the second row of controls accessible while the add menu is open. */
+.photo-search-row > .photo-popover {
+  position: static;
+}
+.photo-search-row .photo-popover-body {
+  top: 100%;
+}
 .photo-popover summary {
   display: flex;
   align-items: center;
@@ -447,6 +454,15 @@
   }
   .photo-popover summary {
     width: 36px;
+  }
+}
+@media (max-width: 420px) {
+  /* Align menus to the end of the entire row when a trigger is near the left edge. */
+  .photo-tools {
+    position: relative;
+  }
+  .photo-tools > .photo-popover {
+    position: static;
   }
 }
 @media (prefers-reduced-motion: reduce) {

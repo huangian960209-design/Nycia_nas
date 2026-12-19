@@ -520,7 +520,7 @@ export function createPhotoLibrary(host) {
                 searchQuery: query.value,
                 'onUpdate:searchQuery': search,
               }),
-              h('details', { class: 'photo-popover' }, [
+              h('details', { class: 'photo-popover', name: 'photo-toolbar' }, [
                 h('summary', { 'aria-label': '新增照片', title: '新增照片' }, icon('plus')),
                 h('div', { class: 'photo-popover-body' }, [
                   button(scanning.value ? '掃描中…' : '掃描下載資料夾', () => scan(), {
@@ -562,7 +562,7 @@ export function createPhotoLibrary(host) {
                 ),
               ]),
               h('div', { class: 'photo-tools' }, [
-                h('details', { class: 'photo-popover' }, [
+                h('details', { class: 'photo-popover', name: 'photo-toolbar' }, [
                   h('summary', { 'aria-label': '篩選照片', title: '篩選' }, icon('filter')),
                   h('div', { class: 'photo-popover-body' }, [
                     h('span', '標籤與相簿'),
@@ -586,7 +586,7 @@ export function createPhotoLibrary(host) {
                     ),
                   ]),
                 ]),
-                h('details', { class: 'photo-popover' }, [
+                h('details', { class: 'photo-popover', name: 'photo-toolbar' }, [
                   h('summary', { 'aria-label': '照片排序', title: '排序' }, icon('sort')),
                   h('div', { class: 'photo-popover-body' }, [
                     select(
@@ -602,7 +602,7 @@ export function createPhotoLibrary(host) {
                     ),
                   ]),
                 ]),
-                h('details', { class: 'photo-popover' }, [
+                h('details', { class: 'photo-popover', name: 'photo-toolbar' }, [
                   h('summary', { 'aria-label': '縮圖布局', title: '布局' }, icon('layout')),
                   h('div', { class: 'photo-popover-body' }, [
                     select(
@@ -617,7 +617,7 @@ export function createPhotoLibrary(host) {
                     ),
                   ]),
                 ]),
-                h('details', { class: 'photo-popover' }, [
+                h('details', { class: 'photo-popover', name: 'photo-toolbar' }, [
                   h('summary', { 'aria-label': '更多照片操作', title: '更多' }, icon('more')),
                   h('div', { class: 'photo-popover-body' }, [
                     h('p', { class: 'photo-muted' }, total.value + ' 張照片'),

@@ -109,6 +109,45 @@ test('losing a running context releases global handlers before a retry', async (
   assert.equal(getEventListeners(document.documentElement, 'pointerleave').length, 0)
 })
 
+test('an empty engine ignores pointer motion and wakes for a driver or a new surface', async (t) => {
+  const { api, tick, state, frames } = await setup(t)
+  state.ready = true
+  const ready = api.warmupGlassEngine()
+  await tick()
+  assert.equal(await ready, true)
+  const engine = api.getGlassEngine()
+  let steps = 0
+  const view = {
+    visible: false,
+    button: true,
+    step() {
+      steps++
+      return false
+    },
+  }
+  engine.add(view)
+  await tick()
+  assert.equal(steps, 1)
+  engine.remove(view)
+  await tick()
+  assert.equal(frames.length, 0)
+  window.dispatchEvent(Object.assign(new Event('pointermove'), { pointerType: 'mouse' }))
+  assert.equal(frames.length, 0)
+
+  let driven = 0
+  engine.drive(() => ++driven < 2)
+  await tick()
+  await tick()
+  assert.equal(driven, 2)
+  assert.equal(frames.length, 0)
+  engine.add(view)
+  await tick()
+  assert.equal(steps, 2)
+  engine.remove(view)
+  await tick()
+  assert.equal(frames.length, 0)
+})
+
 for (const parallel of [true, false]) {
   const signal = parallel ? 'KHR completion' : 'a WebGL2 fence'
   test(`glass waits for ${signal} before reading LINK_STATUS`, async (t) => {

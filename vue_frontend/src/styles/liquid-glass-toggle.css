@@ -104,20 +104,22 @@ html[data-nyxia-liquid-glass='on'] #app .sidebar .sidebar-body {
   overflow-x: hidden;
 }
 
-html[data-nyxia-liquid-glass='on'] .sidebar .glass-pick,
-html[data-nyxia-liquid-glass='on'] .sidebar .sliding-glass,
-html[data-nyxia-liquid-glass='on'] .app-sidebar .glass-pick,
-html[data-nyxia-liquid-glass='on'] .app-sidebar .sliding-glass,
-html[data-nyxia-liquid-glass='on'] .mobile-bottom-nav .glass-pick,
-html[data-nyxia-liquid-glass='on'] .mobile-bottom-nav .sliding-glass {
+html[data-nyxia-liquid-glass='on']
+  :is(.sidebar, .app-sidebar, .mobile-bottom-nav):has(
+    [data-glass-role='selectedGlass'][data-glass-ready]
+  )
+  :is(.glass-pick, .sliding-glass) {
   display: none !important;
 }
 
-html[data-nyxia-liquid-glass='on'] #app .sidebar .nav-item.active,
-html[data-nyxia-liquid-glass='on'] #app .sidebar .nav-item.router-link-exact-active,
-html[data-nyxia-liquid-glass='on'] .mobile-nav-item.active,
-html[data-nyxia-liquid-glass='on'] .mobile-nav-item.router-link-exact-active,
-html[data-nyxia-liquid-glass='on'] .tw-surface-overlay > button.font-semibold {
+html[data-nyxia-liquid-glass='on'] #app .sidebar .nav-item.active[data-glass-ready],
+html[data-nyxia-liquid-glass='on']
+  #app
+  .sidebar
+  .nav-item.router-link-exact-active[data-glass-ready],
+html[data-nyxia-liquid-glass='on'] .mobile-nav-item.active[data-glass-ready],
+html[data-nyxia-liquid-glass='on'] .mobile-nav-item.router-link-exact-active[data-glass-ready],
+html[data-nyxia-liquid-glass='on'] .tw-surface-overlay > button.font-semibold[data-glass-ready] {
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
@@ -208,18 +210,13 @@ html[data-nyxia-liquid-glass='on'] div[data-glass-role='searchCapsule'] {
   overflow: visible;
 }
 
-html[data-nyxia-liquid-glass='on'] div[data-glass-role='searchCapsule'] > input,
-html[data-nyxia-liquid-glass='on'] div[data-glass-role='searchCapsule'] > input.search-input {
+html[data-nyxia-liquid-glass='on'] div[data-glass-role='searchCapsule'][data-glass-ready] > input {
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
   border-radius: 9999px !important;
   min-height: 44px;
   color: var(--text-primary);
-}
-
-html[data-nyxia-liquid-glass='on'] div[data-glass-role='searchCapsule']:focus-within {
-  outline: none;
 }
 
 html[data-nyxia-liquid-glass='on']
@@ -394,6 +391,14 @@ html[data-nyxia-liquid-glass='on']
   color: var(--accent-primary);
   outline: 1px solid currentColor;
   outline-offset: -1px;
+}
+
+.nyxia-glass-toggle:focus-visible,
+html[data-nyxia-liquid-glass='on']
+  [data-glass-host][data-glass-role][data-glass-ready]:focus-visible,
+html[data-nyxia-liquid-glass='on'] div[data-glass-role='searchCapsule']:has(> input:focus-visible) {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
 }
 
 html[data-nyxia-liquid-glass='on'] .settings-sidebar,

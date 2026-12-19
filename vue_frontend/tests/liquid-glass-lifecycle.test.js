@@ -109,6 +109,23 @@ test('the global control survives Vue mounting and can disable glass', (t) => {
   assert.equal(toggle['aria-pressed'], 'false')
 })
 
+test('clearing preferences in another window restores the default without writing it back', (t) => {
+  const { win, doc } = environment(t)
+  let value = '0'
+  win.localStorage = {
+    getItem: () => value,
+    setItem: (_, next) => {
+      value = next
+    },
+  }
+  t.after(installLiquidGlassButtons({ win, doc, showToggle: false }))
+  assert.equal(win.__nyxiaLiquidGlass.isEnabled(), false)
+  value = null
+  win.dispatchEvent(Object.assign(new Event('storage'), { key: null }))
+  assert.equal(win.__nyxiaLiquidGlass.isEnabled(), true)
+  assert.equal(value, null)
+})
+
 test('blocked localStorage does not prevent setup, switching or teardown', (t) => {
   const { win, doc } = environment(t)
   Object.defineProperty(win, 'localStorage', {

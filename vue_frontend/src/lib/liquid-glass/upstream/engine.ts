@@ -3261,7 +3261,7 @@ async function createEngine(): Promise<GlassEngine | null> {
     if (turning.size || waiting) wake()
   }
   const wake = () => {
-    if (!raf && !dead) raf = requestAnimationFrame(frame)
+    if (!raf && !dead && (views.size || drivers.size)) raf = requestAnimationFrame(frame)
   }
   const invalidateAll = () => {
     for (const v of views) v.dirty = true

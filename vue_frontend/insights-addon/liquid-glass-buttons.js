@@ -219,6 +219,12 @@ export function installLiquidGlassButtons({
     }
     if (el.dataset.glassRole !== info.role) el.dataset.glassRole = info.role
     const handle = attachGlassSurface(el, resolveGlassPresetOptions(info.role))
+    // A failed canvas allocation returns an inert handle. Keep the original styles
+    // and leave this control eligible for the next refresh.
+    if (!el.hasAttribute('data-glass-host')) {
+      delete el.dataset.glassRole
+      return
+    }
     surfaces.set(el, { handle, role: info.role })
   }
 
@@ -246,6 +252,7 @@ export function installLiquidGlassButtons({
     // Read pass
     const evaluated = []
     const toRemove = []
+    const hidden = []
     for (const el of elements) {
       if (!(el instanceof HTMLElement) || !el.isConnected) {
         toRemove.push(el)
@@ -256,6 +263,10 @@ export function installLiquidGlassButtons({
         continue
       }
       const metrics = measureMetrics(el)
+      if (viewportObserver && (!metrics.width || !metrics.height)) {
+        hidden.push(el)
+        continue
+      }
       if (!isEligibleGlassButton(el, metrics)) {
         toRemove.push(el)
         continue
@@ -269,11 +280,14 @@ export function installLiquidGlassButtons({
     for (const el of toRemove) {
       untrackElement(el)
     }
+    // Keep observing controls inside v-show panels until they have a layout box again.
+    for (const el of hidden) {
+      pendingQueue.delete(el)
+      detachSurface(el)
+      tracked.get(el).inViewport = false
+    }
 
     for (const { el, role, priority, onScreen } of evaluated) {
-      if (el.dataset.glassRole !== role) {
-        el.dataset.glassRole = role
-      }
       const info = tracked.get(el)
       if (info) {
         info.role = role
@@ -282,10 +296,7 @@ export function installLiquidGlassButtons({
         info.onScreen = onScreen
       }
       const existing = surfaces.get(el)
-      if (existing && existing.role !== role) {
-        detachEntry(el, existing)
-        surfaces.delete(el)
-      }
+      if (existing && existing.role !== role) detachSurface(el)
       enqueueVisible(el)
     }
 
@@ -303,11 +314,10 @@ export function installLiquidGlassButtons({
             for (const rec of records) {
               const el = rec.target
               const info = tracked.get(el)
-              if (!info) continue
+              if (!info || info.inViewport === rec.isIntersecting) continue
               info.inViewport = rec.isIntersecting
               if (rec.isIntersecting) {
-                if (info.role) enqueueVisible(el)
-                else entering.push(el)
+                entering.push(el)
               } else {
                 pendingQueue.delete(el)
               }
@@ -351,20 +361,7 @@ export function installLiquidGlassButtons({
       if (attachedThisFrame >= limit) break
       if (attachedThisFrame > 0 && performance.now() - start >= ATTACH_BUDGET_MS) break
 
-      pendingQueue.delete(el)
-
-      const existing = surfaces.get(el)
-      if (existing) {
-        if (existing.role === info.role) continue
-        detachEntry(el, existing)
-        surfaces.delete(el)
-      }
-
-      if (el.dataset.glassRole !== info.role) {
-        el.dataset.glassRole = info.role
-      }
-      const handle = attachGlassSurface(el, resolveGlassPresetOptions(info.role))
-      surfaces.set(el, { handle, role: info.role })
+      attachNow(el, info)
       attachedThisFrame += 1
     }
 
@@ -460,7 +457,13 @@ export function installLiquidGlassButtons({
         let inView = !viewportObserver
         if (viewportObserver) {
           const rect = el.getBoundingClientRect()
-          inView = rect.bottom >= -160 && rect.top <= viewportHeight + 160
+          inView =
+            rect.width > 0 &&
+            rect.height > 0 &&
+            rect.right > 0 &&
+            rect.left < win.innerWidth &&
+            rect.bottom >= -160 &&
+            rect.top <= viewportHeight + 160
         }
         tracked.set(el, { role: null, priority: 1, inViewport: inView })
         if (viewportObserver) viewportObserver.observe(el)
@@ -532,7 +535,7 @@ export function installLiquidGlassButtons({
   if (toggleUi) syncToggleUi = toggleUi.syncLabel
 
   const onStorage = (event) => {
-    if (event.key === LIQUID_GLASS_STORAGE_KEY) {
+    if (event.key === LIQUID_GLASS_STORAGE_KEY || event.key === null) {
       applyEnabled(readGlassToggleStorage(storage), { persist: false })
     }
   }
@@ -587,8 +590,22 @@ export function installLiquidGlassButtons({
           for (const { handle } of surfaces.values()) handle.invalidateBackdrop()
         } else if (rec.attributeName === 'open' || rec.attributeName === 'hidden') {
           dirtySubtrees.add(rec.target)
-        } else if (rec.target instanceof HTMLElement) dirtyElements.add(rec.target)
+        } else if (rec.target instanceof HTMLElement) {
+          dirtyElements.add(rec.target)
+          // Search and rating capsules depend on selectors matching a direct child.
+          const parent = rec.target.parentElement
+          if (
+            parent?.tagName === 'DIV' &&
+            (rec.target.tagName === 'INPUT' ||
+              (rec.target.tagName === 'BUTTON' && rec.attributeName === 'title'))
+          ) {
+            dirtyElements.add(parent)
+          }
+        }
       } else if (rec.type === 'childList') {
+        if (rec.removedNodes.length && rec.target.tagName === 'DIV' && tracked.has(rec.target)) {
+          dirtyElements.add(rec.target)
+        }
         for (const n of rec.removedNodes) detachSubtree(n)
         for (const n of rec.addedNodes) {
           if (n instanceof HTMLElement) dirtySubtrees.add(n)
@@ -621,6 +638,9 @@ export function installLiquidGlassButtons({
       'aria-pressed',
       'hidden',
       'open',
+      'placeholder',
+      'type',
+      'title',
       'data-liquid-glass',
     ],
   })

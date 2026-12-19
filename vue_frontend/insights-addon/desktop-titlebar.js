@@ -42,8 +42,6 @@ export function installDesktopTitlebar({ router, win = window, doc = document } 
   } catch {
     sidebarCollapsed = false
   }
-  root.classList.toggle('desktop-sidebar-collapsed', sidebarCollapsed)
-
   const header = doc.createElement('header')
   header.id = 'nyxia-desktop-titlebar'
   header.className = 'desktop-titlebar'
@@ -118,6 +116,8 @@ export function installDesktopTitlebar({ router, win = window, doc = document } 
       windowState.fullscreen || windowState.borderless || doc.fullscreenElement
     )
     root.classList.toggle('desktop-chrome-hidden', hidden)
+    // The sidebar hosts the glass switch when the titlebar and its expand button disappear.
+    root.classList.toggle('desktop-sidebar-collapsed', sidebarCollapsed && !hidden)
     if (hidden) closeMenus()
   }
 
@@ -244,7 +244,7 @@ export function installDesktopTitlebar({ router, win = window, doc = document } 
   }
   const onSidebarToggle = () => {
     sidebarCollapsed = !sidebarCollapsed
-    root.classList.toggle('desktop-sidebar-collapsed', sidebarCollapsed)
+    syncChromeVisibility()
     try {
       win.localStorage?.setItem(SIDEBAR_COLLAPSED_KEY, sidebarCollapsed ? '1' : '0')
     } catch {

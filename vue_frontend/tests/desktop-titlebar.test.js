@@ -366,3 +366,17 @@ test('mounts desktop titlebar, syncs theme, handles controls, fullscreen hiding,
   assert.equal(env.root.classList.contains('desktop-chrome-active'), false)
   assert.equal(env.root.classList.contains('desktop-sidebar-collapsed'), false)
 })
+
+test('hidden window controls leave the sidebar available without changing the saved preference', (t) => {
+  const env = createEnvironment({ withDesktop: true })
+  t.after(installDesktopTitlebar({ router: env.router, win: env.win, doc: env.doc }))
+  const button = env.body.children[0].querySelector('[data-tb="sidebar-toggle"]')
+  button.dispatchEvent({ type: 'click' })
+  for (const mode of ['borderless', 'fullscreen']) {
+    env.emitWindowState({ available: true, [mode]: true })
+    assert.equal(env.root.classList.contains('desktop-sidebar-collapsed'), false, mode)
+    assert.equal(env.storage.get('nyxia.desktopSidebarCollapsed'), '1')
+    env.emitWindowState({ available: true, borderless: false, fullscreen: false })
+    assert.equal(env.root.classList.contains('desktop-sidebar-collapsed'), true)
+  }
+})

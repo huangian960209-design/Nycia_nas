@@ -12,6 +12,8 @@
 
 Keep the optional `GlassView.host` when updating the renderer. Nyxia places each oversized canvas inside a clipped decorative viewport. Hit testing and press animations still target the actual control.
 
+The shared renderer stays available when glass is switched off. Its `wake()` schedules frames only while a surface or an external animation driver is registered. Adding either resumes rendering.
+
 Nyxia keeps the original shader sources, physics springs, rendering logic, and `dom-snapshot.ts`. When updating `engine.ts`, preserve the asynchronous startup patch and run `node --test tests/liquid-glass-engine.test.js` from `vue_frontend/`.
 
 The button installer calls `warmupGlassEngine()` before attaching surfaces. Concurrent calls share the same promise. While the main program links, the page keeps its CSS controls. The renderer checks `KHR_parallel_shader_compile` once per frame before reading `LINK_STATUS`. On WebGL2 drivers without that extension, a fence with a zero-timeout poll lets the GPU process queued commands first.

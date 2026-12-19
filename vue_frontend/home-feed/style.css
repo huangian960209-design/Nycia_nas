@@ -270,6 +270,19 @@ html[data-layout=mobile] .home-feed-layout.is-scrolled .home-feed-top { top: cal
  .home-feed-top, .home-feed-layout.is-scrolled .home-feed-top { top: calc(49px + env(safe-area-inset-top, 0px)); }
  .home-feed-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+@media (max-width: 360px) {
+  .home-feed-top,
+  .home-feed-layout.is-scrolled .home-feed-top {
+    padding-inline: 4px;
+  }
+  .home-feed-tabs {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .home-feed-tabs button {
+    padding-inline: 2px;
+  }
+}
 html[data-layout=mobile] .home-feed-top, html[data-layout=mobile] .home-feed-layout.is-scrolled .home-feed-top { top: calc(49px + env(safe-area-inset-top, 0px)); }
 @media (hover: none) { .home-feed-media-quick { opacity: 1; } }
 /* V5 fixed geometry: loading and fit changes never alter the media height. */

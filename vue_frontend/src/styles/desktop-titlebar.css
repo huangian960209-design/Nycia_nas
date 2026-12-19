@@ -234,6 +234,7 @@ html.desktop-chrome-active {
 
   html.desktop-chrome-active:not([data-layout='mobile']).desktop-sidebar-collapsed #app .sidebar {
     transform: translateX(calc(-100% - var(--sidebar-gap) * 2));
+    visibility: hidden;
     opacity: 0;
     pointer-events: none;
   }

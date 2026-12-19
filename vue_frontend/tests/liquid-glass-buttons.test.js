@@ -376,8 +376,16 @@ test('independent favorite toggles stay eligible in both states', () => {
   }
 })
 
+test('account switcher pills preserve the active account highlight', () => {
+  const pill = mockElement({
+    matchedSelectors: ['button', '.nyxia-auth-pill', '.nyxia-auth-pill--active'],
+  })
+  assert.equal(isEligibleGlassButton(pill), false)
+})
+
 test('destructive actions keep their warning colors, including dangerous confirmations', () => {
   for (const selectors of [
+    ['.nyxia-btn-danger'],
     ['.photo-danger'],
     ['.confirm-btn', '.is-danger', '.confirm-btn.is-danger'],
     ['.text-accent-danger'],

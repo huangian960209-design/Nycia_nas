@@ -14,6 +14,7 @@ export {
 
 export {
   getGlassEngine,
+  warmupGlassEngine,
   onGlassTempo,
   setGlassTempo,
   tempoOf,

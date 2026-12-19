@@ -109,21 +109,19 @@ export type GlassDiagnostics = {
 
 const diagnostics = {
   engineInitCount: 0,
-  webglContextCount: 0,
   refractionPaints: 0,
   reflectionPaints: 0,
   attachCount: 0,
   detachCount: 0,
 }
 
-let trackedEngine: ReturnType<typeof getGlassEngine> = null
+const trackedEngines = new WeakSet<NonNullable<ReturnType<typeof getGlassEngine>>>()
 
 function acquireSharedEngine(): ReturnType<typeof getGlassEngine> {
   const eng = getGlassEngine()
-  if (eng && eng !== trackedEngine) {
-    trackedEngine = eng
+  if (eng && !trackedEngines.has(eng)) {
+    trackedEngines.add(eng)
     diagnostics.engineInitCount += 1
-    diagnostics.webglContextCount = 1
   }
   return eng
 }
@@ -273,6 +271,7 @@ export function getGlassDiagnostics(): GlassDiagnostics {
   }
   return {
     ...diagnostics,
+    webglContextCount: getGlassEngine() ? 1 : 0,
     activeSurfaceCount: sharedEntries.size,
     visibleSurfaceCount,
   }
@@ -328,6 +327,15 @@ export function ensureGlassStyles(): void {
   style.id = STYLE_ELEMENT_ID
   style.textContent = GLASS_CSS
   document.head.appendChild(style)
+}
+
+// With no painted ancestor (notably in transparent iframes), the engine returns
+// a black/white keyword based on the browser's color scheme. The host can be
+// using a different theme. Painted ancestors return a computed CSS color.
+export function glassBackdropColor(parent: Element | null): string {
+  const color = surfaceColorOf(parent)
+  if (!parent || (color !== 'white' && color !== 'black')) return color
+  return getComputedStyle(parent).getPropertyValue('--bg-primary').trim() || color
 }
 
 export function attachGlassSurface(
@@ -675,7 +683,7 @@ export function attachGlassSurface(
               ? -Math.max(0, -w / 2 - (buds[0].x - buds[0].r))
               : Math.max(0, buds[0].x + buds[0].r - w / 2)
         if (hasDroplet !== had) engine.wake()
-        const s = engine.resolveColor(surfaceColorOf(host.parentElement))
+        const s = engine.resolveColor(glassBackdropColor(host.parentElement))
         surface = [s[0], s[1], s[2]]
         if (clear) {
           const o = tune.optics
@@ -1299,6 +1307,11 @@ export function attachGlassSurface(
   host.addEventListener('glass-measure', dirty)
 
   const mo = new MutationObserver((records) => {
+    // Vue can replace all child nodes when a button's plain text changes.
+    // Keep the existing canvas (and its rendering context) attached to the host.
+    if (canvas.parentElement !== host && host.isConnected) {
+      host.prepend(canvas)
+    }
     const meaningful = records.some((r) => {
       if (r.type === 'attributes') {
         return !r.attributeName?.startsWith('data-glass-')

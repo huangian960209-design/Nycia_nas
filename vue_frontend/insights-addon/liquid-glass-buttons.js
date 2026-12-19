@@ -3,6 +3,7 @@ import {
   ensureGlassStyles,
   getGlassDiagnostics,
   resolveGlassPresetOptions,
+  warmupGlassEngine,
 } from '../src/lib/liquid-glass/index.ts'
 import {
   classifyGlassSurfaceRole,
@@ -38,18 +39,25 @@ function createToggleButton(doc, initialEnabled, onToggle) {
     </svg>
     <span class="nyxia-glass-toggle-label"></span>
   `
-  const syncLabel = (enabled) => {
+  const syncLabel = (enabled, unavailable = false) => {
     button.setAttribute('aria-pressed', String(enabled))
-    button.title = enabled
-      ? '液態玻璃按鈕：開啟（點擊切回原 UI）'
-      : '液態玻璃按鈕：關閉（點擊開啟）'
+    button.title = unavailable
+      ? '液態玻璃暫時無法使用，已保留原有介面。點擊關閉此偏好。'
+      : enabled
+        ? '液態玻璃按鈕：開啟（點擊切回原 UI）'
+        : '液態玻璃按鈕：關閉（點擊開啟）'
     const label = button.querySelector('.nyxia-glass-toggle-label')
-    if (label) label.textContent = enabled ? '玻璃按鈕：開' : '玻璃按鈕：關'
+    if (label)
+      label.textContent = unavailable
+        ? '玻璃暫時無法使用'
+        : enabled
+          ? '玻璃按鈕：開'
+          : '玻璃按鈕：關'
   }
   syncLabel(initialEnabled)
   button.addEventListener('click', onToggle)
-  const mountRoot = doc.getElementById('app') || doc.body
-  mountRoot.appendChild(button)
+  // The sidebar host mounts Vue after installing this addon, replacing #app's children.
+  doc.body.appendChild(button)
   return { button, syncLabel }
 }
 
@@ -96,8 +104,16 @@ export function installLiquidGlassButtons({
   showToggle = true,
 } = {}) {
   ensureGlassStyles()
-  let enabled = readGlassToggleStorage(win.localStorage)
-  doc.documentElement.dataset.nyxiaLiquidGlass = enabled ? 'on' : 'off'
+  let storage
+  try {
+    storage = win.localStorage
+  } catch {
+    // Accessing the property itself can throw in a storage-restricted frame.
+  }
+  let enabled = readGlassToggleStorage(storage)
+  let active = false
+  let activation = 0
+  doc.documentElement.dataset.nyxiaLiquidGlass = 'off'
 
   const surfaces = new Map()
   const tracked = new Map()
@@ -108,9 +124,7 @@ export function installLiquidGlassButtons({
   let needsFullScan = true
   let syncRafId = 0
   let queueRafId = 0
-  let routeRaf1 = 0
-  let routeRaf2 = 0
-  let mutationTimer = 0
+  let resizeRafId = 0
   let stopped = false
   let lastInteractionAt = 0
 
@@ -154,17 +168,9 @@ export function installLiquidGlassButtons({
       cancelAnimationFrame(queueRafId)
       queueRafId = 0
     }
-    if (routeRaf1) {
-      cancelAnimationFrame(routeRaf1)
-      routeRaf1 = 0
-    }
-    if (routeRaf2) {
-      cancelAnimationFrame(routeRaf2)
-      routeRaf2 = 0
-    }
-    if (mutationTimer) {
-      clearTimeout(mutationTimer)
-      mutationTimer = 0
+    if (resizeRafId) {
+      cancelAnimationFrame(resizeRafId)
+      resizeRafId = 0
     }
   }
 
@@ -461,7 +467,7 @@ export function installLiquidGlassButtons({
   }
 
   const scheduleSync = () => {
-    if (stopped || syncRafId) return
+    if (stopped || !active || syncRafId) return
     syncRafId = -1
     // A microtask runs before the browser paints, so new controls get glass in their first frame.
     queueMicrotask(() => {
@@ -476,15 +482,33 @@ export function installLiquidGlassButtons({
   }
 
   let syncToggleUi = () => {}
+  const deactivate = () => {
+    active = false
+    doc.documentElement.dataset.nyxiaLiquidGlass = 'off'
+    detachAll()
+    syncToggleUi(enabled, enabled)
+  }
+
+  const activate = async () => {
+    const current = ++activation
+    // Keep the normal UI until the shared renderer can actually draw.
+    const ready = await warmupGlassEngine()
+    if (stopped || current !== activation || !enabled) return
+    if (!ready) return deactivate()
+    active = true
+    doc.documentElement.dataset.nyxiaLiquidGlass = 'on'
+    refreshAll()
+  }
+
   const applyEnabled = (next, { persist = true } = {}) => {
     const target = Boolean(next)
     if (target === enabled) return enabled
     enabled = target
-    doc.documentElement.dataset.nyxiaLiquidGlass = enabled ? 'on' : 'off'
-    if (persist) writeGlassToggleStorage(win.localStorage, enabled)
-    syncToggleUi(enabled)
-    if (!enabled) detachAll()
-    else refreshAll()
+    if (persist) writeGlassToggleStorage(storage, enabled)
+    if (enabled) {
+      syncToggleUi(true)
+      void activate()
+    } else deactivate()
     return enabled
   }
 
@@ -496,10 +520,21 @@ export function installLiquidGlassButtons({
 
   const onStorage = (event) => {
     if (event.key === LIQUID_GLASS_STORAGE_KEY) {
-      applyEnabled(readGlassToggleStorage(win.localStorage), { persist: false })
+      applyEnabled(readGlassToggleStorage(storage), { persist: false })
     }
   }
   win.addEventListener('storage', onStorage)
+  win.addEventListener('nyxia:glass-context-lost', deactivate)
+
+  // CSS breakpoints can reveal previously zero-sized controls without a DOM mutation.
+  const onResize = () => {
+    if (!active || resizeRafId) return
+    resizeRafId = requestAnimationFrame(() => {
+      resizeRafId = 0
+      refreshAll()
+    })
+  }
+  win.addEventListener('resize', onResize)
 
   const markInteraction = () => {
     lastInteractionAt = performance.now()
@@ -519,13 +554,17 @@ export function installLiquidGlassButtons({
   }
 
   const observer = new MutationObserver((records) => {
-    if (!enabled || stopped) return
+    if (!active || stopped) return
     let hasMeaningful = false
     for (const rec of records) {
       if (isGlassSelfMutation(rec)) continue
       hasMeaningful = true
       if (rec.type === 'attributes') {
-        if (rec.target instanceof HTMLElement) dirtyElements.add(rec.target)
+        if (rec.target === doc.body && rec.attributeName === 'class') {
+          for (const { handle } of surfaces.values()) handle.invalidateBackdrop()
+        } else if (rec.attributeName === 'open' || rec.attributeName === 'hidden') {
+          dirtySubtrees.add(rec.target)
+        } else if (rec.target instanceof HTMLElement) dirtyElements.add(rec.target)
       } else if (rec.type === 'childList') {
         for (const n of rec.removedNodes) detachSubtree(n)
         for (const n of rec.addedNodes) {
@@ -551,6 +590,8 @@ export function installLiquidGlassButtons({
       'aria-checked',
       'aria-expanded',
       'aria-pressed',
+      'hidden',
+      'open',
       'data-liquid-glass',
     ],
   })
@@ -582,6 +623,7 @@ export function installLiquidGlassButtons({
       const diag = getGlassDiagnostics()
       return {
         enabled,
+        active,
         activeSurfaces: surfaces.size,
         trackedElements: tracked.size,
         queuedAttachments: pendingQueue.size,
@@ -593,7 +635,7 @@ export function installLiquidGlassButtons({
     },
   }
 
-  refreshAll()
+  if (enabled) void activate()
 
   return () => {
     stopped = true
@@ -601,6 +643,8 @@ export function installLiquidGlassButtons({
     observer.disconnect()
     viewportObserver?.disconnect()
     win.removeEventListener('storage', onStorage)
+    win.removeEventListener('nyxia:glass-context-lost', deactivate)
+    win.removeEventListener('resize', onResize)
     win.removeEventListener('pointerdown', markInteraction, { capture: true })
     win.removeEventListener('keydown', markInteraction, { capture: true })
     win.removeEventListener('scroll', markInteraction, { capture: true })

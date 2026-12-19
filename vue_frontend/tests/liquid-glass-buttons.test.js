@@ -349,6 +349,55 @@ test('isEligibleGlassButton excludes unselected tabs/navs, task rows, titlebar, 
   assert.ok(EXCLUDED_SELF_SELECTOR.includes('.collection-card'))
 })
 
+for (const [control, active] of [
+  ['.photo-categories button', '[aria-pressed="true"]'],
+  ['.nyxia-preset-btn', '.is-active'],
+  ['.remote-tabs button', '[aria-current="page"]'],
+  ['.remote-steps button', '[aria-current="step"]'],
+  ['.dictionary-filters button', '[aria-pressed="true"]'],
+  ['.dictionary-person', '[aria-pressed="true"]'],
+]) {
+  test(`only the active ${control} gets selected glass`, () => {
+    const inactive = mockElement({ matchedSelectors: ['button', control] })
+    const selected = mockElement({
+      matchedSelectors: ['button', control, active, control + active],
+    })
+    assert.equal(isEligibleGlassButton(inactive), false)
+    assert.equal(isEligibleGlassButton(selected), true)
+    assert.equal(classifyGlassSurfaceRole(selected), 'selectedGlass')
+  })
+}
+
+test('independent favorite toggles stay eligible in both states', () => {
+  for (const state of ['[aria-pressed="true"]', '[aria-pressed="false"]']) {
+    const favorite = mockElement({ matchedSelectors: ['button', '.photo-favorite', state] })
+    assert.equal(isEligibleGlassButton(favorite), true)
+    assert.equal(classifyGlassSurfaceRole(favorite), 'clearAction')
+  }
+})
+
+test('destructive actions keep their warning colors, including dangerous confirmations', () => {
+  for (const selectors of [
+    ['.photo-danger'],
+    ['.confirm-btn', '.is-danger', '.confirm-btn.is-danger'],
+    ['.text-accent-danger'],
+    ['.bg-accent-danger'],
+    ['[class~="bg-[var(--accent-danger)]"]'],
+    ['.tw-btn-danger'],
+    ['.tw-btn-settings-danger-soft'],
+    ['.tw-cookie-btn-delete'],
+    ['.dictionary-delete'],
+    ['.subtitle-version-delete'],
+  ]) {
+    const button = mockElement({ matchedSelectors: ['button', ...selectors] })
+    assert.equal(isEligibleGlassButton(button), false, selectors.join(' '))
+  }
+
+  const confirm = mockElement({ matchedSelectors: ['button', '.confirm-btn', '.is-info'] })
+  assert.equal(isEligibleGlassButton(confirm), true)
+  assert.equal(classifyGlassSurfaceRole(confirm), 'brandTinted')
+})
+
 test('classifyGlassSurfaceRole maps site-wide controls to frozen baseline roles', () => {
   assert.equal(
     classifyGlassSurfaceRole(mockElement({ matchedSelectors: ['.home-feed-add'] })),

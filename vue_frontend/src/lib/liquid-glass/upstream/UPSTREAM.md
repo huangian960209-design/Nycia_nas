@@ -3,17 +3,21 @@
 - **Repository**: <https://github.com/bilalgursen/liquid-glass>
 - **Commit SHA**: `ce60ac1563d41a28db965233eeb793e6608b7774`
 - **License**: MIT (see [LICENSE](./LICENSE))
-- **Files vendored verbatim**:
+- **Vendored files**
   - `engine.ts` (`src/components/liquid-glass/engine.ts`)
   - `dom-snapshot.ts` (`src/components/liquid-glass/dom-snapshot.ts`)
   - `LICENSE` (`LICENSE`)
 
-## Verbatim Policy
+## Local initialization changes
 
-Per upstream guidance, `engine.ts` and `dom-snapshot.ts` are copied verbatim without modifying shader constants, physics springs, or rendering logic.
+Nyxia keeps the original shader sources, physics springs, rendering logic, and `dom-snapshot.ts`. When updating `engine.ts`, preserve the asynchronous startup patch and run `node --test tests/liquid-glass-engine.test.js` from `vue_frontend/`.
+
+The button installer calls `warmupGlassEngine()` before attaching surfaces. Concurrent calls share the same promise. While the main program links, the page keeps its CSS controls. The renderer checks `KHR_parallel_shader_compile` once per frame before reading `LINK_STATUS`. On WebGL2 drivers without that extension, a fence with a zero-timeout poll lets the GPU process queued commands first.
+
+`getGlassEngine()` only returns the initialized renderer. The installer can retain CSS controls if WebGL2 is unavailable, the context is lost during startup, linking fails, or compilation is still pending after 30 seconds. A lost renderer clears the shared reference so a subsequent warmup can create a new context.
 
 ## Why Only `engine.ts` and `dom-snapshot.ts` Are Vendored
 
 Nyxia's official runtime frontend (`vue_frontend/scripts/current-frontend.mjs`) runs Vue 3 (`3.4.21`) + Vite 5 + Tailwind CSS v4 (`4.1.18`) on a preserved compiled sidebar host with incremental addon modules (`vue_frontend/insights-addon/`), rather than React 19 + `@ui-sdk/react`.
 
-Because `engine.ts` (shared single-context WebGL2 renderer) and `dom-snapshot.ts` (DOM-to-texture backdrop painter) have zero framework dependencies, Nyxia vendors them verbatim and wraps them in a thin framework-agnostic DOM adapter (`../layer.ts`) modeled directly after upstream `glass-layer.tsx`.
+Both `engine.ts` (the shared WebGL2 renderer) and `dom-snapshot.ts` (the DOM-to-texture backdrop painter) have zero framework dependencies. Nyxia wraps them in a framework-agnostic DOM adapter (`../layer.ts`) modeled on upstream `glass-layer.tsx`.

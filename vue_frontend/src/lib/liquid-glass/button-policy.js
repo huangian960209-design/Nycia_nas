@@ -40,6 +40,17 @@ export const EXCLUDED_ANCESTOR_SELECTOR = [
 
 export const EXCLUDED_SELF_SELECTOR = [
   '[data-liquid-glass="off"]',
+  // Ready glass clears the host background and border, including warning colors.
+  '.confirm-btn.is-danger',
+  '.photo-danger',
+  '.text-accent-danger',
+  '.bg-accent-danger',
+  '[class~="bg-[var(--accent-danger)]"]',
+  '.tw-btn-danger',
+  '.tw-btn-settings-danger-soft',
+  '.tw-cookie-btn-delete',
+  '.dictionary-delete',
+  '.subtitle-version-delete',
   '.nyxia-color-swatch',
   '.nyxia-switch',
   '.settings-choice-card',
@@ -82,6 +93,16 @@ export const EXCLUDED_SELF_SELECTOR = [
 export const PRIMARY_ACCENT_SELECTOR =
   '.home-feed-add, .btn-primary, .tw-btn-primary, .tw-btn-primary-elevated, .confirm-btn, button[type="submit"]'
 
+// Only one option carries the selection in these groups. Independent toggles
+// (e.g. favorites) also use aria-pressed and stay eligible in both states.
+const PRESSED_CHOICES = [
+  '.nyxia-segmented-btn',
+  '.photo-categories button',
+  '.dictionary-filters button',
+  '.dictionary-person',
+]
+const PRESSED_CHOICE_SELECTOR = PRESSED_CHOICES.join(', ')
+
 export const SELECTED_GLASS_SELECTOR = [
   '[aria-selected="true"]',
   '[aria-current="page"]',
@@ -91,7 +112,9 @@ export const SELECTED_GLASS_SELECTOR = [
   '.mobile-nav-item.active',
   '.mobile-nav-item.router-link-exact-active',
   '.tw-surface-overlay > button.font-semibold',
-  '.nyxia-segmented-btn[aria-pressed="true"]',
+  ...PRESSED_CHOICES.map((selector) => `${selector}[aria-pressed="true"]`),
+  '.nyxia-preset-btn.is-active',
+  '.remote-steps button[aria-current="step"]',
   'nav[aria-label="分類子頁"] button.text-accent-primary',
   '.tab-btn.active',
   '.active-page',
@@ -133,7 +156,13 @@ function isUnselectedTabOrNav(el) {
   if (el.matches('[role="tab"]') && !el.matches('[aria-selected="true"]')) {
     return true
   }
-  if (el.matches('nav[aria-label="洞察分類"] button') && !el.matches('[aria-current="page"]')) {
+  if (
+    el.matches('nav[aria-label="洞察分類"] button, .remote-tabs button') &&
+    !el.matches('[aria-current="page"]')
+  ) {
+    return true
+  }
+  if (el.matches('.remote-steps button') && !el.matches('[aria-current="step"]')) {
     return true
   }
   if (
@@ -157,7 +186,10 @@ function isUnselectedTabOrNav(el) {
   if (el.matches('.settings-nav-item') && !el.matches('.active, [aria-current="page"]')) {
     return true
   }
-  if (el.matches('.nyxia-segmented-btn') && !el.matches('[aria-pressed="true"]')) {
+  if (el.matches(PRESSED_CHOICE_SELECTOR) && !el.matches('[aria-pressed="true"]')) {
+    return true
+  }
+  if (el.matches('.nyxia-preset-btn') && !el.matches('.is-active')) {
     return true
   }
   if (el.matches('button.border-b-2.border-transparent')) {

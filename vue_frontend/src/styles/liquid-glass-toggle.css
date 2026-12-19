@@ -28,6 +28,10 @@
   color: var(--text-primary);
 }
 
+body:has(.home-feed-back-top:not([hidden])) .nyxia-glass-toggle {
+  bottom: 84px;
+}
+
 .nyxia-glass-toggle[data-glass-tone='light'],
 .nyxia-glass-toggle[data-glass-tone='dark'] {
   color: var(--text-primary);
@@ -342,6 +346,17 @@ html[data-nyxia-liquid-glass='on'] [data-glass-role='brandTinted'][data-glass-re
 html[data-nyxia-liquid-glass='on'] [data-glass-role='selectedGlass'][data-glass-ready] {
   font-weight: 700;
   color: var(--text-primary);
+}
+
+html[data-nyxia-liquid-glass='on']
+  :is(
+    .nyxia-preset-btn,
+    .remote-steps button,
+    .remote-tabs button
+  )[data-glass-role='selectedGlass'][data-glass-ready] {
+  color: var(--accent-primary);
+  outline: 1px solid currentColor;
+  outline-offset: -1px;
 }
 
 html[data-nyxia-liquid-glass='on'] .settings-sidebar,

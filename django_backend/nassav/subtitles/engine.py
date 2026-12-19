@@ -120,6 +120,8 @@ class UAVEngine(SubtitleEngine):
         segmentation=None,
         operation="generate",
         languages=None,
+        source_language="ja",
+        glossary=None,
     ):
         self.translation = translation
         self.context = context
@@ -129,6 +131,9 @@ class UAVEngine(SubtitleEngine):
         self.segmentation = segmentation or {}
         self.operation = operation
         self.languages = languages or []
+        self.source_language = source_language
+        self.glossary = glossary or {}
+        self.live_report = {}
 
     def available(self) -> bool:
         executable = configuration()["python"]
@@ -155,6 +160,9 @@ class UAVEngine(SubtitleEngine):
             prefix=".nassav-subtitle-", dir=scratch
         ) as folder:
             work = Path(folder)
+            (work / "glossary.json").write_text(
+                json.dumps(self.glossary), encoding="utf-8"
+            )
             command = [
                 str(config["python"]),
                 "-u",
@@ -167,6 +175,8 @@ class UAVEngine(SubtitleEngine):
                 str(config["data"]),
                 "--mode",
                 "ja" if self.prepare_model else mode,
+                "--source-language",
+                self.source_language,
                 "--quality",
                 quality,
                 "--translation",
@@ -223,6 +233,8 @@ class UAVEngine(SubtitleEngine):
                             )
                         except (OSError, ValueError):
                             state = {"stage": "starting", "progress": None}
+                        if isinstance(state.get("report"), dict):
+                            self.live_report = state["report"]
                         progress(
                             state.get("stage", "processing"), state.get("progress")
                         )

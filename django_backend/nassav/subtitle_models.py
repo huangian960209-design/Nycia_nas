@@ -11,6 +11,8 @@ class SubtitleJob(models.Model):
     attempt = models.UUIDField(default=uuid.uuid4)
     state = models.CharField(max_length=16, default="queued", db_index=True)
     mode = models.CharField(max_length=8, default="all")
+    source_language = models.CharField(max_length=8, default="ja")
+    glossary = models.JSONField(default=dict)
     quality = models.CharField(max_length=16, default="auto")
     translation = models.CharField(max_length=16, default="local")
     context = models.BooleanField(default=True)

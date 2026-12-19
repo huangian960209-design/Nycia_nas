@@ -12,7 +12,6 @@ from .api_utils import build_response
 from .subtitle_models import SubtitleJob
 from .subtitles import service
 from .subtitles.engine import UAVEngine
-from .subtitles.translation import LARGE_MODEL, model_identity
 from .subtitles.files import (
     MAX_BYTES,
     media_path,
@@ -22,6 +21,8 @@ from .subtitles.files import (
     to_vtt,
     tracks,
 )
+from .subtitles.languages import outputs, translation_required
+from .subtitles.translation import LARGE_MODEL, model_identity
 from .views import SchemaAPIView
 
 
@@ -88,7 +89,7 @@ class SubtitlesView(SchemaAPIView):
             "restore_revision",
             "delete_revision",
         ):
-            from .subtitles.versions import repair, restore, delete_revision
+            from .subtitles.versions import delete_revision, repair, restore
 
             with transaction.atomic():
                 SubtitleJob.objects.get_or_create(
@@ -119,6 +120,13 @@ class SubtitlesView(SchemaAPIView):
             return build_response(
                 503, "本機字幕引擎尚未安裝或設定，請依字幕文件設定後重試"
             )
+        source = request.data.get("source_language", "ja")
+        try:
+            targets = outputs(
+                request.data.get("mode", "all"), request.data.get("languages")
+            )
+        except ValueError as exc:
+            return build_response(400, str(exc))
         if (
             request.data.get("translation") in ("hy-mt3", "hy-mt3-7b")
             and request.data.get("operation")
@@ -132,7 +140,8 @@ class SubtitlesView(SchemaAPIView):
                 "optimize",
                 "restore",
             )
-            and request.data.get("mode", "all") != "ja"
+            and source not in ("auto", "mixed")
+            and translation_required(source, targets)
         ):
             try:
                 model_identity(LARGE_MODEL) if request.data.get(
@@ -154,6 +163,8 @@ class SubtitlesView(SchemaAPIView):
                 request.data.get("segmentation"),
                 request.data.get("operation", "generate"),
                 request.data.get("languages"),
+                source,
+                request.data.get("glossary"),
             )
         except ValueError as exc:
             return build_response(400, str(exc))
@@ -234,18 +245,21 @@ class SubtitleTrackView(SchemaAPIView):
 
 class SubtitleEntitiesView(SchemaAPIView):
     def get(self, request, target):
-        from .subtitles.entities import load_entities
         from .subtitles.engine import configuration
+        from .subtitles.entities import load_entities
 
         _, video = resolve(target)
         try:
             book = load_entities(video, configuration()["data"])
-            import re
             import html
+            import re
+
             from .subtitles.files import existing_sidecar
 
             occurrences = []
-            for language in ("ja", "en", "zh-TW"):
+            from .subtitles.languages import OUTPUTS
+
+            for language in OUTPUTS:
                 path = existing_sidecar(video, language)
                 if not path.is_file():
                     continue
@@ -278,8 +292,8 @@ class SubtitleEntitiesView(SchemaAPIView):
 
     @transaction.atomic
     def put(self, request, target):
-        from .subtitles.entities import save_entities
         from .subtitles.engine import configuration
+        from .subtitles.entities import save_entities
 
         target, video = resolve(target)
         SubtitleJob.objects.get_or_create(target=target, defaults={"state": "idle"})

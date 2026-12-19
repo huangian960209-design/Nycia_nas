@@ -1,7 +1,7 @@
 """Durable job transitions and single-flight ownership for one media target."""
 
-import uuid
 import time
+import uuid
 from datetime import timedelta
 
 from django.db import transaction
@@ -11,6 +11,7 @@ from nassav.subtitle_models import SubtitleJob
 
 from .engine import SubtitleCancelled, UAVEngine
 from .files import media_path
+from .languages import outputs, translation_required, validate_request
 
 ACTIVE = ("queued", "running", "cancelling")
 
@@ -53,6 +54,8 @@ def serialize(job):
         "attempt": str(job.attempt),
         "state": job.state,
         "mode": job.mode,
+        "source_language": job.source_language,
+        "glossary": job.glossary,
         "quality": job.quality,
         "translation": job.translation,
         "context": job.context,
@@ -80,26 +83,25 @@ def enqueue(
     segmentation=None,
     operation="generate",
     languages=None,
+    source_language="ja",
+    glossary=None,
 ):
+    from dataclasses import asdict
+
     from nassav.subtitle_tasks import generate_subtitles_task
 
     from .catalog import MODELS
-    from dataclasses import asdict
-    from .segmentation import SegmentationSettings
     from .pipeline import OPERATIONS
+    from .segmentation import SegmentationSettings
 
     segmentation = asdict(SegmentationSettings.parse(segmentation))
     if operation not in OPERATIONS:
         raise ValueError("字幕重新處理操作無效")
-    if languages is not None and (
-        not isinstance(languages, list)
-        or not languages
-        or len(languages) > 3
-        or any(
-            not isinstance(v, str) or v not in ("ja", "en", "zh-TW") for v in languages
-        )
-    ):
-        raise ValueError("請選擇有效字幕語言")
+    from .translation import validate_glossary
+
+    glossary = validate_glossary(glossary)
+    if languages is not None:
+        outputs(mode, languages)
     languages = list(
         dict.fromkeys(
             languages
@@ -132,8 +134,11 @@ def enqueue(
     ):
         refine, rerecognize, translation = False, False, "local"
     if operation == "segment_only":
-        mode, refine, rerecognize = "ja", False, False
-    if operation == "retranslate" and mode == "ja":
+        mode = "source" if "source" in languages else "ja"
+    if operation == "retranslate" and (languages or [mode]) in (
+        ["source"],
+        [source_language],
+    ):
         raise ValueError("重新翻譯需要選擇翻譯輸出語言")
 
     preparing = (
@@ -146,21 +151,13 @@ def enqueue(
         isinstance(flag, bool) for flag in (context, refine, rerecognize)
     ):
         raise ValueError("翻譯模型或上下文設定無效")
-    if refine and (translation == "local" or mode == "ja"):
+    if refine and translation == "local":
         raise ValueError("二次校正需要選擇 Hy-MT3 翻譯模型及翻譯輸出")
-
-    if not preparing and (
-        mode not in ("ja", "en", "zh", "all")
-        or quality
-        not in (
-            "auto",
-            "fast",
-            "balanced",
-            "quality",
-            "extreme",
-        )
-    ):
-        raise ValueError("字幕模式或辨識品質無效")
+    if not preparing:
+        targets = outputs(mode, languages)
+        validate_request(source_language, quality, targets, translation, operation)
+        if not translation_required(source_language, targets):
+            context, refine = False, False
     recover_stale(target)
     with transaction.atomic():
         job, created = SubtitleJob.objects.get_or_create(target=target)
@@ -170,6 +167,7 @@ def enqueue(
         job.attempt = uuid.uuid4()
         job.state = job.stage = "queued"
         job.mode, job.quality = mode, quality
+        job.source_language, job.glossary = source_language, glossary
         job.translation, job.context = translation, context
         job.refine, job.rerecognize = refine, rerecognize
         job.segmentation, job.operation = segmentation, operation
@@ -224,8 +222,16 @@ def run(target, attempt, engine=None):
         began = time.perf_counter()
         if percent is not None:
             percent = max(0, min(100, int(percent)))
+        report = getattr(selected_engine, "live_report", None)
         rows = owned.filter(state="running").update(
-            stage=str(stage)[:64], progress=percent, updated_at=timezone.now()
+            stage=str(stage)[:64],
+            progress=percent,
+            updated_at=timezone.now(),
+            **(
+                {"quality_report": report}
+                if isinstance(report, dict) and report
+                else {}
+            ),
         )
         progress_metrics["updates"] += 1
         progress_metrics["rows"] += rows
@@ -233,6 +239,7 @@ def run(target, attempt, engine=None):
 
     try:
         from pathlib import Path
+
         from .engine import configuration
 
         preparing = target.startswith("model:")
@@ -247,9 +254,9 @@ def run(target, attempt, engine=None):
         # Only replace a stored mirror when it still matches the previous source.
         mirrors = {}
         if not preparing:
-            from .versions import record, begin, location
             from .files import existing_sidecar
             from .postprocess import cache_path
+            from .versions import begin, location, record
 
             journal = begin(
                 video,
@@ -298,6 +305,8 @@ def run(target, attempt, engine=None):
             segmentation=job.segmentation,
             operation=job.operation,
             languages=job.languages,
+            source_language=job.source_language,
+            glossary=job.glossary,
         )
         result = selected_engine.generate(
             video, job.mode, job.quality, progress, cancelled
@@ -376,6 +385,11 @@ def run(target, attempt, engine=None):
                     "restored",
                     "asr",
                     "translation_cache",
+                    "detected_language",
+                    "recognizer",
+                    "language_counts",
+                    "asr_cache_hit",
+                    "suspicious",
                 )
                 if key in result
             },

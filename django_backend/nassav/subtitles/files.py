@@ -1,7 +1,7 @@
 """Read only bounded, library-owned sidecars; never accept a client file path."""
 
-import html
 import hashlib
+import html
 import re
 from pathlib import Path
 
@@ -12,7 +12,9 @@ from nassav.models import AVResource, XVideo
 from nassav.xvideo.paths import resolve_under
 from nassav.xvideo.serialize import video_file
 
-LANGUAGES = {"ja": "日本語", "en": "English", "zh-TW": "繁體中文", "und": "原有字幕"}
+from .languages import OUTPUTS
+
+LANGUAGES = {**OUTPUTS, "und": "原有字幕"}
 MAX_BYTES = 32 * 1024 * 1024
 TIMING = re.compile(
     r"^(\d{2,}):([0-5]\d):([0-5]\d)[,.](\d{3})\s+-->\s+"

@@ -23,8 +23,12 @@
 
 ## 非后端功能
 
+- 多語字幕：`django_backend/nassav/subtitles/languages.py`、`multilingual_asr.py`、`sherpa_asr.py`、`multilingual.py`；
+  `test_subtitle_multilingual.py`、`test_subtitle_language_runner.py`；模型安裝及授權見 `django_backend/doc/subtitle-models.md`。
 - 字幕翻譯品質：`django_backend/nassav/subtitles/translation.py`、`django_backend/scripts/setup-hymt3.ps1`；
   `django_backend/tests/test_subtitle_translation.py`；介面沿用 `SubtitlePanel.vue`。
+- 多語字幕實測：`django_backend/scripts/benchmark_subtitle_languages.py`、
+  `django_backend/nassav/subtitles/metrics.py`、`django_backend/tests/test_subtitle_language_metrics.py`。
 - 翻譯階段保存／恢復：同上 translation.py、`tests/test_subtitle_translation_recovery.py`；
   `scripts/benchmark_subtitle_translation.py`、`experiment_subtitle_translation.py`、
   `verify_subtitle_translation_recovery.py`、`benchmark_subtitle_translation_pipeline.py`；

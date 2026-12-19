@@ -380,6 +380,11 @@ ALLOWED_HOSTS=yourdomain.com,www.yourdomain.com
 `uv run pytest tests/test_subtitle_timing_evidence.py tests/test_subtitle_segmentation.py -q`
 驗證局部改寫只降級對應區間、跨時段重複對白不混用、完整 token 邊界與文字保留、
 毫秒浮點誤差、顯示標點、無效／重複證據，以及原始證據與新快取統計保留。
+多語流程可用 `source_language=zh`、`mode=zh` 和 `quality=balanced` 在無 Ollama 的環境
+產生原文與繁中，確認時間一致、語言計數正確及無翻譯請求。再以 `operation=retranslate`
+改選 zh-CN，應回報 `asr_cache_hit=true` 且原文不變。另以 mixed 測試多段語音、
+靜音測試 no_speech。測試樣本、指令及量測限制見 [腳本目錄](../scripts/README.md)。
+
 
 `uv run pytest tests/test_subtitle_asr_backend.py tests/test_subtitle_recovery.py -q`
 驗證 CUDA 回條／模型校驗、顯存不足、靜默 CPU 偵測、一次備援、取消與原生逾時不重跑，

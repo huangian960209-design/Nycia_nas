@@ -4,9 +4,9 @@ import argparse
 import importlib
 import json
 import os
+import sys
 import tempfile
 import time
-import sys
 from pathlib import Path
 
 
@@ -120,6 +120,9 @@ def install_workspace(engine, work):
 
 
 def main():
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from nassav.subtitles.languages import ASR_LANGUAGES, MODES, SOURCES
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--probe", action="store_true")
     parser.add_argument("--video")
@@ -168,15 +171,12 @@ def main():
         default="generate",
     )
     parser.add_argument("--context", choices=("yes", "no"), default="yes")
-    parser.add_argument("--mode", choices=("ja", "en", "zh", "all"), default="all")
+    parser.add_argument("--mode", choices=tuple(MODES), default="all")
+    parser.add_argument("--source-language", choices=SOURCES, default="ja")
     parser.add_argument(
         "--quality",
         choices=(
-            "auto",
-            "fast",
-            "balanced",
-            "quality",
-            "extreme",
+            *ASR_LANGUAGES,
             "hy-mt3",
             "hy-mt3-7b",
         ),
@@ -194,7 +194,6 @@ def main():
     engine = importlib.import_module("uav_downloader.subtitles.engine")
     install_uav_io_compatibility(engine)
     settings = importlib.import_module("uav_downloader.subtitles.settings")
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     assets = importlib.import_module("nassav.subtitles.assets")
     assets.install_asset_digests(engine)
     advanced = importlib.import_module("nassav.subtitles.advanced")
@@ -211,26 +210,35 @@ def main():
         parser.error("--work, --video and --data are required")
     work = Path(args.work)
     install_workspace(engine, native_data_path(work))
-    setattr(config, "get_recognition_quality", lambda: args.quality)
+    setattr(
+        config,
+        "get_recognition_quality",
+        lambda: "auto" if args.quality == "reazon" else args.quality,
+    )
     # Explicitly select local translation, even if the operator uses UAV separately.
     setattr(
         settings, "get_translation_settings", lambda: settings.TranslationSettings()
     )
 
     def progress(stage, percent):
+        state = {
+            "stage": str(stage)[:64],
+            "progress": percent,
+            "report": getattr(engine, "_nyxia_live_report", {}),
+        }
         recorder = getattr(engine, "_nassav_asr_performance", None)
         if recorder:
             with recorder.measure("runner_progress_write"):
                 published = atomic_json(
                     work / "progress.json",
-                    {"stage": str(stage)[:64], "progress": percent},
+                    state,
                     required=False,
                 )
             recorder.progress(stage, percent, published)
         else:
             atomic_json(
                 work / "progress.json",
-                {"stage": str(stage)[:64], "progress": percent},
+                state,
                 required=False,
             )
 
@@ -243,12 +251,39 @@ def main():
         atomic_json(work / "result.json", {"no_speech": False})
         return
 
+    from nassav.subtitles import multilingual, multilingual_asr, translation
+
+    multilingual.install_tracks(engine)
+    glossary_file = work / "glossary.json"
+    glossary = translation.validate_glossary(
+        json.loads(glossary_file.read_text(encoding="utf-8"))
+        if glossary_file.is_file()
+        else {}
+    )
+    languages = json.loads(args.languages)
+    previous = engine._load_subtitle_provenance(
+        engine._subtitle_provenance_path(args.video)
+    )
+    saved = previous.get("nassav_translation_settings") or {}
+    use_multilingual = (
+        args.source_language != "ja"
+        or (args.operation == "retranslate" and saved.get("source_track") == "source")
+        or args.quality in ("sensevoice", "paraformer")
+        or args.mode in ("source", "zh-CN", "zh-TW", "yue")
+        or glossary
+        or any(lang in ("source", "yue", "zh-CN") for lang in languages)
+    )
+    if use_multilingual:
+        multilingual_asr.install_language(engine, args.source_language)
     backend_module = importlib.import_module("nassav.subtitles.asr_backend")
     postprocess = importlib.import_module("nassav.subtitles.postprocess")
     backend = backend_module.ASRBackend(
         Path(args.data),
         "cpu"
-        if args.operation in postprocess.POSTPROCESS or args.operation == "retranslate"
+        if args.operation in postprocess.POSTPROCESS
+        or args.operation == "retranslate"
+        or args.quality in ("sensevoice", "paraformer")
+        or args.source_language == "yue"
         else args.asr_backend,
         args.cuda_runtime,
         lifecycle=args.model_lifecycle,
@@ -295,7 +330,13 @@ def main():
             return
         atomic_json(work / "result.json", result)
         return
-    languages = json.loads(args.languages)
+    if use_multilingual:
+        try:
+            result = multilingual.run(pipeline, backend, args, work, glossary)
+        except ValueError as exc:
+            result = {"error": str(exc), "asr": backend.report()}
+        atomic_json(work / "result.json", result)
+        return
     snapshot_languages = (
         languages
         or {"ja": ["ja"], "en": ["en"], "zh": ["zh-TW"], "all": ["ja", "en", "zh-TW"]}[
@@ -423,6 +464,8 @@ def main():
     manifest_path = engine._subtitle_provenance_path(video)
     manifest = engine._load_subtitle_provenance(manifest_path)
     manifest["nassav_translation_settings"] = {
+        "source_language": "ja",
+        "source_track": "ja",
         "quality": args.quality,
         "translation": args.translation,
         "context": args.context == "yes",

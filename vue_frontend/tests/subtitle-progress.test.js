@@ -2,6 +2,48 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { subtitleProgress, subtitleTimingEvidence } from '../src/lib/subtitle-progress.js'
 
+test('auto detection and text correction reflect the actual source instead of assuming Japanese', () => {
+  const job = { state: 'running', stage: 'detect_language', source_language: 'auto', mode: 'zh' }
+  const detecting = subtitleProgress(job)
+  assert.equal(detecting.label, '偵測語言')
+  assert.equal(detecting.steps.find((s) => s.current)?.key, 'detect_language')
+  const correcting = subtitleProgress({
+    ...job,
+    stage: 'correct_text',
+    quality_report: { detected_language: 'zh' },
+  })
+  assert.equal(correcting.steps.find((s) => s.current)?.key, 'correct_text')
+  assert.ok(!correcting.steps.some((s) => s.key === 'translation'))
+  const translating = subtitleProgress({
+    ...job,
+    source_language: 'en',
+    stage: 'translate',
+    mode: 'ja',
+  })
+  assert.equal(translating.steps.find((s) => s.current)?.key, 'translation')
+  assert.ok(!translating.steps.some((s) => s.key === 'detect_language'))
+})
+test('Chinese scripts and original mixed transcript omit translation, retranslation omits detection', () => {
+  for (const job of [
+    { source_language: 'zh', mode: 'all', languages: ['zh-TW', 'zh-CN'] },
+    { source_language: 'mixed', mode: 'source' },
+    { source_language: 'en', mode: 'en' },
+    { source_language: 'yue', mode: 'yue' },
+  ]) {
+    const view = subtitleProgress({ ...job, state: 'running', stage: 'transcribe' })
+    assert.equal(view.steps.find((s) => s.current)?.key, 'recognition')
+    assert.ok(!view.steps.some((s) => s.key === 'translation'))
+  }
+  const retry = subtitleProgress({
+    source_language: 'auto',
+    mode: 'en',
+    state: 'running',
+    operation: 'retranslate',
+    stage: 'translate',
+  })
+  assert.ok(!retry.steps.some((s) => s.key === 'detect_language'))
+})
+
 test('ASR preparation, VAD, loading and validation are factual separate stages', () => {
   const labels = {
     asr_assets: '驗證語音模型資產',
@@ -14,6 +56,16 @@ test('ASR preparation, VAD, loading and validation are factual separate stages',
     assert.equal(view.label, label)
     assert.equal(view.percent, null)
     assert.equal(view.steps.find((step) => step.current).key, 'recognition')
+  }
+})
+
+test('audio extraction is mapped and Chinese writing follows translation only for rendered text', () => {
+  const job = { state: 'running', source_language: 'en', mode: 'zh', stage: 'extract_audio' }
+  assert.equal(subtitleProgress(job).steps.find((s) => s.current)?.key, 'audio')
+  const corrected = subtitleProgress({ ...job, stage: 'correct_text' })
+  assert.ok(corrected.steps.find((s) => s.key === 'translation').complete)
+  for (const mode of ['en', 'source']) {
+    assert.ok(!subtitleProgress({ ...job, mode }).steps.some((s) => s.key === 'correct_text'))
   }
 })
 
@@ -37,6 +89,29 @@ test('GPU resource waiting is indeterminate within recognition', () => {
   assert.equal(view.label, '等待可用 GPU 記憶體')
   assert.ok(view.indeterminate)
   assert.equal(view.steps.find((step) => step.current).key, 'recognition')
+})
+
+test('cached multilingual output omits detection, audio extraction and ASR', () => {
+  const job = {
+    state: 'done',
+    source_language: 'auto',
+    mode: 'zh',
+    quality_report: { detected_language: 'zh', asr_cache_hit: true },
+  }
+  assert.deepEqual(
+    subtitleProgress(job).steps.map((step) => step.key),
+    ['timing_cache', 'segmentation', 'correct_text', 'timing_validation', 'saving', 'done']
+  )
+  const silent = subtitleProgress({
+    ...job,
+    no_speech: true,
+    quality_report: { detected_language: 'und' },
+  })
+  assert.ok(
+    !silent.steps.some((step) =>
+      ['translation', 'detect_language', 'recognition', 'correct_text'].includes(step.key)
+    )
+  )
 })
 
 test('displays callback stage percent without manufacturing overall progress', () => {

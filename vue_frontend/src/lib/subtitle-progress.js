@@ -1,3 +1,5 @@
+import { modeLanguages, requiresTranslation } from './subtitle-presets.js'
+
 // Engine percentages describe the current callback stage, not the whole movie.
 export function subtitleTimingEvidence(timing) {
   if (!timing) return []
@@ -23,13 +25,17 @@ export function subtitleTimingEvidence(timing) {
 
 export function subtitleProgress(job) {
   if (!job || job.state === 'idle') return null
-  const stage = job.stage || ''
+  const stage = job.stage === 'extract_audio' ? 'audio' : job.stage || ''
   const download = /model|runtime|download/.test(stage)
   const labels = {
     starting: '啟動引擎',
     entities: '辨識人名候選',
     queued: '等待背景處理',
     audio: '擷取音訊',
+    detect_language: '偵測語言',
+    transcribe: '語音辨識',
+    correct_text: '文字校正',
+    translate: '字幕翻譯',
     transcribe_ja: '辨識日語',
     asr_assets: '驗證語音模型資產',
     asr_vad: '偵測語音區段',
@@ -44,6 +50,8 @@ export function subtitleProgress(job) {
     segmentation: '智慧字幕分段',
     timing_validation: '時間軸品質檢查',
     translate_en: '翻譯英文',
+    translate_ja: '翻譯日文',
+    translate_zh_cn: '翻譯簡中',
     translate_zh: '翻譯繁中',
     translate_zh_tw: '翻譯繁中',
     done: '字幕處理完成',
@@ -51,6 +59,31 @@ export function subtitleProgress(job) {
   const terminal = { failed: '字幕處理失敗', cancelled: '工作已取消', cancelling: '正在取消工作' }
   const done = job.state === 'done'
   const running = job.state === 'running'
+  const source = job.quality_report?.detected_language || job.source_language || 'ja'
+  const languages = job.languages?.length ? job.languages : modeLanguages(job.mode)
+  const translating = stage === 'translate' || stage.startsWith('translate_')
+  const detection = ['auto', 'mixed'].includes(job.source_language) || stage === 'detect_language'
+  const multilingual =
+    (job.source_language && job.source_language !== 'ja') ||
+    ['sensevoice', 'paraformer'].includes(job.quality) ||
+    languages.some((language) => ['source', 'zh-CN', 'yue'].includes(language)) ||
+    Object.keys(job.glossary || {}).length > 0 ||
+    job.quality_report?.asr_cache_hit != null
+  const correction =
+    stage === 'correct_text' ||
+    (multilingual &&
+      languages.some(
+        (language) =>
+          language.startsWith('zh-') ||
+          (!['source', 'yue'].includes(language) && Object.keys(job.glossary || {}).length > 0)
+      ))
+  const conversionSteps = [
+    ...(stage === 'translation_model' ? [{ key: 'download', label: '翻譯模型' }] : []),
+    ...(translating || requiresTranslation(source, languages)
+      ? [{ key: 'translation', label: job.operation === 'retranslate' ? '重新翻譯' : '字幕翻譯' }]
+      : []),
+    ...(correction ? [{ key: 'correct_text', label: '文字校正' }] : []),
+  ]
   const percent = done
     ? 100
     : Number.isFinite(job.progress)
@@ -60,9 +93,10 @@ export function subtitleProgress(job) {
     ? 'done'
     : download
       ? 'download'
-      : stage === 'audio'
-        ? 'audio'
+      : ['audio', 'detect_language', 'correct_text'].includes(stage)
+        ? stage
         : [
+              'transcribe',
               'transcribe_ja',
               'rerecognize',
               'retry_timing',
@@ -82,25 +116,30 @@ export function subtitleProgress(job) {
                 'saving',
               ].includes(stage)
             ? stage
-            : stage.startsWith('translate_')
+            : translating
               ? 'translation'
               : ''
-  let steps = [
-    ...(download && stage !== 'translation_model' ? [{ key: 'download', label: '模型準備' }] : []),
-    { key: 'audio', label: '擷取音訊' },
-    { key: 'recognition', label: '語音辨識' },
-    { key: 'alignment', label: '時間軸對齊' },
-    { key: 'segmentation', label: '智慧分段' },
-    ...(stage === 'translation_model' ? [{ key: 'download', label: '翻譯模型' }] : []),
-    ...(job.mode === 'ja' ? [] : [{ key: 'translation', label: '字幕翻譯' }]),
-    { key: 'timing_validation', label: '時間軸檢查' },
-    { key: 'done', label: '完成' },
-  ]
   const operation = job.operation || 'generate'
   const cacheStep = { key: 'timing_cache', label: '讀取快取' }
   const validation = { key: 'timing_validation', label: '驗證' }
   const save = { key: 'saving', label: '儲存版本' }
   const doneStep = { key: 'done', label: '完成' }
+  const recordingSteps = [
+    ...(download && stage !== 'translation_model' ? [{ key: 'download', label: '模型準備' }] : []),
+    { key: 'audio', label: '擷取音訊' },
+    ...(detection ? [{ key: 'detect_language', label: '偵測語言' }] : []),
+    { key: 'recognition', label: '語音辨識' },
+  ]
+  let steps = [
+    ...(multilingual || stage === 'timing_cache' ? [cacheStep] : []),
+    ...(job.quality_report?.asr_cache_hit ? [] : recordingSteps),
+    ...(multilingual ? [] : [{ key: 'alignment', label: '時間軸對齊' }]),
+    ...(job.segmentation?.enabled === false ? [] : [{ key: 'segmentation', label: '智慧分段' }]),
+    ...conversionSteps,
+    { key: 'timing_validation', label: '時間軸檢查' },
+    ...(multilingual || stage === 'saving' ? [save] : []),
+    doneStep,
+  ]
   if (operation === 'entities') steps = [{ key: 'entities', label: '人名候選' }, save, doneStep]
   else if (['punctuate', 'reflow'].includes(operation))
     steps = [cacheStep, validation, save, doneStep]
@@ -117,20 +156,15 @@ export function subtitleProgress(job) {
       doneStep,
     ]
   else if (operation === 'retranslate')
-    steps = [
-      cacheStep,
-      ...(download ? [{ key: 'download', label: '翻譯模型' }] : []),
-      { key: 'translation', label: '重新翻譯' },
-      validation,
-      doneStep,
-    ]
+    steps = [cacheStep, ...conversionSteps, validation, ...(multilingual ? [save] : []), doneStep]
+  else if (job.no_speech) steps = steps.filter((step) => ['audio', 'done'].includes(step.key))
   const index = steps.findIndex((step) => step.key === current)
   return {
     label:
       terminal[job.state] ||
       (download
         ? '下載／準備模型'
-        : job.refine && stage.startsWith('translate_')
+        : job.refine && translating
           ? '字幕翻譯與二次校正'
           : labels[stage]) ||
       (job.state === 'queued' ? '等待背景處理' : '正在處理字幕'),

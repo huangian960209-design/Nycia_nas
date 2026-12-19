@@ -7,7 +7,7 @@ $revision = 'b775a3eb79968846d4b5429c4b50934b94cd7ff6'
 & uv venv --python 3.12 $EnvironmentPath
 if ($LASTEXITCODE -ne 0) { throw 'Cannot create subtitle Python environment' }
 $interpreter = Join-Path $EnvironmentPath 'Scripts/python.exe'
-& uv pip install --python $interpreter "uav-downloader @ git+https://github.com/Alos21750/UAV-Downloader.git@$revision"
+& uv pip install --python $interpreter "uav-downloader @ git+https://github.com/Alos21750/UAV-Downloader.git@$revision" "sherpa-onnx==1.13.4"
 if ($LASTEXITCODE -ne 0) { throw 'Cannot install pinned subtitle engine' }
 & $interpreter (Join-Path $PSScriptRoot '../nassav/subtitles/runner.py') --probe
 if ($LASTEXITCODE -ne 0) { throw 'Subtitle runtime probe failed' }

@@ -377,6 +377,14 @@ quality、stage、progress、error、no_speech 與 updated_at 心跳。
 
 ## 進階字幕工作欄位
 
+## 多語字幕工作（0045）
+
+`SubtitleJob.source_language` 儲存要求的音訊語言，既有資料預設 ja。
+`glossary` 是本次處理的自訂詞彙 JSON 物件，預設為空。
+輸出軌仍用 mode 和 languages，偵測到的語言與模型記在 quality_report。
+逐段文字與來源語言保留在本機時間快取，沒有將音訊或全文寫入資料表。
+部署時 API 與背景 worker 必須使用相同版本，先執行 `uv run python manage.py migrate`。
+
 遷移 0039 為 SubtitleJob 新增 refine、rerecognize（預設 false）；0040 新增
 quality_report JSON（預設空物件）。模型準備工作使用 model: 白名單 key 作為
 target、prepare 作為 mode，沿用工作 attempt、取消與心跳機制。

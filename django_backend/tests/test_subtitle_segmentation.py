@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
-
+from nassav.subtitles import service
 from nassav.subtitles.alignment import checked_units, install_native_timestamps
 from nassav.subtitles.pipeline import TimingPipeline, digest
 from nassav.subtitles.segmentation import (
@@ -14,7 +14,6 @@ from nassav.subtitles.segmentation import (
     SubtitleSegmenter,
     SubtitleTimingValidator,
 )
-from nassav.subtitles import service
 
 
 def records():
@@ -193,6 +192,55 @@ def engine(tmp_path):
         "media_identity": "media-v1",
     }
     return value, manifest, source
+
+
+def test_multilingual_postprocessing_retains_language_per_cue_and_original_records(
+    engine, tmp_path
+):
+    import json
+
+    from nassav.subtitles.pipeline import VERSION, cache_layers
+    from nassav.subtitles.postprocess import run_postprocess
+
+    native, manifest, japanese = engine
+    source = tmp_path / "video.source.srt"
+    source.write_text(
+        "1\n00:00:00,000 --> 00:00:01,000\n我們走吧\n\n2\n00:00:02,000 --> 00:00:03,000\nHello World\n",
+        encoding="utf-8",
+    )
+    native.subtitle_paths(None)["source"] = str(source)
+    manifest["tracks"]["source"] = {"generator": "uav", "srt_sha256": digest(source)}
+    pipeline = TimingPipeline(
+        native,
+        str(tmp_path / "video.mp4"),
+        tmp_path,
+        {},
+        "segment_only",
+        lambda *a: None,
+        lambda: False,
+    )
+    records = [
+        dict(start=0, end=1, text="我們走吧", language="zh"),
+        dict(start=2, end=3, text="Hello World", language="en"),
+    ]
+    cache = dict(
+        source_track="source",
+        source_sha256=digest(source),
+        media="media-v1",
+        version=VERSION,
+        records=records,
+        source_segments=records,
+        layers=cache_layers(records, records),
+    )
+    pipeline.cache_path.parent.mkdir(exist_ok=True)
+    pipeline.cache_path.write_text(json.dumps(cache), encoding="utf-8")
+    untouched = japanese.read_bytes()
+    run_postprocess(pipeline, ["source"])
+    updated = json.loads(pipeline.cache_path.read_text(encoding="utf-8"))
+    assert [cue["language"] for cue in updated["source_segments"]] == ["zh", "en"]
+    assert updated["records"] == records
+    assert updated["source_sha256"] == digest(source)
+    assert japanese.read_bytes() == untouched
 
 
 def test_cache_resegments_without_asr_and_invalidates_translations(engine, tmp_path):
@@ -485,6 +533,7 @@ def test_unsupported_alignment_never_falls_back_to_asr(engine, tmp_path, operati
 
 def test_multiple_languages_merge_and_restore_together(engine, tmp_path):
     from pathlib import Path
+
     from nassav.subtitles.postprocess import run_postprocess
 
     native, manifest, source = engine
@@ -544,7 +593,7 @@ def test_cache_layer_tampering_is_rejected_before_writing(engine, tmp_path):
 def test_text_only_postprocess_without_timing_cache_keeps_times_and_restores(
     engine, tmp_path, operation
 ):
-    from nassav.subtitles.postprocess import run_postprocess, cue_records
+    from nassav.subtitles.postprocess import cue_records, run_postprocess
 
     native, manifest, source = engine
     original = source.read_bytes()

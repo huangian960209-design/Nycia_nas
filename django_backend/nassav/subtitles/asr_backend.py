@@ -4,21 +4,21 @@ Never unload Ollama models: wait for their existing expiry or use explicit CPU
 fallback. Native processes are synchronous and release VRAM before translation.
 """
 
-import hashlib
 import atexit
+import hashlib
 import json
 import logging
 import os
 import re
 import shutil
-from contextlib import contextmanager, ExitStack
-from pathlib import Path
 import subprocess
 import tempfile
 import time
 import traceback
 import uuid
 from abc import ABC, abstractmethod
+from contextlib import ExitStack, contextmanager
+from pathlib import Path
 
 LOG = logging.getLogger(__name__)
 FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -558,13 +558,13 @@ class ASRBackend(RecognitionBackend):
         engine.translate_cues = translate
 
     @contextmanager
-    def ollama_session(self, model, identity, cancelled):
+    def ollama_session(self, model, identity, cancelled, *, phase="entities"):
         """Hold ``gpu_lease`` and, unless ``shared``, a scoped private Ollama runtime."""
         began = time.monotonic()
         with gpu_lease(self.lock_root, cancelled, timeout=900):
             self.events.append(
                 {
-                    "phase": "entities",
+                    "phase": phase,
                     "wait_seconds": round(time.monotonic() - began, 3),
                 }
             )

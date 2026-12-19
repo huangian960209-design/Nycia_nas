@@ -9,8 +9,8 @@ import tempfile
 import wave
 from pathlib import Path
 
-from .recognition import bounded_final_end, stamp, without_zero_duration
 from .checkpoints import VerifiedWindowStore, read_json
+from .recognition import bounded_final_end, stamp, without_zero_duration
 
 VERSION = "whisper-window-v1"
 MAX_CACHE_BYTES = 32 * 1024 * 1024
@@ -116,6 +116,9 @@ def split_invalid_window(engine, infer, parser, audio, cancelled, *, depth=0):
                                 },
                             )
                         )
+                detected = payload.get("result")
+                if isinstance(detected, dict) and "language" in detected:
+                    shifted["nyxia_language"] = detected["language"]
                 segments.append(shifted)
             parts.append((raw_payload, segments))
     result = dict(
@@ -233,6 +236,10 @@ def install_whisper_batch_recovery(engine, data):
                 hashlib.sha256(audio.read_bytes()).hexdigest(),
             ]
             backend_identity = getattr(engine, "_nassav_asr_identity", None)
+            language = getattr(engine, "_nyxia_language", "ja")
+            if language != "ja":
+                # Historical entries carry no language and can only be Japanese.
+                identity += ["language-v1", language]
             cpu_identity = list(identity)
             legacy_key = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
             if backend_identity:

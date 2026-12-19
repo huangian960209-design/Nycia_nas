@@ -37,7 +37,7 @@ async function loadComponent(relative, expose = '') {
 }
 const Panel = await loadComponent(
   '../src/components/SubtitlePanel.vue',
-  'dictionaryOpen,savedEntityBook,confirmDiscardEntities,requestDictionaryClose,discardEntityDraft,entityBook,entityDirty,entityError,updateEntityBook,saveEntities,tab, selected, chosenLanguages, outputLanguages, preset, quality, translation, contextEnabled, refine, rerecognize, segmentation, job, busy, postDisabled, importOpen, importCandidate, importLanguage, error, formatting, pendingFormatting, generationBody, generateSubtitles, postprocess, runFormatting, applyPreset, toggleAllTracks, refresh, submitImport, chooseImport, act, toolReason'
+  'dictionaryOpen,savedEntityBook,confirmDiscardEntities,requestDictionaryClose,discardEntityDraft,entityBook,entityDirty,entityError,updateEntityBook,saveEntities,tab, selected, chosenLanguages, outputLanguages, preset, quality, translation, contextEnabled, refine, rerecognize, segmentation, job, busy, postDisabled, importOpen, importCandidate, importLanguage, error, formatting, pendingFormatting, generationBody, generateSubtitles, postprocess, runFormatting, applyPreset, toggleAllTracks, refresh, submitImport, chooseImport, act, toolReason, sourceLanguage, recognitionOptions, translationOptions, needsTranslation, canRepair, outputChoice, glossaryText, glossary, management, translationUnavailable'
 )
 const Task = await loadComponent('../src/components/subtitles/SubtitleTaskStatus.vue')
 const Dictionary = await loadComponent(
@@ -103,9 +103,15 @@ async function settle() {
     await Promise.resolve()
   }
 }
-async function fixture({ empty = false, protectedTrack = false, state = 'done' } = {}) {
+async function fixture({
+  empty = false,
+  protectedTrack = false,
+  state = 'done',
+  previousJob = null,
+  hyReady = true,
+} = {}) {
   const calls = []
-  let job = null
+  let job = previousJob
   let attempt = 0
   let failNext = false
   const tracks = empty
@@ -144,8 +150,8 @@ async function fixture({ empty = false, protectedTrack = false, state = 'done' }
         tracks,
         job,
         engine_ready: true,
-        hy_mt3_ready: true,
-        hy_mt3_7b_ready: true,
+        hy_mt3_ready: hyReady,
+        hy_mt3_7b_ready: hyReady,
         management: { cache_ready: true, realign_ready: false, alignment_notice: '不支援獨立對齊' },
       }
     }
@@ -221,10 +227,12 @@ test('playback selection and postprocessing selection stay independent; protecti
     f.close()
   }
 })
-test('empty library defaults to generation; all presets preserve exact parameters and language subsets', async () => {
+test('empty library defaults to generation; Japanese presets preserve exact parameters and language subsets', async () => {
   const f = await fixture({ empty: true })
   try {
     assert.equal(f.ui.tab, 'generate')
+    f.ui.sourceLanguage = 'ja'
+    await settle()
     for (const [key, value] of Object.entries(subtitlePresets)) {
       f.ui.preset = key
       f.ui.applyPreset()
@@ -243,6 +251,141 @@ test('empty library defaults to generation; all presets preserve exact parameter
     f.close()
   }
 })
+test('new tasks default to local detection and Traditional Chinese; old tasks retain Japanese', async () => {
+  const first = await fixture({ empty: true, hyReady: false })
+  try {
+    const body = first.ui.generationBody()
+    assert.equal(body.source_language, 'auto')
+    assert.equal(body.quality, 'auto')
+    assert.deepEqual(body.languages, ['zh-TW'])
+    assert.equal(body.mode, 'zh')
+    assert.equal(first.ui.translationUnavailable, false, 'detection may skip translation')
+    first.ui.sourceLanguage = 'en'
+    first.ui.outputChoice = 'ja'
+    await settle()
+    assert.equal(first.ui.translationUnavailable, true, 'known cross-language job requires Hy')
+    first.ui.outputChoice = 'en'
+    await settle()
+    assert.equal(first.ui.translationUnavailable, false)
+  } finally {
+    first.close()
+  }
+  const old = await fixture({
+    previousJob: { operation: 'generate', mode: 'all', quality: 'auto', translation: 'local' },
+  })
+  try {
+    const body = old.ui.generationBody()
+    assert.equal(body.source_language, 'ja')
+    assert.deepEqual(body.languages, ['ja', 'en', 'zh-TW'])
+    assert.equal(body.translation, 'local')
+  } finally {
+    old.close()
+  }
+})
+test('Chinese script conversion disables translation and model choices follow speech capabilities', async () => {
+  const f = await fixture()
+  try {
+    f.ui.sourceLanguage = 'zh'
+    f.ui.outputLanguages = ['zh-TW', 'zh-CN']
+    f.ui.refine = true
+    f.ui.contextEnabled = true
+    f.ui.quality = 'paraformer'
+    await settle()
+    assert.equal(f.ui.needsTranslation, false)
+    assert.equal(f.ui.canRepair, false)
+    assert.ok(!f.ui.recognitionOptions.some((o) => o.value === 'reazon'))
+    await f.ui.generateSubtitles()
+    const body = f.calls.find((c) => c.method === 'POST').body
+    assert.equal(body.source_language, 'zh')
+    assert.equal(body.quality, 'paraformer')
+    assert.equal(body.context, false)
+    assert.equal(body.refine, false)
+    f.ui.outputChoice = 'en'
+    await settle()
+    assert.equal(f.ui.needsTranslation, true)
+    assert.ok(!f.ui.translationOptions.some((o) => o.value === 'local'))
+    assert.match(f.ui.generationBody().translation, /^hy-mt3/)
+    f.ui.sourceLanguage = 'ja'
+    await settle()
+    assert.ok(f.ui.recognitionOptions.some((o) => o.value === 'reazon'))
+    assert.equal(f.ui.quality, 'auto')
+    f.ui.quality = 'reazon'
+    f.ui.sourceLanguage = 'mixed'
+    await settle()
+    assert.equal(f.ui.quality, 'auto')
+    assert.equal(f.ui.canRepair, false)
+    f.ui.outputChoice = 'source'
+    await settle()
+    assert.equal(f.ui.generationBody().mode, 'source')
+    assert.equal(f.ui.needsTranslation, false)
+  } finally {
+    f.close()
+  }
+})
+test('Cantonese transcription stays separate from written Chinese and avoids unsupported engines', async () => {
+  const f = await fixture()
+  try {
+    f.ui.sourceLanguage = 'yue'
+    f.ui.outputChoice = 'yue'
+    await settle()
+    assert.deepEqual(
+      f.ui.recognitionOptions.map((o) => o.value),
+      ['auto', 'sensevoice']
+    )
+    assert.equal(f.ui.needsTranslation, false)
+    f.ui.outputChoice = 'zh-TW'
+    assert.equal(f.ui.needsTranslation, true)
+    f.ui.outputChoice = 'yue'
+    f.ui.sourceLanguage = 'en'
+    await settle()
+    assert.ok(!f.ui.outputLanguages.includes('yue'))
+  } finally {
+    f.close()
+  }
+})
+test('custom terms are bounded, sent literally and cleared on target change', async () => {
+  const f = await fixture()
+  try {
+    f.ui.sourceLanguage = 'zh'
+    f.ui.glossaryText = '紐夏 = Nyxia\n\n臺比=臺北'
+    assert.deepEqual(f.ui.generationBody().glossary, { 紐夏: 'Nyxia', 臺比: '臺北' })
+    for (const invalid of [
+      '無分隔符',
+      '一=二\n一=三',
+      '一=' + '二'.repeat(65),
+      Array.from({ length: 65 }, (_, i) => i + '=二').join('\n'),
+    ]) {
+      f.ui.glossaryText = invalid
+      assert.ok(f.ui.glossary.error)
+    }
+    await f.switchTarget()
+    assert.equal(f.ui.glossaryText, '')
+  } finally {
+    f.close()
+  }
+})
+test('retranslation uses saved source settings even after switching editor language', async () => {
+  const f = await fixture()
+  try {
+    f.ui.management.translation_settings = {
+      source_language: 'en',
+      quality: 'quality',
+      translation: 'hy-mt3',
+      context: true,
+      refine: false,
+    }
+    f.ui.sourceLanguage = 'ja'
+    f.ui.chosenLanguages = ['ja']
+    await f.ui.postprocess('retranslate')
+    const body = f.calls.find((c) => c.method === 'POST').body
+    assert.equal(body.source_language, 'en')
+    assert.equal(body.mode, 'ja')
+    assert.equal(body.translation, 'hy-mt3')
+    assert.equal(body.rerecognize, false)
+  } finally {
+    f.close()
+  }
+})
 test('independent tools retain their API operation without ASR or translation', async () => {
   const f = await fixture()
   try {
@@ -254,6 +397,36 @@ test('independent tools retain their API operation without ASR or translation', 
       ['punctuate', 'reflow', 'resegment', 'realign', 'optimize']
     )
     assert.ok(bodies.every((b) => !('quality' in b) && !('translation' in b)))
+  } finally {
+    f.close()
+  }
+})
+
+test('retranslation keeps the selected target and original language, regeneration can stay monolingual', async () => {
+  const f = await fixture({ hyReady: false })
+  try {
+    f.ui.management.source_track = 'source'
+    f.ui.management.source_language = 'en'
+    f.ui.management.translation_settings = {
+      quality: 'balanced',
+      translation: 'local',
+      mode: 'all',
+      languages: ['en', 'ja', 'zh-TW'],
+    }
+    f.ui.chosenLanguages = ['zh-TW']
+    await f.ui.postprocess('retranslate')
+    f.ui.sourceLanguage = 'zh'
+    f.ui.outputChoice = 'en'
+    await settle()
+    await f.ui.postprocess('regenerate')
+    const [translated, generated] = f.calls.filter((c) => c.method === 'POST').map((c) => c.body)
+    assert.deepEqual(translated.languages, ['zh-TW'])
+    assert.equal(translated.mode, 'zh')
+    assert.equal(translated.source_language, 'en')
+    assert.equal(translated.translation, 'local')
+    assert.equal(generated.source_language, 'zh')
+    assert.equal(generated.translation, 'local')
+    assert.equal(generated.context, false)
   } finally {
     f.close()
   }

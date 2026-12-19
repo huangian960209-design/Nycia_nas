@@ -9,7 +9,18 @@ import SubtitleTaskStatus from './subtitles/SubtitleTaskStatus.vue'
 import SubtitleDialog from './subtitles/SubtitleDialog.vue'
 import SubtitleIcon from './subtitles/SubtitleIcon.vue'
 import SubtitleCharacterDictionary from './subtitles/SubtitleCharacterDictionary.vue'
-import { subtitlePresets } from '../lib/subtitle-presets.js'
+import {
+  languagePreset,
+  modeLanguages,
+  outputMode,
+  parseSubtitleGlossary,
+  recognizers,
+  requiresTranslation,
+  sourceOptions,
+  subtitlePresets,
+  supportsLegacyTranslation,
+  supportsRepair,
+} from '../lib/subtitle-presets.js'
 import {
   activeSubtitleJob,
   installSubtitleTracks,
@@ -110,25 +121,25 @@ const tracks = ref([])
 const job = ref(null)
 const engineReady = ref(false)
 const selected = ref('')
-const outputLanguages = ref(['ja', 'en', 'zh-TW'])
-const mode = computed({
-  get: () =>
-    outputLanguages.value.length === 1
-      ? { ja: 'ja', en: 'en', 'zh-TW': 'zh' }[outputLanguages.value[0]]
-      : 'all',
+const sourceLanguage = ref('auto')
+const outputLanguages = ref(['zh-TW'])
+const multipleOutputs = ref(false)
+const outputChoice = computed({
+  get: () => (multipleOutputs.value ? 'multiple' : outputLanguages.value[0]),
   set: (value) => {
-    outputLanguages.value = { ja: ['ja'], en: ['en'], zh: ['zh-TW'], all: ['ja', 'en', 'zh-TW'] }[
-      value
-    ] || ['ja', 'en', 'zh-TW']
+    multipleOutputs.value = value === 'multiple'
+    if (!multipleOutputs.value) outputLanguages.value = [value]
   },
 })
 const quality = ref('auto')
-const translation = ref('local')
-const contextEnabled = ref(subtitlePresets.fast.context)
+const translation = ref('hy-mt3')
+const contextEnabled = ref(true)
 const hyReady = ref(false)
 const hyLargeReady = ref(false)
 const refine = ref(false)
 const rerecognize = ref(false)
+const glossaryText = ref('')
+const glossary = computed(() => parseSubtitleGlossary(glossaryText.value))
 const tab = ref('generate')
 const initialTab = ref(false)
 const chosenLanguages = ref([])
@@ -148,29 +159,79 @@ const pendingFormatting = ref(null)
 const advancedOpen = ref('')
 const importCandidate = ref(null)
 const confirmedCount = computed(() => entityBook.value.characters.filter((c) => c.confirmed).length)
-const qualityOptions = computed(() => [
-  { value: 'fast', label: '快速', help: '最低資源需求' },
-  { value: 'balanced', label: '平衡', help: '上下文翻譯', disabled: !hyReady.value },
-  { value: 'high', label: '高品質', help: '高品質辨識與翻譯', disabled: !hyLargeReady.value },
-  {
-    value: 'extreme',
-    label: '極致品質',
-    help: '完整辨識與二次校正',
-    disabled: !hyLargeReady.value,
-  },
-])
-const recognitionLabels = {
-  auto: 'ReazonSpeech（自動）',
-  fast: 'Whisper base',
-  balanced: 'Whisper small',
-  quality: 'Whisper turbo',
-  extreme: 'Whisper large-v3',
+const recognitionOptions = computed(() =>
+  recognizers.filter((item) => !item.sources || item.sources.includes(sourceLanguage.value))
+)
+const needsTranslation = computed(() =>
+  requiresTranslation(sourceLanguage.value, outputLanguages.value)
+)
+const canRepair = computed(() => supportsRepair(sourceLanguage.value, quality.value))
+const canReview = computed(() => needsTranslation.value && translation.value !== 'local')
+const retranslateDisabled = computed(() => {
+  const source = management.value.source_language || 'ja'
+  const original = management.value.source_track || 'ja'
+  return (
+    chosenLanguages.value.includes(original) ||
+    chosenLanguages.value.includes('source') ||
+    (chosenLanguages.value.length === 1 && chosenLanguages.value[0] === source)
+  )
+})
+const localAllowed = computed(() =>
+  supportsLegacyTranslation(sourceLanguage.value, outputLanguages.value)
+)
+function installed(model) {
+  return model === 'local' || (model === 'hy-mt3' ? hyReady.value : hyLargeReady.value)
 }
-const translationLabels = {
-  local: 'FuguMT + OPUS-MT',
-  'hy-mt3': 'Hy-MT3 1.8B Q4',
-  'hy-mt3-7b': 'Hy-MT3 7B Q4',
-}
+const translationOptions = computed(() => {
+  if (!needsTranslation.value) return [{ value: translation.value, label: '免翻譯 · 保留原文' }]
+  const local = sourceLanguage.value === 'en' ? 'OPUS-MT' : 'FuguMT + OPUS-MT'
+  return [
+    ...(localAllowed.value ? [{ value: 'local', label: '低資源 · ' + local }] : []),
+    { value: 'hy-mt3', label: '本機直譯 · Hy-MT3 1.8B' },
+    { value: 'hy-mt3-7b', label: '本機直譯 · Hy-MT3 7B' },
+  ].map((item) => ({
+    ...item,
+    label: item.label + (installed(item.value) ? '' : '（待準備）'),
+    disabled: !installed(item.value),
+  }))
+})
+const translationUnavailable = computed(
+  () => needsTranslation.value && sourceLanguage.value !== 'auto' && !installed(translation.value)
+)
+const qualityOptions = computed(() =>
+  Object.entries({ fast: '快速', balanced: '平衡', high: '高品質', extreme: '極致品質' }).map(
+    ([value, label]) => {
+      const choice = languagePreset(value, sourceLanguage.value, outputLanguages.value)
+      return {
+        value,
+        label,
+        disabled:
+          needsTranslation.value &&
+          sourceLanguage.value !== 'auto' &&
+          !installed(choice.translation),
+      }
+    }
+  )
+)
+const workflowHint = computed(() => {
+  if (sourceLanguage.value === 'auto')
+    return '系統會偵測多個語音區段，依語言選擇處理方式。同語言的字幕會略過翻譯。'
+  if (sourceLanguage.value === 'mixed') return '逐段辨識語言，保留各段原文與時間軸。'
+  if (sourceLanguage.value === 'yue')
+    return '選擇「粵語原文」保留口語用法，選擇繁體或簡體中文則譯成書面中文。'
+  if (!needsTranslation.value)
+    return sourceLanguage.value === 'zh' &&
+      outputLanguages.value.some((lang) => lang.startsWith('zh-'))
+      ? '只校正文字、標點及繁簡字形，略過 AI 翻譯。'
+      : '只辨識原文並保留時間軸，略過 AI 翻譯。'
+  if (
+    translation.value === 'local' &&
+    sourceLanguage.value === 'ja' &&
+    outputLanguages.value.includes('zh-TW')
+  )
+    return '低資源模型會經英文轉譯為繁中。選用 Hy-MT3 可直接翻譯。'
+  return '在本機直接翻譯不同語言的字幕，保留原始時間軸。'
+})
 const tools = [
   {
     operation: 'resegment',
@@ -251,11 +312,20 @@ async function runFormatting() {
   }
 }
 
-const outputOptions = [
-  { value: 'ja', label: '日文' },
-  { value: 'en', label: '英文' },
-  { value: 'zh-TW', label: '繁中' },
-]
+const outputOptions = computed(() =>
+  subtitleLanguages.filter(
+    ({ value }) => value !== 'und' && (value !== 'yue' || sourceLanguage.value === 'yue')
+  )
+)
+const outputChoices = computed(() => [
+  ...outputOptions.value,
+  {
+    value: 'multiple',
+    label: multipleOutputs.value
+      ? '多選 · ' + outputLanguages.value.length + ' 種語言'
+      : '多選輸出語言',
+  },
+])
 const postDisabled = computed(
   () =>
     !engineReady.value ||
@@ -277,39 +347,65 @@ function changeTab(event, key) {
   tab.value = panelTabs[index].key
   event.currentTarget.parentElement.querySelectorAll('[role=tab]')[index]?.focus()
 }
-function generationBody(operation = 'generate') {
+function generationBody(operation = 'generate', languages = outputLanguages.value) {
+  const translating = requiresTranslation(sourceLanguage.value, languages)
+  const model =
+    translation.value === 'local' &&
+    translating &&
+    !supportsLegacyTranslation(sourceLanguage.value, languages)
+      ? 'hy-mt3'
+      : translation.value
   return {
     operation,
-    mode: mode.value,
-    languages: [...outputLanguages.value],
+    mode: outputMode(languages),
+    languages: [...languages],
+    source_language: sourceLanguage.value,
+    glossary: glossary.value.terms,
     quality: quality.value,
-    translation: translation.value,
-    context: contextEnabled.value,
-    refine: mode.value !== 'ja' && translation.value !== 'local' && refine.value,
-    rerecognize: rerecognize.value,
+    translation: translating ? model : 'local',
+    context: translating && model !== 'local' && contextEnabled.value,
+    refine: translating && model !== 'local' && refine.value,
+    rerecognize: canRepair.value && rerecognize.value,
     segmentation: segmentation.value,
   }
 }
 function generateSubtitles() {
+  if (!outputLanguages.value.length || glossary.value.error || translationUnavailable.value)
+    return false
   return act('POST', generationBody())
 }
 function postprocess(operation) {
   confirmRegenerate.value = false
   const languages = [...chosenLanguages.value]
-  const mode = languages.length === 1 ? { ja: 'ja', en: 'en', 'zh-TW': 'zh' }[languages[0]] : 'all'
+  const mode = outputMode(languages)
   const body =
     operation === 'regenerate' || operation === 'retranslate'
-      ? { ...generationBody(operation), mode, languages }
+      ? generationBody(operation, languages)
       : { operation, mode, languages, segmentation: segmentation.value }
-  if (operation === 'retranslate' && management.value.translation_settings)
-    Object.assign(body, management.value.translation_settings, { rerecognize: false })
+  if (operation === 'retranslate') {
+    const settings = management.value.translation_settings || {}
+    body.source_language = settings.source_language || management.value.source_language || 'ja'
+    body.rerecognize = false
+    body.quality = settings.quality || 'auto'
+    body.glossary = settings.glossary || body.glossary
+    const translating = requiresTranslation(body.source_language, languages)
+    body.translation = translating ? settings.translation || body.translation : 'local'
+    if (
+      translating &&
+      body.translation === 'local' &&
+      !supportsLegacyTranslation(body.source_language, languages)
+    )
+      body.translation = hyLargeReady.value && !hyReady.value ? 'hy-mt3-7b' : 'hy-mt3'
+    body.context = body.translation !== 'local' && (settings.context ?? contextEnabled.value)
+    body.refine = body.translation !== 'local' && (settings.refine ?? refine.value)
+  }
   return act('POST', body)
 }
 function restoreLast() {
   return act('POST', {
     operation: 'restore',
     languages: management.value.restore_languages,
-    mode: 'ja',
+    mode: outputMode(management.value.restore_languages),
   })
 }
 function retryJob() {
@@ -337,7 +433,7 @@ const segmentationFields = [
   { key: 'chars_per_second', label: '目標字數／秒', min: 3, max: 30, step: 0.5 },
   { key: 'pause_ms', label: '停頓門檻（毫秒）', min: 100, max: 2000, step: 50 },
 ]
-const preset = ref('fast')
+const preset = ref('custom')
 const models = ref([])
 const modelResources = ref(null)
 const modelPanelOpen = ref(false)
@@ -377,10 +473,7 @@ watch(
       pendingFormatting.value = null
       void act('POST', {
         operation: 'reflow',
-        mode:
-          pending.languages.length === 1
-            ? { ja: 'ja', en: 'en', 'zh-TW': 'zh' }[pending.languages[0]]
-            : 'all',
+        mode: outputMode(pending.languages),
         languages: pending.languages,
         segmentation: segmentation.value,
       })
@@ -394,8 +487,8 @@ function showTrack() {
 }
 
 function applyPreset() {
-  const value = subtitlePresets[preset.value]
-  if (!value) return
+  if (!subtitlePresets[preset.value]) return
+  const value = languagePreset(preset.value, sourceLanguage.value, outputLanguages.value)
   quality.value = value.quality
   translation.value = value.translation
   contextEnabled.value = value.context
@@ -403,9 +496,34 @@ function applyPreset() {
   rerecognize.value = value.rerecognize
 }
 
+watch([sourceLanguage, outputLanguages, quality, translation, hyReady, hyLargeReady], () => {
+  if (sourceLanguage.value !== 'yue' && outputLanguages.value.includes('yue')) {
+    outputLanguages.value = outputLanguages.value.filter((lang) => lang !== 'yue')
+    if (!outputLanguages.value.length) outputLanguages.value = ['zh-TW']
+  }
+  if (!recognitionOptions.value.some((item) => item.value === quality.value)) quality.value = 'auto'
+  if (!canRepair.value) rerecognize.value = false
+  if (!needsTranslation.value) return
+  if (
+    !translationOptions.value.some((item) => item.value === translation.value && !item.disabled)
+  ) {
+    translation.value = translationOptions.value.find((item) => !item.disabled)?.value || 'hy-mt3'
+  }
+})
+
 function customModel() {
   preset.value = 'custom'
   if (translation.value === 'local') refine.value = false
+}
+
+function setContext(event) {
+  contextEnabled.value = event.target.checked
+  customModel()
+}
+
+function setRefine(event) {
+  refine.value = event.target.checked
+  customModel()
 }
 
 async function refreshModels() {
@@ -468,29 +586,38 @@ async function refresh(epoch = generation) {
     void refreshEntities()
     management.value = data.management || {}
     if (!initialTab.value) {
-      if (data.job) {
-        quality.value = data.job.quality
-        translation.value = data.job.translation
-        contextEnabled.value = data.job.context
-        refine.value = data.job.refine
-        rerecognize.value = data.job.rerecognize
-        if (data.job.segmentation)
-          segmentation.value = { ...segmentation.value, ...data.job.segmentation }
-        mode.value = data.job.mode
-        if (
-          data.job.languages?.length &&
-          ['generate', 'regenerate', 'retranslate'].includes(data.job.operation)
-        )
-          outputLanguages.value = [...data.job.languages]
+      const config =
+        data.job &&
+        ['generate', 'regenerate', 'retranslate'].includes(data.job.operation || 'generate')
+          ? data.job
+          : management.value.translation_settings
+      if (config) {
+        sourceLanguage.value = config.source_language || management.value.source_language || 'ja'
+        quality.value = config.quality || 'auto'
+        translation.value = config.translation || 'local'
+        contextEnabled.value = Boolean(config.context)
+        refine.value = Boolean(config.refine)
+        rerecognize.value = Boolean(config.rerecognize)
+        glossaryText.value = Object.entries(config.glossary || {})
+          .map(([key, value]) => key + '=' + value)
+          .join('\n')
+        if (config.segmentation)
+          segmentation.value = { ...segmentation.value, ...config.segmentation }
+        outputLanguages.value = config.languages?.length
+          ? [...config.languages]
+          : modeLanguages(config.mode)
+        multipleOutputs.value = outputLanguages.value.length > 1
         preset.value =
-          Object.entries(subtitlePresets).find(
-            ([, value]) =>
+          Object.keys(subtitlePresets).find((key) => {
+            const value = languagePreset(key, sourceLanguage.value, outputLanguages.value)
+            return (
               value.quality === quality.value &&
               value.translation === translation.value &&
               value.refine === refine.value &&
               value.rerecognize === rerecognize.value &&
               value.context === contextEnabled.value
-          )?.[0] || 'custom'
+            )
+          }) || 'custom'
       }
       tab.value = data.tracks.length ? 'manage' : 'generate'
       chosenLanguages.value = data.tracks.filter((t) => !t.protected).map((t) => t.language)
@@ -555,6 +682,15 @@ watch(
     controller = new AbortController()
     generation += 1
     tracks.value = []
+    sourceLanguage.value = 'auto'
+    outputChoice.value = 'zh-TW'
+    quality.value = 'auto'
+    translation.value = 'hy-mt3'
+    contextEnabled.value = true
+    refine.value = false
+    rerecognize.value = false
+    glossaryText.value = ''
+    preset.value = 'custom'
     initialTab.value = false
     importOpen.value = false
     dictionaryOpen.value = false
@@ -802,7 +938,7 @@ onBeforeUnmount(() => {
                   <button
                     type="button"
                     :class="buttonClass"
-                    :disabled="postDisabled || chosenLanguages.includes('ja')"
+                    :disabled="postDisabled || retranslateDisabled"
                     @click="postprocess('retranslate')"
                   >
                     重新翻譯
@@ -810,7 +946,7 @@ onBeforeUnmount(() => {
                   <button
                     type="button"
                     :class="buttonClass"
-                    :disabled="postDisabled"
+                    :disabled="postDisabled || !!glossary.error"
                     @click="confirmRegenerate = true"
                   >
                     完整重新生成
@@ -845,9 +981,57 @@ onBeforeUnmount(() => {
             aria-labelledby="subtitle-tab-generate"
             class="subtitle-section"
           >
-            <h3>AI 字幕生成</h3>
-            <p class="subtitle-help">本機辨識與翻譯</p>
-            <fieldset class="subtitle-options">
+            <div class="subtitle-section-heading">
+              <h3>AI 字幕生成</h3>
+              <span>本機運算</span>
+            </div>
+            <div class="subtitle-fields subtitle-generation-grid">
+              <label class="subtitle-field">
+                <span>來源語言</span>
+                <CustomSelect
+                  v-model="sourceLanguage"
+                  size="sm"
+                  full-width
+                  :options="sourceOptions"
+                  :disabled="active || busy"
+                  @change="customModel"
+                />
+              </label>
+              <label class="subtitle-field">
+                <span>輸出語言</span>
+                <CustomSelect
+                  v-model="outputChoice"
+                  size="sm"
+                  full-width
+                  :options="outputChoices"
+                  :disabled="active || busy"
+                  @change="customModel"
+                />
+              </label>
+              <label class="subtitle-field">
+                <span>語音辨識模型</span>
+                <CustomSelect
+                  v-model="quality"
+                  size="sm"
+                  full-width
+                  :options="recognitionOptions"
+                  :disabled="active || busy"
+                  @change="customModel"
+                />
+              </label>
+              <label class="subtitle-field">
+                <span>字幕翻譯模型</span>
+                <CustomSelect
+                  v-model="translation"
+                  size="sm"
+                  full-width
+                  :options="translationOptions"
+                  :disabled="active || busy || !needsTranslation"
+                  @change="customModel"
+                />
+              </label>
+            </div>
+            <fieldset v-if="multipleOutputs" class="subtitle-options">
               <legend>輸出語言（可多選）</legend>
               <label
                 v-for="option in outputOptions"
@@ -858,11 +1042,19 @@ onBeforeUnmount(() => {
                   type="checkbox"
                   :value="option.value"
                   :disabled="active || busy"
+                  @change="customModel"
                 />{{ option.label }}</label
               >
             </fieldset>
-            <fieldset class="subtitle-quality">
-              <legend>生成品質</legend>
+            <p class="subtitle-help" role="status">{{ workflowHint }}</p>
+            <p
+              v-if="['sensevoice', 'paraformer'].includes(quality) || sourceLanguage === 'yue'"
+              class="subtitle-help"
+            >
+              此模型使用本機 CPU，需要在字幕環境安裝 sherpa-onnx。首次使用時會下載並校驗模型。
+            </p>
+            <fieldset v-if="sourceLanguage !== 'yue'" class="subtitle-quality">
+              <legend>品質預設</legend>
               <label
                 v-for="option in qualityOptions"
                 :key="option.value"
@@ -873,39 +1065,71 @@ onBeforeUnmount(() => {
                   :value="option.value"
                   :disabled="active || busy || option.disabled"
                   @change="applyPreset"
-                /><strong>{{ option.label }}</strong
-                ><span class="subtitle-help">{{
-                  option.disabled ? '請先準備翻譯模型' : option.help
-                }}</span></label
+                /><strong>{{ option.label }}</strong></label
               >
             </fieldset>
-            <p v-if="preset === 'custom'" class="subtitle-help">目前使用自訂配置</p>
-            <dl class="subtitle-model-summary">
-              <div>
-                <dt>目前辨識模型</dt>
-                <dd>{{ recognitionLabels[quality] }}</dd>
-              </div>
-              <div v-if="mode !== 'ja'">
-                <dt>目前翻譯模型</dt>
-                <dd>{{ translationLabels[translation] }}</dd>
-              </div>
-              <div>
-                <dt>智慧斷句</dt>
-                <dd>{{ segmentation.enabled ? '已啟用' : '已關閉' }}</dd>
-              </div>
-            </dl>
+            <div class="subtitle-generation-switches">
+              <label class="subtitle-context">
+                <input
+                  type="checkbox"
+                  :checked="canReview && contextEnabled"
+                  :disabled="active || busy || !canReview"
+                  @change="setContext"
+                />
+                上下文感知翻譯
+              </label>
+              <label class="subtitle-context">
+                <input
+                  v-model="rerecognize"
+                  type="checkbox"
+                  :disabled="active || busy || !canRepair"
+                  @change="customModel"
+                />
+                異常片段重新辨識
+              </label>
+              <label class="subtitle-context">
+                <input
+                  type="checkbox"
+                  :checked="canReview && refine"
+                  :disabled="active || busy || !canReview"
+                  @change="setRefine"
+                />
+                AI 翻譯二次校正
+              </label>
+            </div>
+            <p v-if="rerecognize" class="subtitle-help">
+              重新辨識會使用 Whisper large-v3，首次需下載完整模型。
+            </p>
             <p v-if="!engineReady" class="subtitle-help">字幕引擎尚未就緒，請確認本機引擎設定。</p>
+            <p v-if="glossary.error" class="subtitle-help" role="alert">{{ glossary.error }}</p>
+            <div v-if="needsTranslation && !installed(translation)" class="subtitle-model-notice">
+              <span>{{
+                sourceLanguage === 'auto'
+                  ? '若偵測後需要翻譯，請先準備翻譯模型。'
+                  : '請先準備所選的本機翻譯模型。'
+              }}</span>
+              <button type="button" class="subtitle-button" @click="openAdvanced('models')">
+                模型管理
+              </button>
+            </div>
             <div class="subtitle-generate-actions">
               <button
                 type="button"
-                class="subtitle-generate subtitle-button"
-                :disabled="!engineReady || active || busy || !outputLanguages.length"
+                class="subtitle-generate subtitle-button btn-primary"
+                :disabled="
+                  !engineReady ||
+                  active ||
+                  busy ||
+                  !outputLanguages.length ||
+                  translationUnavailable ||
+                  !!glossary.error
+                "
                 @click="generateSubtitles"
               >
-                {{ busy ? '送出中…' : '生成本機字幕' }}
+                {{ busy ? '送出中…' : '產生本機字幕' }}
               </button>
               <button type="button" :class="buttonClass" @click="openAdvanced('asr')">
-                自訂模型與參數
+                自訂詞庫與參數
               </button>
             </div>
           </section>
@@ -931,28 +1155,38 @@ onBeforeUnmount(() => {
                     full-width
                     aria-label="語音辨識品質"
                     :disabled="active || busy"
-                    :options="[
-                      { value: 'auto', label: '自動 · ReazonSpeech' },
-                      { value: 'fast', label: '快速 · Whisper base' },
-                      { value: 'balanced', label: '均衡 · Whisper small' },
-                      { value: 'quality', label: '高品質 · Whisper turbo' },
-                      { value: 'extreme', label: '完整 · Whisper large-v3' },
-                    ]"
+                    :options="recognitionOptions"
                   />
                 </label>
                 <label class="subtitle-context">
                   <input
                     v-model="rerecognize"
                     type="checkbox"
-                    :disabled="active || busy"
-                    @change="preset = 'custom'"
+                    :disabled="active || busy || !canRepair"
+                    @change="customModel"
                   />
                   局部重辨識重複／異常字幕（使用完整 large-v3）
                 </label>
-                <p v-if="rerecognize" class="subtitle-help">
-                  依重複與文字密度規則選段，每次最多 12 段、每段 30
-                  秒；手動日文字幕會保留。首次需下載約 1.1 GB 模型。
+                <p v-if="!canRepair" class="subtitle-help">
+                  請指定日語、中文或英語，並搭配支援局部重辨識的模型。
                 </p>
+                <p v-else-if="rerecognize" class="subtitle-help">
+                  依重複與文字密度規則選段，每次最多 12 段、每段 30 秒。首次需下載約 1.1 GB 模型。
+                </p>
+                <label class="subtitle-field">
+                  <span>自訂詞庫</span>
+                  <textarea
+                    v-model="glossaryText"
+                    rows="4"
+                    :disabled="active || busy"
+                    placeholder="辨識文字=正確詞彙"
+                    class="subtitle-glossary"
+                  />
+                </label>
+                <p class="subtitle-help">
+                  每行一組「辨識文字=正確詞彙」，限 64 組。可填入人名、地名與英文專有名詞。
+                </p>
+                <p v-if="glossary.error" role="alert">{{ glossary.error }}</p>
               </div>
             </details>
             <details class="subtitle-accordion" :open="advancedOpen === 'translation'">
@@ -970,29 +1204,26 @@ onBeforeUnmount(() => {
                     size="sm"
                     full-width
                     aria-label="字幕翻譯模型"
-                    :disabled="active || busy || mode === 'ja'"
-                    :options="[
-                      { value: 'local', label: '低資源 · FuguMT + OPUS-MT' },
-                      { value: 'hy-mt3', label: '直譯 · Hy-MT3 1.8B Q4', disabled: !hyReady },
-                      { value: 'hy-mt3-7b', label: '直譯 · Hy-MT3 7B Q4', disabled: !hyLargeReady },
-                    ]"
+                    :disabled="active || busy || !needsTranslation"
+                    :options="translationOptions"
                   />
                 </label>
-                <label v-if="translation !== 'local' && mode !== 'ja'" class="subtitle-context">
+                <p v-if="!needsTranslation" class="subtitle-help">{{ workflowHint }}</p>
+                <label class="subtitle-context">
                   <input
-                    v-model="contextEnabled"
                     type="checkbox"
-                    :disabled="active || busy"
-                    @change="preset = 'custom'"
+                    :checked="canReview && contextEnabled"
+                    :disabled="active || busy || !canReview"
+                    @change="setContext"
                   />
                   上下文感知翻譯（參考相鄰對白，保留原始時間軸）
                 </label>
-                <label v-if="translation !== 'local' && mode !== 'ja'" class="subtitle-context">
+                <label class="subtitle-context">
                   <input
-                    v-model="refine"
                     type="checkbox"
-                    :disabled="active || busy"
-                    @change="preset = 'custom'"
+                    :checked="canReview && refine"
+                    :disabled="active || busy || !canReview"
+                    @change="setRefine"
                   />
                   翻譯二次校正（增加推論時間）
                 </label>
@@ -1250,7 +1481,7 @@ onBeforeUnmount(() => {
       <ConfirmDialog
         v-model:show="confirmRegenerate"
         title="完整重新生成"
-        message="將重新辨識並翻譯所選語言；手動字幕仍受保護。確定執行？"
+        message="將依 AI 生成設定重新辨識，並在需要時翻譯所選語言。手動字幕仍受保護。確定執行？"
         @confirm="postprocess('regenerate')"
       />
       <ConfirmDialog

@@ -3,10 +3,18 @@ import { computed } from 'vue'
 import { activeSubtitleJob } from '../../lib/subtitles.js'
 import { subtitleProgress, subtitleTimingEvidence } from '../../lib/subtitle-progress.js'
 import { subtitleOperationLabel } from '../../lib/subtitle-dictionary.js'
+import { recognizers, sourceOptions } from '../../lib/subtitle-presets.js'
 const props = defineProps({ job: { type: Object, default: null }, busy: Boolean })
 defineEmits(['cancel', 'retry'])
 const progressView = computed(() => subtitleProgress(props.job))
 const active = computed(() => activeSubtitleJob(props.job))
+const detected = computed(
+  () =>
+    sourceOptions.find((item) => item.value === props.job?.quality_report?.detected_language)?.label
+)
+const recognizer = computed(
+  () => recognizers.find((item) => item.value === props.job?.quality_report?.recognizer)?.label
+)
 </script>
 <template>
   <section
@@ -78,6 +86,9 @@ const active = computed(() => activeSubtitleJob(props.job))
     <details :key="job.attempt + ':' + job.state" class="subtitle-models">
       <summary>任務詳情</summary>
       <p class="subtitle-help">任務：{{ subtitleOperationLabel(job.operation || 'generate') }}</p>
+      <p v-if="detected || recognizer" class="subtitle-help">
+        {{ [detected, recognizer].filter(Boolean).join(' · ') }}
+      </p>
       <ol class="subtitle-progress-steps" aria-label="字幕處理階段">
         <li
           v-for="step in progressView.steps"
@@ -118,10 +129,10 @@ const active = computed(() => activeSubtitleJob(props.job))
         </span>
       </p>
       <p v-if="job.quality_report?.skipped_manual" class="subtitle-help">
-        已保留手動日文字幕，未進行局部改寫。
+        已保留手動字幕，未進行局部改寫。
       </p>
       <p v-if="job.quality_report?.timing?.skipped_manual" class="subtitle-help">
-        已保留手動日文字幕，未重新分段。
+        已保留手動字幕，未重新分段。
       </p>
       <p
         v-for="line in subtitleTimingEvidence(job.quality_report?.timing)"

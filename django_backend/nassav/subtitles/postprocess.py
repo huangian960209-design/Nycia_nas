@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
+from .languages import OUTPUTS
 from .pipeline import cache_layers, cue_records, digest, owned
 from .segmentation import SubtitleSegmenter, SubtitleTimingValidator
 
@@ -97,7 +98,7 @@ def mapped_translation(cues, source):
             or group[-1]["end"] != segment["end"]
         ):
             raise ValueError(
-                "翻譯缺少新切點的文字對齊映射；請改選日文，或明確執行重新翻譯"
+                "翻譯缺少新切點的文字對齊映射；請改選來源字幕，或明確執行重新翻譯"
             )
         if any(
             c["start"] < segment["start"] or c["end"] > segment["end"] for c in group
@@ -124,7 +125,9 @@ def run_postprocess(pipeline, languages):
     manifest_path = engine._subtitle_provenance_path(video)
     manifest = engine._load_subtitle_provenance(manifest_path)
     paths = engine.subtitle_paths(video)
-    if not languages or any(lang not in ("ja", "en", "zh-TW") for lang in languages):
+    if not languages or any(
+        lang not in OUTPUTS or lang not in paths for lang in languages
+    ):
         raise ValueError("請選擇既有字幕語言")
     before = {}
     for lang in languages:
@@ -169,11 +172,14 @@ def run_postprocess(pipeline, languages):
             ) from exc
         from .pipeline import VERSION
 
+        source_lang = cache.get("source_track", "ja")
         if (
-            cache.get("version") != VERSION
+            source_lang not in ("source", "ja")
+            or source_lang not in paths
+            or cache.get("version") != VERSION
             or cache.get("media") != pipeline.media
-            or cache.get("source_sha256") != digest(paths["ja"])
-            or not owned(engine, video, "ja")
+            or not owned(engine, video, source_lang)
+            or cache.get("source_sha256") != digest(paths[source_lang])
         ):
             raise ValueError("來源時間戳快取已失效，請明確選擇完整重新生成")
         records = cache.get("records")
@@ -188,17 +194,25 @@ def run_postprocess(pipeline, languages):
         validator = SubtitleTimingValidator(pipeline.settings)
         from .pipeline import bind_cache
 
-        cache = bind_cache(cache, cue_records(engine, paths["ja"]), pipeline.settings)
+        if source_lang == "ja":
+            cache = bind_cache(
+                cache, cue_records(engine, paths[source_lang]), pipeline.settings
+            )
         records = cache["records"]
-        validator.validate(cue_records(engine, paths["ja"]), source=records)
+        validator.validate(cue_records(engine, paths[source_lang]), source=records)
         pipeline.progress("segmentation", 0)
-        segmented = SubtitleSegmenter(pipeline.settings).segment(records)
+        if source_lang == "source":
+            from .multilingual import segment
+
+            segmented = segment(records, pipeline.settings)
+        else:
+            segmented = SubtitleSegmenter(pipeline.settings).segment(records)
         validator.validate(segmented, source=records, duration=cache.get("duration"))
         output = {}
         for lang in languages:
             cues = (
                 segmented
-                if lang == "ja"
+                if lang == source_lang
                 else mapped_translation(cue_records(engine, paths[lang]), segmented)
             )
             validator.validate(
@@ -208,12 +222,17 @@ def run_postprocess(pipeline, languages):
             )
             from .presentation import finish_cues
 
-            output[lang] = render(engine, finish_cues(cues, pipeline.settings))
+            output[lang] = render(
+                engine,
+                finish_cues(cues, pipeline.settings, punctuation=source_lang == "ja"),
+            )
         # All languages are checked before the first write.
         pipeline.progress("segmentation", 100)
         pipeline.progress("timing_validation", 100)
         restored_cache = (
-            dict(cache, source_segments=segmented) if "ja" in languages else cache
+            dict(cache, source_segments=segmented)
+            if source_lang in languages
+            else cache
         )
         restored_cache["layers"] = cache_layers(
             records, restored_cache.get("source_segments")
@@ -240,6 +259,9 @@ def run_postprocess(pipeline, languages):
         )
     pipeline.check_cancel()
     pipeline.progress("saving", 0)
+    source_lang = restored_cache.get("source_track", "ja")
+    if source_lang not in ("source", "ja"):
+        raise ValueError("無效的來源字幕快取")
     # Publication journal remains on disk if a later language write fails.
     original_manifest = json.loads(json.dumps(manifest))
     original_cache = path.read_text(encoding="utf-8") if path.exists() else "{}"
@@ -253,7 +275,7 @@ def run_postprocess(pipeline, languages):
             manifest["tracks"][lang]["srt_sha256"] = digest(paths[lang])
             if "accepted_sha256" in manifest["tracks"][lang]:
                 manifest["tracks"][lang]["accepted_sha256"] = digest(paths[lang])
-            if lang != "ja" and operation != "restore":
+            if lang != source_lang and operation != "restore":
                 manifest["tracks"][lang]["translation_signature"] = ""
         if operation != "restore":
             # Hash the published bytes, including the writer's newline convention.
@@ -261,10 +283,25 @@ def run_postprocess(pipeline, languages):
             engine._atomic_write_text(
                 str(history_path), json.dumps(history, ensure_ascii=False)
             )
-        if "ja" in languages:
-            restored_cache["source_sha256"] = digest(paths["ja"])
-            for lang in ("en", "zh-TW"):
-                if lang in manifest["tracks"]:
+        if source_lang in languages:
+            restored_cache["source_sha256"] = digest(paths[source_lang])
+            if (
+                source_lang == "source"
+                and operation in ("punctuate", "reflow")
+                and restored_cache.get("source_segments")
+            ):
+                published = cue_records(engine, paths[source_lang])
+                restored_cache["source_segments"] = [
+                    dict(new, language=old["language"])
+                    for new, old in zip(
+                        published, restored_cache["source_segments"], strict=True
+                    )
+                ]
+                restored_cache["layers"] = cache_layers(
+                    restored_cache["records"], restored_cache["source_segments"]
+                )
+            for lang in OUTPUTS:
+                if lang != source_lang and lang in manifest["tracks"]:
                     manifest["tracks"][lang]["translation_signature"] = ""
         engine._save_subtitle_provenance(manifest_path, manifest)
         engine._atomic_write_text(

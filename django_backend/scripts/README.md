@@ -1,5 +1,17 @@
 # Scripts 目录说明
 
+## 多語字幕量測
+
+`uv run python scripts/benchmark_subtitle_languages.py --output REPORT.json --models balanced sensevoice paraformer`
+可附 `--runtime PYTHON`、`--data MODEL_CACHE`、`--samples FOLDER`、`--timeout 900`。
+`--cases` 可選 zh-TW、zh、en、ja、yue、mixed、silence、quiet、music、wrong、long，
+`--auto` 測自動路由。先準備好所選權重，正常引擎在缺少模型時會按需下載。
+測試目錄使用同名 WAV 和 `references.json`，報告含辨識原文及錯誤率，請留在本機。
+
+批次掃描 `uv run python manage.py subtitle_library --source-language zh --mode zh --quality balanced`
+預設只列出缺少的字幕。加 `--enqueue` 才入列，`--limit` 限制數量，
+跨語翻譯可指定 `--translation hy-mt3` 或 `--translation hy-mt3-7b`。
+
 ## 觀看洞察維護
 
 `uv run python manage.py prune_analytics` 無額外參數，更新累積成就並清理到期原始事件。
@@ -494,12 +506,13 @@ uv sync
 
 ## 本機字幕引擎安裝
 
-新翻譯模型：先啟動 Ollama，再執行 `./scripts/setup-hymt3.ps1`（無參數），
-下載官方 Hy-MT3-1.8B Q4 並建立修正聊天模板的獨立別名。完成後字幕面板可選
-「直譯 · Hy-MT3 1.8B Q4」。模型授權為 Apache-2.0，沿用 Ollama 的雜湊驗證。
+先啟動本機 Ollama，再執行 `./scripts/setup-hymt3.ps1`（無參數）。
+腳本優先重用固定 SHA-256 的 Hy-MT3-1.8B Q4 權重。缺少時才下載指定版本、
+校驗後交給本機 Ollama 建立字幕專用別名。
 
 Windows 執行 `./scripts/setup-subtitles.ps1 [-EnvironmentPath ABSOLUTE_DIRECTORY]`，
-建立獨立 `.subtitle-venv`、安裝固定上游版本並測試載入。
+建立獨立 `.subtitle-venv`、安裝固定版本的 UAV 與 sherpa-onnx 並測試載入。
+既有環境可按[模型與授權](../doc/subtitle-models.md)只補裝 sherpa-onnx。
 輸出 NASSAV_SUBTITLE_PYTHON 路徑；詳見 [字幕設計](../doc/subtitles.md)。
 
 ## 字幕比較工具

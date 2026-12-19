@@ -168,9 +168,8 @@ def entity_write_lock(path):
     """Per-video OS lock; crash releases ownership, including on Windows."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.with_suffix(".lock").open("a+b") as handle:
-        if handle.tell() == 0:
-            handle.write(b"0")
-            handle.flush()
+        # Windows byte-range locks can extend beyond EOF. Writing a sentinel
+        # before locking races another worker already holding that byte.
         handle.seek(0)
         if os.name == "nt":
             import msvcrt
@@ -289,7 +288,7 @@ def recognize_entities(engine, video, data, progress, cancelled, *, backend=None
         provider = None
     with ExitStack() as stack:
         if provider is not None:
-            original_endpoint = getattr(provider, "endpoint", None)
+            original_endpoint = getattr(provider, "endpoint", "")
             if hasattr(provider, "session") and hasattr(provider.session, "close"):
                 stack.callback(provider.session.close)
             if backend is not None:

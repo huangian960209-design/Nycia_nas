@@ -2,7 +2,7 @@
 
 from .engine import configuration
 from .files import existing_sidecar
-from .pipeline import digest, VERSION
+from .pipeline import VERSION, digest
 from .postprocess import cache_path, load_bounded
 from .versions import history as version_history
 
@@ -24,7 +24,9 @@ def inspect_management(video, tracks):
             source="外部／恢復版本"
             if entry.get("recovery_origin")
             else "ASR"
-            if managed and track["language"] == "ja"
+            if managed and track["language"] == entry.get("source_track", "ja")
+            else "文字校正"
+            if managed and entry.get("translated") is False
             else "AI 翻譯"
             if managed
             else "手動／未知來源",
@@ -33,15 +35,19 @@ def inspect_management(video, tracks):
             modified=bool(entry) and not managed,
         )
     path = cache_path(video, configuration()["data"])
+    info = manifest.get("nassav_translation_settings") or {}
+    source_track = info.get("source_track", "ja")
     try:
         cache = load_bounded(path)
-        source = next((t for t in tracks if t["language"] == "ja"), None)
+        source_track = cache.get("source_track", "ja")
+        source = next((t for t in tracks if t["language"] == source_track), None)
         # Media identity is verified again by the isolated runner before writing.
         valid = bool(
             source
             and not source["protected"]
             and cache.get("version") == VERSION
-            and cache.get("source_sha256") == digest(existing_sidecar(video, "ja"))
+            and cache.get("source_sha256")
+            == digest(existing_sidecar(video, source_track))
         )
     except (OSError, ValueError, TypeError):
         valid = False
@@ -53,6 +59,8 @@ def inspect_management(video, tracks):
     return {
         "versions": version_history(video, configuration()["data"]),
         "translation_settings": manifest.get("nassav_translation_settings"),
+        "source_track": source_track,
+        "source_language": info.get("source_language", "ja"),
         "cache_ready": valid,
         "realign_ready": False,
         "restore_languages": restore_languages,

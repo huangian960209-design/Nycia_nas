@@ -93,6 +93,8 @@ def install_native_timestamps(engine, records):
                     "start": cue.start,
                     "end": cue.end,
                     "text": cue.text,
+                    "language": raw.get("nyxia_language")
+                    or (root.get("result") or {}).get("language", "ja"),
                     "units": checked_units(units, cue.text, cue.start, cue.end),
                     "alignment": "whisper-native-estimated-audio-boundary"
                     if raw.get("offsets", {}).get("to", 0) / 1000 + island.start

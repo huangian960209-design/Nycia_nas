@@ -1,5 +1,18 @@
 # 测试套件总览
 
+## 多語字幕
+
+`uv run python -m pytest tests/ -k subtitle -q` 包含來源設定、混合語言、快取及時間軸、
+繁簡校正、模型下載及原有字幕回歸測試。新增測試包括 test_subtitle_multilingual、
+test_subtitle_multilingual_translation、test_subtitle_sherpa、test_subtitle_model_downloads
+及 test_subtitle_language_metrics。
+
+`test_subtitle_language_runner.py` 為本機實機驗證。先在開發資料目錄備好 Whisper small、
+SenseVoice、Paraformer 與 `test-audio/zh-TW.wav`（測試句含「臺北車站」），設
+`NYXIA_TEST_SUBTITLE_DATA` 為該資料目錄，再執行
+`uv run python -m pytest tests/test_subtitle_language_runner.py -q`。
+會以隔離環境生成字幕、重用原文轉簡中並檢查手動修改保護。
+
 `uv run pytest tests/test_video_insights.py -v` 驗證觀看洞察、有效時間、區間聯集、
 資料清除、回顧快照與 X 片段收藏，不需要外部服務。
 Windows 完整測試建議先設定 `$env:PYTHONUTF8 = '1'`，避免既有測試以 cp950 讀取 UTF-8。

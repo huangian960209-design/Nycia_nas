@@ -1866,6 +1866,20 @@ job 包含 attempt、state、mode、quality、stage、progress、error、no_spee
 tracks 包含 language、label、version。詳見 [字幕設計](subtitles.md)。
 
 字幕 PUT 亦接受 multipart 的 `language` 與 `file`（UTF-8 SRT，上限 32 MB）；
+多語字幕工作可帶 `source_language`（auto、ja、zh、yue、en、mixed，省略時沿用 ja）。
+輸出 `mode` 支援 ja、en、zh（等同 zh-TW）、zh-CN、source、yue 或 all（相容原三軌）。
+多選時以 `languages` 陣列為準，可選 ja、en、zh-TW、zh-CN、source、yue，各軌亦可匯入；
+und 沿用原本未標記語言的檔案。粵語原文僅限粵語來源。可帶 `glossary` 物件，鍵為辨識文字、
+值為校正詞，最多 64 組、每側 1 至 64 字。不得指定網路服務、檔案路徑或命令列。
+
+模型選項新增 reazon、sensevoice、paraformer；auto 依語言和安裝狀況選擇。
+不相容的來源、輸出與模型組合回傳 400。中文轉繁簡或輸出原文均免翻譯。
+auto／mixed 會於實際需要翻譯時檢查 Hy-MT3。管理資訊 `management.source_track`
+指出來源軌，`source_language` 表示來源設定。新流程會在 `job.quality_report`
+記錄 detected_language、language_counts、recognizer、asr_cache_hit、suspicious。
+不確定時語言代號為 und，混合語音為 mixed。新增階段 detect_language、transcribe、
+translate、correct_text 依工作實際經過的階段顯示。
+
 播放器使用此格式上傳。JSON 匯入仍受部署的 JSON 請求大小限制。
 
 影片刪除端點與批次刪除統一呼叫 `unlink_video_file`，先暫停新串流並關閉
@@ -1889,7 +1903,7 @@ Ollama，job 為 null，就緒旗標為 false。管理介面仍使用原有完�
 
 `GET /nassav/api/subtitle-models` 回傳白名單模型安裝狀態、工作、版本、磁碟與
 Ollama 配置；`POST` 傳入 `model` 欄位排隊準備；`DELETE` 傳入同一欄位取消。
-沿用既有登入與 CSRF 保護。模型 key：auto、fast、balanced、quality、extreme、
+沿用既有登入與 CSRF 保護。可準備的模型包括 reazon、sensevoice、paraformer、fast、balanced、quality、extreme、
 hy-mt3、hy-mt3-7b。字幕工作新增 refine、rerecognize 布林選項，品質支援 extreme，
 翻譯引擎支援 hy-mt3-7b；回傳 quality_report 含 repaired、examined、skipped_manual。
 
@@ -1903,9 +1917,9 @@ realign／optimize 在目前引擎明確回報缺少獨立對齊 provider，不�
 restore 還原上次後製全部語言，拒絕覆蓋後續修改；缺少映射／快取時回傳可讀錯誤。
 完整 GET 新增 management（cache_ready、realign_ready、restore_languages 及原因），
 tracks 新增 source、protected、modified、file_status。playback_only 保持精簡查詢。
-另支援 segment_only：只以有效快取套用來源日文斷句設定，強制 mode=ja，略過辨識、
+另支援 segment_only：只以有效快取套用來源斷句設定，未指定軌道時沿用日文，略過辨識、
 局部重辨識、翻譯與校正；缺少快取時失敗，不自動啟動模型。既有翻譯檔保留原樣。
-retranslate 不可搭配 mode=ja；所有操作保留手動字幕。segmentation 預設為
+retranslate 需要既有原文及不同的輸出軌，可將非日語來源翻成日語；所有操作保留手動字幕。segmentation 預設為
 `{enabled:true,line_chars:18,max_lines:2,max_seconds:5,min_seconds:0.8,chars_per_second:9,pause_ms:400}`。
 line_chars 範圍 8–60、max_lines 1–3、max_seconds 1–20、min_seconds 0.1–3、
 chars_per_second 3–30、pause_ms 100–2000；前兩者及 pause_ms 必須是整數，

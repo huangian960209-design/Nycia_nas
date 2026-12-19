@@ -45,7 +45,11 @@ class SubtitleModelsView(SchemaAPIView):
             alias = definition.get("alias")
             if alias:
                 installed = alias in tags
-            elif key == "auto":
+            elif key in ("sensevoice", "paraformer"):
+                from .subtitles.sherpa_asr import installed as has_weights
+
+                installed = has_weights(data, key)
+            elif key in ("auto", "reazon"):
                 installed = (data / "subtitle_tools" / "asr").is_dir()
             else:
                 installed = (
@@ -60,13 +64,17 @@ class SubtitleModelsView(SchemaAPIView):
                     "id": key,
                     "label": definition["label"],
                     "kind": definition["kind"],
-                    "version": "ReazonSpeech K2 v2 / pack v1"
-                    if key == "auto"
-                    else "whisper.cpp v1.9.1 / Q5"
-                    if definition["kind"] == "asr"
-                    else "Hy-MT3 / Q4_K_M",
+                    "version": definition.get("version")
+                    or (
+                        "ReazonSpeech K2 v2 / pack v1"
+                        if key in ("auto", "reazon")
+                        else "whisper.cpp v1.9.1 / Q5"
+                        if definition["kind"] == "asr"
+                        else "Hy-MT3 / Q4_K_M"
+                    ),
                     "installed": installed,
-                    "digest": tags.get(alias, {}).get("digest"),
+                    "digest": tags.get(alias, {}).get("digest")
+                    or definition.get("sha256"),
                     "bytes": tags.get(alias, {}).get("size", definition.get("bytes")),
                     "vram_bytes": current.get("size_vram", 0),
                     "loaded": bool(current),
@@ -89,6 +97,8 @@ class SubtitleModelsView(SchemaAPIView):
     def post(self, request):
         payload = request.data if isinstance(request.data, dict) else {}
         key = payload.get("model")
+        if key == "auto":
+            key = "reazon"
         if not isinstance(key, str) or key not in MODELS:
             return build_response(400, "模型選項無效")
         if not UAVEngine().available():
@@ -99,6 +109,8 @@ class SubtitleModelsView(SchemaAPIView):
     def delete(self, request):
         payload = request.data if isinstance(request.data, dict) else {}
         key = payload.get("model")
+        if key == "auto":
+            key = "reazon"
         if not isinstance(key, str) or key not in MODELS:
             return build_response(400, "模型選項無效")
         service.cancel(f"model:{key}")

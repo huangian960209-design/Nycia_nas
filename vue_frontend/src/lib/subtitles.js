@@ -22,8 +22,11 @@ export function releaseSubtitleRendering(video) {
 }
 export const subtitleLanguages = [
   { value: 'zh-TW', label: '繁體中文' },
+  { value: 'zh-CN', label: '簡體中文' },
   { value: 'ja', label: '日本語' },
   { value: 'en', label: 'English' },
+  { value: 'yue', label: '粵語原文' },
+  { value: 'source', label: '原文字幕' },
   { value: 'und', label: '原有字幕' },
 ]
 
@@ -53,7 +56,7 @@ export function installSubtitleTracks(video, target, tracks, selected = '') {
   for (const item of tracks) {
     const node = video.ownerDocument.createElement('track')
     node.kind = 'subtitles'
-    node.srclang = item.language
+    node.srclang = item.language === 'source' ? 'und' : item.language
     node.label = item.label
     node.src = subtitleUrl(target, item.language, item.version)
     const previous = old.find((n) => n.dataset.nassavSubtitle === item.language)

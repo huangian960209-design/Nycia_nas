@@ -37,14 +37,36 @@ nyxia-glass-viewport {
   color: var(--text-primary);
 }
 
-body:has(.home-feed-back-top:not([hidden]), .wall-stage) .nyxia-glass-toggle {
-  bottom: 84px;
+.desktop-titlebar-right > .nyxia-glass-toggle,
+.mobile-topbar-actions > .nyxia-glass-toggle {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  flex-shrink: 0;
+  margin-right: 6px;
+  height: 34px;
+  padding: 0 9px;
+  gap: 4px;
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
 }
 
-@media (min-width: 769px) {
-  body:has(.floating-refresh-btn) .nyxia-glass-toggle {
-    right: calc(2rem + 60px + 12px);
-  }
+.desktop-titlebar-right > .nyxia-glass-toggle {
+  height: 28px;
+}
+
+#app .sidebar:has(> .nyxia-glass-toggle) > .sidebar-logo-desktop {
+  width: fit-content;
+}
+
+#app .sidebar > .nyxia-glass-toggle {
+  position: absolute;
+  inset: 25px 14px auto auto;
+  height: 32px;
+  gap: 4px;
+  padding: 0 8px;
+  font-size: 11px;
+  -webkit-app-region: no-drag;
 }
 
 .nyxia-glass-toggle[data-glass-tone='light'],
@@ -435,7 +457,7 @@ html[data-nyxia-liquid-glass='on'] .theater-switch-input:checked + .theater-swit
     width: calc(100% - 1rem);
   }
 
-  .nyxia-glass-toggle {
+  body > .nyxia-glass-toggle {
     bottom: 72px;
     right: 12px;
   }

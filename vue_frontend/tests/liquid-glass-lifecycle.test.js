@@ -15,9 +15,10 @@ function environment(t) {
     },
   }
   const doc = {
-    documentElement: { dataset: {} },
+    documentElement: { dataset: {}, classList: { contains: () => false } },
     body,
     getElementById: (id) => (id === 'app' ? app : null),
+    querySelector: () => null,
     querySelectorAll: () => [],
     createElement() {
       const button = new EventTarget()
@@ -34,7 +35,11 @@ function environment(t) {
   }
   const win = new EventTarget()
   const previous = globalThis.MutationObserver
+  let notify
   globalThis.MutationObserver = class {
+    constructor(callback) {
+      notify = callback
+    }
     observe() {}
     disconnect() {}
   }
@@ -42,8 +47,55 @@ function environment(t) {
     if (previous) globalThis.MutationObserver = previous
     else delete globalThis.MutationObserver
   })
-  return { win, doc, app }
+  return { win, doc, app, notify: (records) => notify(records) }
 }
+
+test('the same toggle follows the mounted navigation even when glass is off', (t) => {
+  const { win, doc, notify } = environment(t)
+  win.innerWidth = 1024
+  const dock = () => ({
+    prepend(button) {
+      button.parentElement = this
+      button.isConnected = true
+    },
+  })
+  const sidebar = dock()
+  const mobile = dock()
+  const titlebar = dock()
+  let desktop = null
+  let mounted = false
+  doc.querySelector = (selector) => {
+    if (selector === '.desktop-titlebar-right') return desktop
+    if (selector === '.mobile-topbar-actions') return mobile
+    if (selector === '#app .sidebar' && mounted) return sidebar
+    return null
+  }
+  const stop = installLiquidGlassButtons({ win, doc })
+  t.after(stop)
+  const toggle = doc.body.child
+  toggle.dispatchEvent(new Event('click'))
+  mounted = true
+  notify([{ type: 'childList', target: doc.body }])
+  assert.equal(toggle.parentElement, sidebar)
+  desktop = titlebar
+  win.dispatchEvent(new Event('resize'))
+  assert.equal(toggle.parentElement, titlebar)
+  doc.documentElement.classList.contains = (name) => name === 'desktop-chrome-hidden'
+  notify([{ type: 'attributes', target: doc.documentElement, attributeName: 'class' }])
+  assert.equal(toggle.parentElement, sidebar)
+  doc.documentElement.classList.contains = () => false
+  win.innerWidth = 375
+  win.dispatchEvent(new Event('resize'))
+  assert.equal(toggle.parentElement, mobile)
+  win.innerWidth = 1024
+  doc.documentElement.dataset.layout = 'mobile'
+  win.dispatchEvent(new Event('resize'))
+  assert.equal(toggle.parentElement, mobile)
+  delete doc.documentElement.dataset.layout
+  notify([{ type: 'attributes', target: doc.documentElement, attributeName: 'data-layout' }])
+  assert.equal(toggle.parentElement, titlebar)
+  assert.equal(toggle['aria-pressed'], 'false')
+})
 
 test('the global control survives Vue mounting and can disable glass', (t) => {
   const { win, doc, app } = environment(t)

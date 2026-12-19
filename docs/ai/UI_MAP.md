@@ -73,7 +73,8 @@
 擴充功能下載頁樣式：`vue_frontend/src/styles/extension-download.css`；
 新版宿主由 `insights-addon/settings-style.js` 與前端安裝器載入，修改時勿只改舊原始碼元件。
 側欄短視窗捲動：`vue_frontend/src/styles/sidebar-overflow.css`（由宿主樣式入口載入）。
-Liquid Glass 全站按鈕與全域開關由 `vue_frontend/insights-addon/liquid-glass-buttons.js` 安裝於 `host.js`、`main.js`、`remote-settings.js`、`remote.js`。
+Liquid Glass 按鈕由 `vue_frontend/insights-addon/liquid-glass-buttons.js` 安裝於 `host.js`、`main.js`、`remote-settings.js`、`remote.js`。
+全域開關只由 `host.js` 啟用，依版面移至桌面標題列、網頁側欄或行動版頂列。
 `vue_frontend/src/lib/liquid-glass/` 包含按鈕分類 `button-policy.js`、畫布管理 `layer.ts`、中性預設 `presets.ts` 與非同步初始化的 WebGL2 引擎（見 `upstream/UPSTREAM.md`）。
 引擎尚未就緒或不可用時沿用原介面。樣式為 `src/styles/liquid-glass-toggle.css`，回歸測試為 `tests/liquid-glass-*.test.js`。
 

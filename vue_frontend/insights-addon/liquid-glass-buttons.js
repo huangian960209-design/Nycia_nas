@@ -22,7 +22,7 @@ const MAX_ATTACH_NORMAL = 4
 const MAX_ATTACH_TIER0 = 8
 const INTERACTION_YIELD_MS = 80
 
-function createToggleButton(doc, initialEnabled, onToggle) {
+function createToggleButton(doc, win, initialEnabled, onToggle) {
   const existing = doc.getElementById(TOGGLE_ID)
   if (existing) existing.remove()
 
@@ -48,17 +48,30 @@ function createToggleButton(doc, initialEnabled, onToggle) {
         : '液態玻璃按鈕：關閉（點擊開啟）'
     const label = button.querySelector('.nyxia-glass-toggle-label')
     if (label)
-      label.textContent = unavailable
-        ? '玻璃暫時無法使用'
-        : enabled
-          ? '玻璃按鈕：開'
-          : '玻璃按鈕：關'
+      label.textContent = unavailable ? '玻璃無法使用' : enabled ? '玻璃按鈕：開' : '玻璃按鈕：關'
   }
   syncLabel(initialEnabled)
   button.addEventListener('click', onToggle)
-  // The sidebar host mounts Vue after installing this addon, replacing #app's children.
-  doc.body.appendChild(button)
-  return { button, syncLabel }
+  // The host installs this addon before Vue mounts the navigation. Keep the
+  // same button and listener when switching layouts or replacing the shell.
+  const place = () => {
+    const root = doc.documentElement
+    const mobile = root.dataset.layout === 'mobile' || win.innerWidth < 768
+    let dock
+    if (mobile) {
+      dock = doc.querySelector('.mobile-topbar-actions')
+    } else {
+      if (!root.classList.contains('desktop-chrome-hidden')) {
+        dock = doc.querySelector('.desktop-titlebar-right')
+      }
+      dock ||= doc.querySelector('#app .sidebar')
+    }
+    if (button.parentElement === (dock || doc.body)) return
+    if (dock) dock.prepend(button)
+    else doc.body.appendChild(button)
+  }
+  place()
+  return { button, syncLabel, place }
 }
 
 function measureMetrics(el) {
@@ -515,7 +528,7 @@ export function installLiquidGlassButtons({
   const setEnabled = (next) => applyEnabled(next, { persist: true })
   const toggle = () => setEnabled(!enabled)
 
-  const toggleUi = showToggle ? createToggleButton(doc, enabled, toggle) : null
+  const toggleUi = showToggle ? createToggleButton(doc, win, enabled, toggle) : null
   if (toggleUi) syncToggleUi = toggleUi.syncLabel
 
   const onStorage = (event) => {
@@ -528,6 +541,7 @@ export function installLiquidGlassButtons({
 
   // CSS breakpoints can reveal previously zero-sized controls without a DOM mutation.
   const onResize = () => {
+    toggleUi?.place()
     if (!active || resizeRafId) return
     resizeRafId = requestAnimationFrame(() => {
       resizeRafId = 0
@@ -554,7 +568,16 @@ export function installLiquidGlassButtons({
   }
 
   const observer = new MutationObserver((records) => {
-    if (!active || stopped) return
+    if (stopped) return
+    if (
+      toggleUi &&
+      (!toggleUi.button.isConnected ||
+        toggleUi.button.parentElement === doc.body ||
+        records.some((rec) => rec.target === doc.documentElement))
+    ) {
+      toggleUi.place()
+    }
+    if (!active) return
     let hasMeaningful = false
     for (const rec of records) {
       if (isGlassSelfMutation(rec)) continue
@@ -577,6 +600,12 @@ export function installLiquidGlassButtons({
     scheduleSync()
   })
 
+  if (toggleUi) {
+    observer.observe(doc.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-layout'],
+    })
+  }
   observer.observe(doc.body, {
     subtree: true,
     childList: true,

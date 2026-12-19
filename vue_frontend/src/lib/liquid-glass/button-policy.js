@@ -269,10 +269,13 @@ export function getGlassActivationPriority(el, role = 'clearAction') {
   return 1
 }
 
-function isGlassCanvasNode(node) {
+function isGlassDecoration(node) {
   if (!node || node.nodeType !== 1) return false
   const tag = String(node.tagName || node.nodeName || '').toUpperCase()
-  return tag === 'CANVAS' && node.getAttribute?.('aria-hidden') === 'true'
+  return (
+    (tag === 'CANVAS' || tag === 'NYXIA-GLASS-VIEWPORT') &&
+    node.getAttribute?.('aria-hidden') === 'true'
+  )
 }
 
 export function isGlassSelfMutation(record) {
@@ -297,7 +300,7 @@ export function isGlassSelfMutation(record) {
     const added = record.addedNodes ? [...record.addedNodes] : []
     const removed = record.removedNodes ? [...record.removedNodes] : []
     if (added.length === 0 && removed.length === 0) return true
-    return added.every(isGlassCanvasNode) && removed.every(isGlassCanvasNode)
+    return added.every(isGlassDecoration) && removed.every(isGlassDecoration)
   }
 
   return false

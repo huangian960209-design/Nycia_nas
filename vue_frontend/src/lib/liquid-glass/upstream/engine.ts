@@ -212,6 +212,8 @@ export type GlassLens = {
 }
 
 export type GlassView = {
+  /** Interactive element when the canvas is inside a decorative viewport. */
+  host?: HTMLElement
   canvas: HTMLCanvasElement
   ctx: CanvasRenderingContext2D
   dirty: boolean
@@ -2200,7 +2202,7 @@ async function createEngine(): Promise<GlassEngine | null> {
   }
   const lights = new Map<GlassView, Lit>()
   let relit = false
-  const hostOf = (v: GlassView) => v.canvas.parentElement
+  const hostOf = (v: GlassView) => v.host ?? v.canvas.parentElement
   /** The pointer is on this glass: inside its body, and on its host (not on something lying over it). */
   const onBlob = (s: Lit) => !!s.blob && Math.abs(beam.x - (s.sx - s.bodyX + s.blob.x)) <= s.blob.hx && Math.abs(beam.y - (s.sy + s.blob.y)) <= s.blob.hy
   const under = (v: GlassView, s: Lit) => {

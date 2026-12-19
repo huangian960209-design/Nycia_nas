@@ -37,8 +37,17 @@ html.desktop-chrome-active {
   }
 
   html.desktop-chrome-active:not([data-layout='mobile']):not(.desktop-chrome-hidden)
-    .theater-overlay {
+    :is(.theater-overlay, .wall-stage, .resources-wheel-layer) {
     top: var(--desktop-titlebar-height);
+  }
+
+  html.desktop-chrome-active:not([data-layout='mobile']):not(.desktop-chrome-hidden)
+    .nyxia-settings-sidebar {
+    top: calc(var(--desktop-titlebar-height) + 12px);
+  }
+
+  html.desktop-chrome-active.desktop-sidebar-collapsed :is(.wall-stage, .resources-wheel-layer) {
+    left: 0;
   }
 
   html.desktop-chrome-active:not([data-layout='mobile']) .desktop-titlebar-inner {
@@ -234,4 +243,77 @@ html.desktop-chrome-active {
     .main-content {
     margin-left: 0;
   }
+}
+
+@media (max-width: 767px) {
+  #app .nyxia-settings-sidebar {
+    top: calc(3.5rem + env(safe-area-inset-top, 0px) + 12px);
+  }
+}
+
+html[data-layout='mobile'] .nyxia-settings-sidebar {
+  top: calc(3.5rem + env(safe-area-inset-top, 0px) + 12px);
+}
+
+html[data-layout='mobile'] :is(.wall-stage, .resources-wheel-layer) {
+  top: calc(3.5rem + env(safe-area-inset-top, 0px));
+  left: 0;
+}
+
+/* The preserved wall shares the window with the sidebar on small desktops. */
+#app .wall-toolbar {
+  flex-wrap: wrap;
+}
+
+#app .wall-toolbar > div {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+#app .wall-toolbar > div:last-child {
+  max-width: 100%;
+  margin-left: auto;
+}
+
+#app #wall-search {
+  min-width: 0;
+}
+
+#app .wall-toolbar button {
+  flex-shrink: 0;
+}
+
+@media (max-width: 480px) {
+  #app .wall-toolbar {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto auto;
+    gap: 0.5rem;
+  }
+
+  #app .wall-toolbar > div:last-child {
+    display: contents;
+  }
+
+  #app .wall-toolbar > div:first-child button {
+    width: 100%;
+  }
+
+  #app #wall-search {
+    grid-column: 2 / -1;
+    width: 100%;
+  }
+
+  #app .wall-toolbar button {
+    justify-content: center;
+  }
+}
+
+/* Let the host padding reserve its own space. Only the embedded page scrolls. */
+html:not(.insights-universe-fullscreen) #app .main-content:has(> iframe[data-nassav-insights]) {
+  height: 100dvh;
+  box-sizing: border-box;
+}
+
+html:not(.insights-universe-fullscreen) #app .main-content > iframe[data-nassav-insights] {
+  height: 100% !important;
 }

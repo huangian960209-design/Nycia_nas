@@ -1,3 +1,12 @@
+/* Allow a small halo except in tight strips that scroll horizontally. */
+nyxia-glass-viewport {
+  overflow-clip-margin: 6px;
+}
+
+:is(.remote-tabs, .remote-steps, .nyxia-settings-nav, .overflow-x-auto) nyxia-glass-viewport {
+  overflow-clip-margin: initial;
+}
+
 .nyxia-glass-toggle {
   position: fixed;
   right: 16px;
@@ -28,8 +37,14 @@
   color: var(--text-primary);
 }
 
-body:has(.home-feed-back-top:not([hidden])) .nyxia-glass-toggle {
+body:has(.home-feed-back-top:not([hidden]), .wall-stage) .nyxia-glass-toggle {
   bottom: 84px;
+}
+
+@media (min-width: 769px) {
+  body:has(.floating-refresh-btn) .nyxia-glass-toggle {
+    right: calc(2rem + 60px + 12px);
+  }
 }
 
 .nyxia-glass-toggle[data-glass-tone='light'],
@@ -415,6 +430,11 @@ html[data-nyxia-liquid-glass='on'] .theater-switch-input:checked + .theater-swit
 }
 
 @media (max-width: 768px) {
+  /* The preserved download card keeps a half-rem margin on each side. */
+  #app .downloads-view .task-row .task-cover {
+    width: calc(100% - 1rem);
+  }
+
   .nyxia-glass-toggle {
     bottom: 72px;
     right: 12px;

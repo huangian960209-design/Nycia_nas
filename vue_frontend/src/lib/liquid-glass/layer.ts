@@ -381,7 +381,15 @@ export function attachGlassSurface(
 
   const hadHostAttr = host.hasAttribute('data-glass-host')
   if (!hadHostAttr) host.setAttribute('data-glass-host', '')
-  host.insertBefore(canvas, host.firstChild)
+  // Keep the oversized shadow texture out of scrollable bounds without clipping
+  // the control's focus ring, menu or other interactive descendants.
+  const viewport = document.createElement('nyxia-glass-viewport')
+  viewport.setAttribute('aria-hidden', 'true')
+  viewport.setAttribute('data-glass-skip', '')
+  viewport.style.cssText =
+    'position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden;overflow:clip'
+  viewport.append(canvas)
+  host.prepend(viewport)
 
   let droplet: GlassDroplet = initialDroplet
   const tune = {
@@ -515,6 +523,7 @@ export function attachGlassSurface(
   }
 
   const view: GlassView = {
+    host,
     canvas,
     ctx,
     dirty: true,
@@ -1308,16 +1317,16 @@ export function attachGlassSurface(
 
   const mo = new MutationObserver((records) => {
     // Vue can replace all child nodes when a button's plain text changes.
-    // Keep the existing canvas (and its rendering context) attached to the host.
-    if (canvas.parentElement !== host && host.isConnected) {
-      host.prepend(canvas)
+    // Restore the entire viewport so the canvas keeps its rendering context.
+    if (viewport.parentElement !== host && host.isConnected) {
+      host.prepend(viewport)
     }
     const meaningful = records.some((r) => {
       if (r.type === 'attributes') {
         return !r.attributeName?.startsWith('data-glass-')
       }
-      for (const n of r.addedNodes) if (n !== canvas) return true
-      for (const n of r.removedNodes) if (n !== canvas) return true
+      for (const n of r.addedNodes) if (n !== viewport) return true
+      for (const n of r.removedNodes) if (n !== viewport) return true
       return false
     })
     if (!meaningful) return
@@ -1380,7 +1389,7 @@ export function attachGlassSurface(
           b.el.style.removeProperty(name)
         }
       }
-      if (canvas.parentElement === host) canvas.remove()
+      viewport.remove()
     },
     update: (next) => {
       if (next.droplet !== undefined && next.droplet !== droplet) {

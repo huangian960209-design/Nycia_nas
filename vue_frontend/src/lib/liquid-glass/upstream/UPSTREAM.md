@@ -8,7 +8,9 @@
   - `dom-snapshot.ts` (`src/components/liquid-glass/dom-snapshot.ts`)
   - `LICENSE` (`LICENSE`)
 
-## Local initialization changes
+## Local integration changes
+
+Keep the optional `GlassView.host` when updating the renderer. Nyxia places each oversized canvas inside a clipped decorative viewport. Hit testing and press animations still target the actual control.
 
 Nyxia keeps the original shader sources, physics springs, rendering logic, and `dom-snapshot.ts`. When updating `engine.ts`, preserve the asynchronous startup patch and run `node --test tests/liquid-glass-engine.test.js` from `vue_frontend/`.
 

@@ -578,6 +578,15 @@ test('isGlassSelfMutation ignores glass canvas and data-glass-* attribute mutati
     tagName: 'SPAN',
     getAttribute: () => null,
   }
+  const viewport = { ...glassCanvas, tagName: 'NYXIA-GLASS-VIEWPORT' }
+  const restored = {
+    type: 'childList',
+    target: glassHost,
+    addedNodes: [viewport],
+    removedNodes: [],
+  }
+  assert.equal(isGlassSelfMutation(restored), true)
+  assert.equal(isGlassSelfMutation({ ...restored, removedNodes: [realSpan] }), false)
 
   assert.equal(
     isGlassSelfMutation({

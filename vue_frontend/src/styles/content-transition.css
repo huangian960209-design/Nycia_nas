@@ -1,0 +1,35 @@
+/* Vue waits for the longer of the CSS animation and transition. The packaged
+   500ms fades otherwise keep an invisible page mounted after its leave ends.
+   Keep this rule on the root even after Vue removes its transition classes. */
+#app
+  main.main-content
+  > :is(.add-view, .downloads-view, .settings-page, [class~='animate-[fadeIn_0.5s_ease]']) {
+  animation: none;
+}
+
+/* Fade in place so fixed controls and sticky toolbars retain their coordinates. */
+#app main.main-content > .page-enter-active,
+#app .nyxia-settings-main > .settings-panel-fade-enter-active {
+  transition: opacity var(--duration-normal, 220ms) var(--ease-standard, ease-out);
+}
+
+#app main.main-content > .page-leave-active,
+#app .nyxia-settings-main > .settings-panel-fade-leave-active {
+  transition: opacity var(--duration-fast, 120ms) ease-in;
+}
+
+#app main.main-content > :is(.page-enter-from, .page-leave-to),
+#app .nyxia-settings-main > :is(.settings-panel-fade-enter-from, .settings-panel-fade-leave-to) {
+  transform: none;
+  filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #app main.main-content > :is(.page-enter-active, .page-leave-active),
+  #app
+    .nyxia-settings-main
+    > :is(.settings-panel-fade-enter-active, .settings-panel-fade-leave-active) {
+    transition: none;
+    opacity: 1;
+  }
+}

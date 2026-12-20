@@ -380,7 +380,7 @@ onBeforeUnmount(() => {
           aria-label="目前閱讀步驟，並非驗收進度"
         />
       </div>
-      <div class="remote-wizard">
+      <div v-panel-motion="step" class="remote-wizard">
         <nav class="remote-steps" aria-label="設定精靈步驟">
           <button
             v-for="(item, index) in remoteSteps"

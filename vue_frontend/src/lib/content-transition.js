@@ -41,8 +41,23 @@ export const vPanelMotion = {
   },
 }
 
+function animateDetailTab(to, from, doc) {
+  if (!/^\/(actors|genres)\/[^/]+\/?$/.test(to.path)) return
+  const tab = to.query?.tab || 'local'
+  if (tab === (from.query?.tab || 'local') || !['local', 'external'].includes(tab)) return
+
+  // In the preserved host the two v-show panels follow the bordered tab row.
+  const page = doc.querySelector('main.main-content > :first-child')
+  const local = page?.querySelector(':scope > div.border-b + div')
+  const external = local?.nextElementSibling
+  if (!external) return
+  cancelContentTransition(tab === 'external' ? local : external)
+  animatePanel(tab === 'external' ? external : local)
+}
+
 export function animateReusedPage(to, from, failure, doc = document) {
-  if (failure || to.path === from.path) return
+  if (failure) return
+  if (to.path === from.path) return animateDetailTab(to, from, doc)
   const page = doc.querySelector('main.main-content > :first-child')
   if (!page) return
   const component = to.matched.at(-1)?.components?.default

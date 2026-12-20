@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
   animateReusedPage,
@@ -53,6 +54,40 @@ test('a reused route fades without moving fixed controls or stacking animations'
   animateReusedPage(route('/x/tags', {}), route('/photos/favorites'), undefined, doc)
   assert.equal(animations[1].cancelled, true, 'release opacity before the native leave transition')
   assert.equal(animations.length, 2)
+})
+
+test('only the newly visible actor or genre results animate when switching tabs', () => {
+  for (const path of ['/actors/1', '/genres/2']) {
+    const local = surface()
+    const external = surface()
+    const page = surface()
+    local.element.nextElementSibling = external.element
+    page.element.querySelector = () => local.element
+    const doc = { querySelector: () => page.element }
+    const initial = route(path)
+    const search = { ...initial, query: { tab: 'external' } }
+    animateReusedPage(search, initial, undefined, doc)
+    assert.equal(external.animations.length, 1)
+    assert.equal(local.animations.length, 0)
+    animateReusedPage({ ...search, query: { tab: 'external', page: 2 } }, search, undefined, doc)
+    assert.equal(external.animations.length, 1)
+    animateReusedPage(initial, search, undefined, doc)
+    assert.equal(local.animations.length, 1)
+    assert.equal(external.animations[0].cancelled, true)
+    assert.equal(page.animations.length, 0)
+  }
+})
+
+test('the host disables competing root fades and only the wizard article moves on step changes', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
+  assert.match(read('../insights-addon/settings-style.js'), /content-transition\.css/)
+  const css = read('../src/styles/content-transition.css')
+  assert.match(css, /fadeIn_0\.5s_ease[^{}]*\{\s*animation: none;/)
+  assert.match(css, /prefers-reduced-motion: reduce/)
+  assert.match(
+    read('../src/components/settings/RemoteSettingsPanel.vue'),
+    /v-panel-motion="step" class="remote-wizard"/
+  )
 })
 
 test('host and embedded CSS times both become milliseconds for the Web Animations API', () => {

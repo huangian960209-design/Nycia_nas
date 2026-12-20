@@ -7,6 +7,18 @@
 前端 `node --test tests/insights.test.js` 驗證播放、緩衝、跳轉、隱私及重試。
 入口 `/insights`，先套用 `0035_video_insights` 遷移；詳見 [設計說明](video-insights.md)。
 
+## 列表與觀看資料查詢驗證
+
+`uv run pytest tests/test_resources_list.py -q` 驗證首頁精選的喜愛與最低星級查詢、最近播放的時間排序、同時刻跨頁順序及未播放作品的處理。
+其中 `-k mixed_` 涵蓋最近加入和繼續觀看的混合分頁、加入時間缺值、重掃、同一秒內的先後、未完成條件及每頁至多 7 次資料查詢。前端在 `vue_frontend/` 執行 `node --test tests/home-feed.test.js` 驗證總數、卡片識別與舊版回應相容性。
+
+在後端目錄執行 `uv run pytest tests/test_video_insights.py tests/test_related_recommendations.py tests/test_photo_library.py -q`。
+測試直接計算服務或視圖的查詢次數，不含登入與工作階段查詢。單部影片的觀看中繼資料與一般照片搜尋頁各至多 3 次，
+四組皆有候選的相關作品至多 12 次。另核對人物及標籤順序、跨組去重與照片全庫選項。
+
+`uv run pytest tests/test_query_optimization.py -q` 驗證一般資源列表的計數、分頁及分類預載共 3 次查詢。
+按系列篩選另需解析系列 ID，測試會比對完整物件與延後讀取欄位後的摘要，並確認序列化不會逐筆補查。
+
 ## MCP 基礎串接
 
 新增獨立 `/mcp` 服務與六個唯讀工具。離線驗證：
@@ -73,6 +85,9 @@ MissAV 列表与外部演员／分类适配器接上既有接口和缓存，保�
 固定版本 Byparr 的 Docker 启动与日志命令见 [`scripts/README.md`](../scripts/README.md)。离线契约和 Source 回归由普通 pytest 执行；在线探测需要 `BROWSER_FETCH_EXTERNAL=1`，并设置当前有效的 `BROWSER_FETCH_MISSAV_URL`、`BROWSER_FETCH_MISSAV_AVID`、`BROWSER_FETCH_JABLE_URL`、`BROWSER_FETCH_JABLE_AVID`。具体命令见 [`tests/README.md`](../tests/README.md)。在线探测只读取目标页面，不写生产数据库。`/health` 依赖外部 Google 访问，不能单独作为本地服务可用性判断。
 
 ## 模拟下载接口
+
+仅验证队列进度与通知时，可在后端目录运行 `uv run pytest tests/test_full_task_queue.py -q`。
+这些测试使用模拟 Redis 与下载任务，无须启用 DEBUG、启动 worker 或连接实际队列。
 
 ### 概述
 
@@ -374,17 +389,17 @@ ALLOWED_HOSTS=yourdomain.com,www.yourdomain.com
 
 ## 字幕驗證
 
+多語流程可用 `source_language=zh`、`mode=zh` 和 `quality=balanced` 在無 Ollama 的環境
+產生原文與繁中，確認時間一致、語言計數正確及無翻譯請求。再以 `operation=retranslate`
+改選 zh-CN，應回報 `asr_cache_hit=true` 且原文不變。另以 mixed 測試多段語音、
+靜音測試 no_speech。測試樣本、指令及量測限制見 [腳本目錄](../scripts/README.md)。
+
 `test_subtitle_entities.py`：敬稱候選排除、影片詞庫隔離、穩定 ID／色彩、revision 與輸入驗證。
 前端 `subtitle-entities.test.js`：確認後著色、敬稱白色、同名衝突、跨語言相同 ID、關閉與統一色。
 
 `uv run pytest tests/test_subtitle_timing_evidence.py tests/test_subtitle_segmentation.py -q`
 驗證局部改寫只降級對應區間、跨時段重複對白不混用、完整 token 邊界與文字保留、
 毫秒浮點誤差、顯示標點、無效／重複證據，以及原始證據與新快取統計保留。
-多語流程可用 `source_language=zh`、`mode=zh` 和 `quality=balanced` 在無 Ollama 的環境
-產生原文與繁中，確認時間一致、語言計數正確及無翻譯請求。再以 `operation=retranslate`
-改選 zh-CN，應回報 `asr_cache_hit=true` 且原文不變。另以 mixed 測試多段語音、
-靜音測試 no_speech。測試樣本、指令及量測限制見 [腳本目錄](../scripts/README.md)。
-
 
 `uv run pytest tests/test_subtitle_asr_backend.py tests/test_subtitle_recovery.py -q`
 驗證 CUDA 回條／模型校驗、顯存不足、靜默 CPU 偵測、一次備援、取消與原生逾時不重跑，
@@ -410,6 +425,18 @@ ALLOWED_HOSTS=yourdomain.com,www.yourdomain.com
 `uv run pytest tests/test_subtitle_segmentation.py -q` 驗證非均分時間、停頓、來源完整性、
 設定驗證、時間軸錯誤、原生資料保存、快取重分段、手動字幕保護及取消。
 不下載模型或讀取真實影片，不能取代人工語音同步與新舊字幕品質比較。
+
+字幕等待 GPU 時可查看工作階段 `waiting_gpu`，結束後從 `quality_report.asr.events` 分辨
+等鎖、等顯存與模型載入。遇到 `timeout` 時比較 `vram_available_mib` 與
+`vram_budget.required_mib`，遇到 `allocation_failed` 時核對 Ollama 的上下文與 GPU 配置。
+可用 `nvidia-smi --id=0 --query-gpu=memory.free --format=csv,noheader,nounits` 唯讀確認。
+等待現有工作自然釋放後再重試。對照結果見 [Phase 6C](subtitle-phase6c-report.md)。
+
+若字幕顯示「暫停中」，先確認 worker 心跳與目前的辨識視窗或翻譯請求。
+等候安全邊界最多 180 秒，之後沿用取消與清理流程。不要手動凍結 GPU 程序。
+若 worker 中斷，超過 10 分鐘未更新的 `pausing` 會在查詢時轉為 `paused`，
+`running` 則標為 `failed / interrupted`。兩者均可從面板恢復。
+控制請求收到 409 時先重讀工作，確認 attempt 與最新狀態，詳見 [Phase 6D](subtitle-phase6d-report.md)。
 
 `uv run pytest tests/test_subtitles.py -q` 使用隔離媒體／資料庫與替代引擎，
 驗證時間軸、SRT 匯入保護、路徑與登入邊界、工作去重、取消與中斷復原。

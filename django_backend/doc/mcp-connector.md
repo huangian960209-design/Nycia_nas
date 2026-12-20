@@ -77,14 +77,14 @@ MCP 行程自身沒有提供影片下載、靜態檔案或任意 API 轉發路�
 
 ## 工具與資料契約
 
-| 工具 | 參數 | 回傳與限制 |
-| --- | --- | --- |
-| `search_videos` | `query=""`, `limit=20`, `offset=0`, `favorite=null` | 番号、原始／翻譯／來源標題、演員及分類關鍵字；依番号排序 |
-| `get_video_details` | `avid` | 單部影片的明確允許欄位；不存在時為 tool error |
-| `get_watch_history` | `since=null`, `limit=20`, `offset=0` | 每部影片最後觀看時間降序，番号作第二排序 |
-| `get_watch_statistics` | 無 | 全庫累計數字；實際觀看時長為 null |
-| `get_user_preferences` | 無 | 依收藏作品數排序的前 10 位演員／分類 |
-| `get_library_status` | 無 | 作品數、本機可用數與記錄的檔案大小合計 |
+| 工具                   | 參數                                                | 回傳與限制                                               |
+| ---------------------- | --------------------------------------------------- | -------------------------------------------------------- |
+| `search_videos`        | `query=""`, `limit=20`, `offset=0`, `favorite=null` | 番号、原始／翻譯／來源標題、演員及分類關鍵字；依番号排序 |
+| `get_video_details`    | `avid`                                              | 單部影片的明確允許欄位；不存在時為 tool error            |
+| `get_watch_history`    | `since=null`, `limit=20`, `offset=0`                | 每部影片最後觀看時間降序，番号作第二排序                 |
+| `get_watch_statistics` | 無                                                  | 全庫累計數字；實際觀看時長為 null                        |
+| `get_user_preferences` | 無                                                  | 依收藏作品數排序的前 10 位演員／分類                     |
+| `get_library_status`   | 無                                                  | 作品數、本機可用數與記錄的檔案大小合計                   |
 
 搜尋與紀錄回傳 `items` 和 `next_offset`；無下一頁時後者為 null。
 達到允許的分頁深度時，`next_offset` 也為 null，並以

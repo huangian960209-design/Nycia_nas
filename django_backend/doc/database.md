@@ -239,6 +239,8 @@ Database:
   - 演员头像处理：从 `actor_avatars` 字典获取URL，更新 `Actor.avatar_url` 和 `avatar_filename`，使用 `utils.download_avatar()` 下载（带Referer头），保存到 `resource/avatar/` 目录。
   - `duration` 的写入规则：若爬取值是字符串（如 "150分钟"），解析为秒并写入。爬取没有有效片长时，保留数据库里已有的正数片长；已下载且片长仍为空时，用 `ffprobe` 读取 `VIDEO_DIR/{AVID}.mp4` 的秒数补上。下载任务完成时也会用 `ffprobe` 覆盖为文件实际片长。
 
+- 下载队列的临时状态保存在 Redis。任务写入 `nassav:task_queue` 时重设整个哈希的 24 小时有效期，进度键 `nassav:task_progress:<大写编号>` 每次写入后有效 1 小时。读取队列快照不会续期。
+
 - 下载任务完成（Celery `download_video_task`）:
   - 任务成功时：检测 `VIDEO_DIR/{AVID}.mp4` 是否存在，若存在则通过 `stat()` 取得 `file_size` 并写入 `AVResource.file_size`，设置 `file_exists=True`，并写入 `video_saved_at` 为当前时间。同时用 `ffprobe` 读取实际片长（秒）写入 `duration`；读不到时保留原有片长。若不存在则将 `file_exists=False`。
   - 重新刮削时，若刮削结果没有有效片长，已有正数 `duration` 会保留；已下载但片长仍为空时，同样用 `ffprobe` 补上。
@@ -299,7 +301,12 @@ Database:
   - 按 `genres`：类似 `AVResource.objects.filter(genres__name__in=[...])`。
   - 按标题搜索：支持 `original_title`、`source_title`、`translated_title` 的模糊匹配。
   - 按状态过滤：`watched=True`、`is_favorite=True`、`file_exists=True` 等。
+  - 最低星级使用 `rating__gte`。最近观看列表在分页前排除 `last_watched_at` 为空的行，按播放时间排序，时间相同时按 `avid` 升序排列。
+  - 首页 `feed=added` 与 `feed=continue` 使用 `UNION ALL` 合并 `AVResource` 和 `XVideo` 的排序键和主键。先按时间降序分页，再批量加载当页摘要及关联数据。时间相同则一般影片在前，按 `avid` 升序。无需新增表或迁移。
+    - 最近加入使用一般影片的 `COALESCE(metadata_created_at, created_at)` 和 X 影片的 `created_at`，不限制播放状态。X 影片同时入库时按 ID 降序。
+    - 继续观看只选未完成的观看记录，按 `last_watched_at` 排序。X 影片播放时间相同时按 ID 升序。
   - 按翻译状态过滤：`translation_status` 字段支持精确匹配。
+  - `list_resources` 仅为分页摘要延后读取 `metadata` 和 `m3u8`，系列筛选仍在数据库中匹配 `metadata.series`。详情和随机选片不受影响。
   - 全文/模糊匹配建议：对标题字段使用数据库的全文/trigram 扩展（在 PostgreSQL 上）以提高搜索体验。
 
 - 聚合查询（Actors/Genres 列表）：
@@ -343,6 +350,7 @@ X 影片與 `AVResource` 分開儲存，不使用番號、刮削、發行商、�
 `PeriodicRecap`、`AchievementRecord`、`AnalyticsSettings`，表名前綴為 `nassav_`。
 事件 UUID 主鍵去重，每日統計以 `(day,target)` 唯一，回顧以期間唯一。
 `target` 是番號或 `x:{id}`，歷史資料不隨影片刪除。
+事件寫入時，每批按影片代號去重。每部影片只查一次本體，另按名稱讀取人物與標籤，沿用各關聯的預設排序。
 此遷移不回填觀看時長，也不更動原影片欄位。
 原始事件有保留期限，其餘聚合和快照長期保存；詳見 [觀看洞察](video-insights.md)。
 
@@ -352,8 +360,11 @@ X 影片詳情的「全部刪除」會先刪除本機影片檔及專屬上傳封
 ## 照片庫資料表
 
 `0036_photo_library` 新增獨立 `Photo` 與 `PhotoSourceFile`，不修改影片模型。
+`0047_photo_post_grouping` 為 `Photo` 新增 `source_post_key`、`media_order`、`post_text` 與 `rating`（0–4），
+並以冪等資料遷移將既有符合 `<account>-<tweet_id>-<serial>` 格式的照片回填分組欄位。
 `Photo` 使用 UUID 主鍵、SHA-256 唯一約束，保存尺寸、格式、原始檔名、檔案大小、
 標題、標籤／相簿 JSON 清單、收藏、加入及最近瀏覽時間、瀏覽次數，以及來源擴充欄位。
+照片列表以單次串流查詢讀取全庫的標籤和相簿欄位，分別去重後排序。此查詢不套用照片的預設排序。
 原檔副本與三種 WebP 縮圖存於 `RESOURCE_DIR/photos`，檔名只使用 UUID 與已驗證格式。
 `PhotoSourceFile` 以來源路徑唯一，保存大小／修改時間簽章與匯入狀態；庫內刪除不清除此紀錄，
 避免同一來源在下次掃描復活。無效檔案變更簽章後可重試。
@@ -367,15 +378,13 @@ X 影片詳情的「全部刪除」會先刪除本機影片檔及專屬上傳封
 
 `SubtitleJob` 以 target（番號或 `x:<id>`）為主鍵，保存 attempt UUID、state、mode、
 quality、stage、progress、error、no_speech 與 updated_at 心跳。
-排隊／執行中的同影片工作去重；重試替換 attempt，過期 worker 無法更新新工作。
+同片排隊、執行、暫停及取消處理期間只保留一個工作。重試替換 attempt，過期 worker 無法更新新工作。
 字幕及模型 provenance 為側車檔，原影片與既有資料表不變。
 狀態與復原規則見 [本機字幕](subtitles.md)。
 
 儲存資料設定提供 SQLite 所在目錄；變更前應透過一致性備份準備同名資料庫，
 停止其他寫入來源後切換並完整重啟。不變更 schema，也不自動搬移資料庫。
 位置設定持久化於固定啟動目錄 `config/storage-locations.json`，不寫入影片資料庫。
-
-## 進階字幕工作欄位
 
 ## 多語字幕工作（0045）
 
@@ -384,6 +393,15 @@ quality、stage、progress、error、no_speech 與 updated_at 心跳。
 輸出軌仍用 mode 和 languages，偵測到的語言與模型記在 quality_report。
 逐段文字與來源語言保留在本機時間快取，沒有將音訊或全文寫入資料表。
 部署時 API 與背景 worker 必須使用相同版本，先執行 `uv run python manage.py migrate`。
+
+## 字幕工作控制（0046）
+
+`SubtitleJob.priority` 預設為 `normal`，可提高為 `immediate`。排隊時以 `updated_at`
+記錄等待起點，提優不更新此欄。恢復工作會更換 `attempt` 並把前一個 UUID 存入可空的
+`resumed_from`，供同一次請求重送時辨識。新工作會清空此欄。
+狀態沿用原本的 state 和 stage 欄位。辨識視窗及翻譯階段快取仍在本機，不搬移至主資料庫。
+
+## 進階字幕工作欄位
 
 遷移 0039 為 SubtitleJob 新增 refine、rerecognize（預設 false）；0040 新增
 quality_report JSON（預設空物件）。模型準備工作使用 model: 白名單 key 作為
@@ -411,6 +429,8 @@ v2 視窗 checkpoint 是引擎資料目錄內的原子 JSON，包含內容雜湊
 
 Phase 5 無 Django 遷移，也不新增翻譯資料庫或改 SQLite 表欄位。
 引擎既有 translations(key,text) 以 draft-v1:／refine-v1: 前綴區分階段鍵；
+結構化補救另用 draft-v2:／refine-v2:，身分包含實際提示與 JSON schema；資料仍只保存驗證通過的譯文。
+v1 與舊完整結果可繼續讀取；未完成、截斷或無效 JSON 不寫入任何成功列，WAL／FULL 與表欄位不變。
 原雜湊鍵仍為完整結果。新列每階段提交，原版 reader 會忽略不認識的前綴而沿用完整列，
 回退時不需刪除模型、ASR checkpoint 或字幕。快取列含對白，仍保存在既有引擎資料目錄。
 Windows 本機固定磁碟可使用 WAL／FULL，仍為同一表格與原子交易；舊 reader 的 SQLite 支援 WAL。
@@ -420,6 +440,10 @@ stages 的 calls／inclusive_seconds／exclusive_seconds、counts、native 與 a
 native 記錄程序牆鐘、視窗數、重試標記、CUDA0 證據及日誌 internal_ms；
 不將 GPU 等待、原生載入和巢狀 bridge 計時重複相加。失敗工作也可保存此回條。
 不新增遷移，不更動 checkpoint v2 身分或 translations(key,text)／WAL／FULL。
+
+Phase 6C 將顯存預檢與模型配置寫入既有 `quality_report.asr.events` 的可選欄位。
+不持久化其他程序的模型清單。首次推論的配置核對若失敗，該次結果不會寫入翻譯快取。
+沿用既有資料表、快取鍵與已驗證資料，無須遷移。
 
 ## 人物詞庫排除紀錄補充
 

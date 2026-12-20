@@ -60,7 +60,7 @@ scripts\start-nassav.bat
 
 `-UseWindowsTerminal` 需要已安装 [Windows Terminal](https://apps.microsoft.com/store/detail/windows-terminal/9N0DX20HK701) 且 `wt` 在 PATH 中。停止方式仍为 `.\scripts\dev-local.ps1 -Stop`（按后端/前端路径与端口特征结束进程树，而非单个 PowerShell PID）。
 
-已安裝 Docker Desktop 但引擎未啟動時，本機模式會略過 Compose 容器檢查並繼續啟動；引擎可用且偵測到 NASSAV Compose 容器時仍會拒絕啟動，以免兩套服務同時寫入 SQLite。雙擊批次檔若遇到其他啟動錯誤，視窗會保留錯誤訊息並等待按鍵後才關閉。
+已安裝 Docker Desktop 但引擎未啟動時，本機模式會略過 Compose 容器檢查並繼續啟動；引擎可用且偵測到 Nyxia Compose 容器時仍會拒絕啟動，以免兩套服務同時寫入 SQLite。雙擊批次檔若遇到其他啟動錯誤，視窗會保留錯誤訊息並等待按鍵後才關閉。
 
 ## 与 Compose 版的差异
 

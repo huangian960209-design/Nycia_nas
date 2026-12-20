@@ -5,12 +5,12 @@
 
 ## 默认跳过
 
-| 类型 | 本仓库位置 / 模式 |
-| --- | --- |
-| 依赖与缓存 | `**/node_modules/`、`**/.venv/`、`**/__pycache__/`、`**/.pytest_cache/`、`**/.ruff_cache/`、`**/.cache/`、`TwitterMediaHarvest/.yarn/` |
-| 构建、安装与复制产物 | `**/dist/`、`**/coverage/`、`desktop/release*/`、`desktop/build/`、`nassav-media-harvest-chrome/`、`vue_frontend/public/extensions/`、`*.map` |
-| 运行数据、媒体与大文件 | `deploy-data/`、后端运行资源/日志目录、`*.sqlite3*`、`*.mp4`、`*.m3u8`、`*.ts` 媒体分片、缩图、字体、ZIP、安装包 |
-| 版本库及私人配置 | `.git/`、`.codex/`、`.env`、`secrets/`、真实 `config.yaml`；优先读取模板/示例 |
+| 类型                   | 本仓库位置 / 模式                                                                                                                             |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 依赖与缓存             | `**/node_modules/`、`**/.venv/`、`**/__pycache__/`、`**/.pytest_cache/`、`**/.ruff_cache/`、`**/.cache/`、`TwitterMediaHarvest/.yarn/`        |
+| 构建、安装与复制产物   | `**/dist/`、`**/coverage/`、`desktop/release*/`、`desktop/build/`、`nassav-media-harvest-chrome/`、`vue_frontend/public/extensions/`、`*.map` |
+| 运行数据、媒体与大文件 | `deploy-data/`、后端运行资源/日志目录、`*.sqlite3*`、`*.mp4`、`*.m3u8`、`*.ts` 媒体分片、缩图、字体、ZIP、安装包                              |
+| 版本库及私人配置       | `.git/`、`.codex/`、`.env`、`secrets/`、真实 `config.yaml`；优先读取模板/示例                                                                 |
 
 扩展名 `.ts` 同时用于 TypeScript 与媒体分片，不能全局排除；源码目录保留 `.ts`。
 `build/` 可能包含构建源码/配置，按目录职责区分，不全局排除所有同名目录。

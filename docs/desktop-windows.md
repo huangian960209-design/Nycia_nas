@@ -3,7 +3,7 @@
 新版側邊欄的洞察更新使用[獨立整合流程](desktop-insights.md)，保留既有打包功能。
 目前工作區頂部導覽原始碼與桌面入口不同，不要直接用一般前端構建覆蓋新版。
 
-NASSAV Desktop 是完全本機執行的 Electron 桌面程式。安裝包已內建 Redis、
+Nyxia Desktop 是完全本機執行的 Electron 桌面程式。安裝包已內建 Redis、
 Python backend、三個 Celery workers、Byparr、FFmpeg、N_m3u8DL-RE 與建置後的
 Vue UI；使用者不需要安裝或啟動 Docker Desktop。
 
@@ -23,7 +23,7 @@ backend 使用 Python 3.12，兩者不會使用系統安裝的 Python。
 ## 安裝與首次啟動
 
 1. 執行 `desktop/release/NASSAV-Setup-0.2.0.exe`。
-2. 從桌面捷徑開啟 NASSAV。
+2. 從桌面捷徑開啟 Nyxia。
 3. 選擇影片儲存目錄。
 4. 設定至少 8 個字元的管理員密碼。
 5. 等待 splash 畫面完成 migration、服務啟動與健康檢查。
@@ -47,10 +47,10 @@ backend 使用 Python 3.12，兩者不會使用系統安裝的 Python。
 
 ## 內建服務
 
-NASSAV.exe 會以隱藏視窗啟動：
+Nyxia.exe 會以隱藏視窗啟動：
 
 ```text
-NASSAV.exe
+Nyxia.exe
 ├─ Redis                         127.0.0.1:6379
 ├─ Byparr                        127.0.0.1:8192
 ├─ Django API                    127.0.0.1:9790
@@ -72,18 +72,18 @@ CSRF、WebSocket 和 HLS 串流維持同源。Workers 在 Windows 使用
 同一 Wi-Fi 的 iPhone Safari 可以開啟桌面版網站，登入後串流影片，並與電腦共用
 伺服器上的觀看進度、已看完狀態與收藏。
 
-1. 在 NASSAV 開啟 **系統設定 → 桌面視窗**，打開 **區域網路存取**。
+1. 在 Nyxia 開啟 **系統設定 → 桌面視窗**，打開 **區域網路存取**。
 2. 若 Windows 防火牆攔截，只對私人設定檔放行 TCP 9780：
 
    ```powershell
-   New-NetFirewallRule -DisplayName "NASSAV LAN" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 9780 -Profile Private
+   New-NetFirewallRule -DisplayName "Nyxia LAN" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 9780 -Profile Private
    ```
 
    不要放行 9790、6379 或 8192，也不要把 9780 轉到網際網路。關閉這項功能後可移除
    規則：
 
    ```powershell
-   Remove-NetFirewallRule -DisplayName "NASSAV LAN"
+   Remove-NetFirewallRule -DisplayName "Nyxia LAN"
    ```
 
 3. 按 **重新啟動以套用**。設定寫在 `%LOCALAPPDATA%\NASSAV\config\desktop.json` 的
@@ -91,7 +91,7 @@ CSRF、WebSocket 和 HLS 串流維持同源。Workers 在 Windows 使用
 4. 用設定頁顯示的網址，例如 `http://192.168.1.20:9780`。電腦與 iPhone 須在同一個
    私人網路，並用同一個 `nassav` 帳號登入。
 
-尚未在設定裡選過時，仍可在啟動 NASSAV 前設定環境變數 `NASSAV_LAN_ACCESS=1`。
+尚未在設定裡選過時，仍可在啟動 Nyxia 前設定環境變數 `NYXIA_LAN_ACCESS=1`。
 一旦 `desktop.json` 寫入 `lanAccess`，以該欄位為準。
 
 ## 匯入既有資料（Compose / deploy-data）
@@ -103,7 +103,7 @@ CSRF、WebSocket 和 HLS 串流維持同源。Workers 在 Windows 使用
 
 1. 完全關閉 Compose、`dev-local.ps1` 與舊版 NASSAV（**不可同時寫入同一個
    `db.sqlite3`**）。
-2. 開啟 NASSAV，在「首次啟動設定」勾選 **匯入既有資料目錄**。
+2. 開啟 Nyxia，在「首次啟動設定」勾選 **匯入既有資料目錄**。
 3. 選擇含有 `db/db.sqlite3` 的目錄（通常為倉庫內的 `deploy-data`）。
 4. 影片目錄請選與以前相同的實體路徑（例如 `.env` 裡的 `NASSAV_VIDEO_DIR`）。
 5. **管理員密碼可留空**，登入時使用資料庫裡既有的 `nassav` 密碼；若要重設密碼，
@@ -115,7 +115,7 @@ CSRF、WebSocket 和 HLS 串流維持同源。Workers 在 Windows 使用
 
 ### 已完成首次設定、要改指向舊資料
 
-1. 關閉 NASSAV。
+1. 關閉 Nyxia。
 2. 編輯 `%LOCALAPPDATA%\NASSAV\config\desktop.json`，加入或修改 `dataRoot`（使用
    正斜線或跳脫過的反斜線），例如：
 
@@ -129,7 +129,7 @@ CSRF、WebSocket 和 HLS 串流維持同源。Workers 在 Windows 使用
    }
    ```
 
-3. 確認 `videoDir` 與實際 `.mp4` 所在目錄一致，再重新開啟 NASSAV。
+3. 確認 `videoDir` 與實際 `.mp4` 所在目錄一致，再重新開啟 Nyxia。
 
 ### 改回全新本機資料庫
 
@@ -149,7 +149,7 @@ CSRF、WebSocket 和 HLS 串流維持同源。Workers 在 Windows 使用
 - 執行 `scripts/desktop-import-saved-queues.ps1` 查看步驟；或
 - 在**仍看得到舊收藏**的分頁 Console 執行上傳至
   `http://127.0.0.1:9780/nassav/desktop/import/saved-playback-queues.json`（PUT），
-  重開 NASSAV 後會自動合併並寫入本機。
+  重開 Nyxia 後會自動合併並寫入本機。
 - 亦可將 JSON 存成
   `%LOCALAPPDATA%\NASSAV\config\saved-playback-queues.import.json` 後重開。
 
@@ -178,7 +178,7 @@ CSRF、WebSocket 和 HLS 串流維持同源。Workers 在 Windows 使用
 ```
 
 影片位於首次啟動指定的目錄。解除安裝不會刪除上述資料；需清除時，請先關閉
-NASSAV，備份需要保留的內容後再手動刪除。
+Nyxia，備份需要保留的內容後再手動刪除。
 
 ## 桌面視窗（設定）
 
@@ -194,9 +194,9 @@ NASSAV，備份需要保留的內容後再手動刪除。
 
 ## 關閉與復原
 
-按主視窗關閉按鈕時，NASSAV 會縮到 Windows 系統匣並維持背景服務；再次點桌面
+按主視窗關閉按鈕時，Nyxia 會縮到 Windows 系統匣並維持背景服務；再次點桌面
 捷徑或雙擊系統匣圖示即可立即顯示視窗。要完整退出，請在系統匣圖示按右鍵並選擇
-**結束 NASSAV**。
+**結束 Nyxia**。
 
 完整退出時，桌面程式依序停止 gateway、Workers、API、Byparr 與 Redis，並清除
 PID 記錄。登入後的導覽列在「退出」旁提供 **重新啟動**：確認後會先停止上述
@@ -211,7 +211,7 @@ Compose stack 或另一套 Redis。
 
 標題翻譯預設連接 `http://127.0.0.1:11434`。未安裝 Ollama 不會阻止核心服務
 啟動，但翻譯任務會失敗。若需要翻譯，請另外安裝 Ollama、下載設定中的模型；
-關閉 NASSAV 不會停止使用者自行啟動的 Ollama。
+關閉 Nyxia 不會停止使用者自行啟動的 Ollama。
 
 ## 開發與打包
 

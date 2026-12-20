@@ -34,18 +34,18 @@
 
 ## 2. 舊品牌與新品牌名稱對照
 
-| 項目 | 舊名稱 | 新名稱 |
-| --- | --- | --- |
-| 正式品牌名稱 | NASSAV | Nyxia |
-| 英文標語 | Your media. Your library. Your control. | Your Private Media Universe |
-| 中文定位 | 私人影音資源管理系統 | 私人媒體管理平台 |
-| 前端套件名稱 | `nassav-frontend` | `nyxia-web` |
-| 遠端存取套件名稱 | `nassav-remote-access` | `nyxia-connect` |
-| 桌面端顯示與安裝包 | `NASSAV` / `NASSAV-Setup-${version}.exe` | `Nyxia` / `Nyxia-Setup-${version}.exe` |
+| 項目                      | 舊名稱                                          | 新名稱                                       |
+| ------------------------- | ----------------------------------------------- | -------------------------------------------- |
+| 正式品牌名稱              | NASSAV                                          | Nyxia                                        |
+| 英文標語                  | Your media. Your library. Your control.         | Your Private Media Universe                  |
+| 中文定位                  | 私人影音資源管理系統                            | 私人媒體管理平台                             |
+| 前端套件名稱              | `nassav-frontend`                               | `nyxia-web`                                  |
+| 遠端存取套件名稱          | `nassav-remote-access`                          | `nyxia-connect`                              |
+| 桌面端顯示與安裝包        | `NASSAV` / `NASSAV-Setup-${version}.exe`        | `Nyxia` / `Nyxia-Setup-${version}.exe`       |
 | Docker Compose 專案與映像 | `nassav` / `nassav-backend` / `nassav-frontend` | `nyxia` / `nyxia-backend` / `nyxia-frontend` |
-| 環境變數前綴 | `NASSAV_*` | `NYXIA_*`（保留 `NASSAV_*` fallback） |
-| 擴充功能顯示名稱 | `NASSAV : X 下載器` | `Nyxia : X 下載器` |
-| 年度回顧匯出 | `NASSAV · YYYY Wrapped` | `Nyxia Replay · YYYY` |
+| 環境變數前綴              | `NASSAV_*`                                      | `NYXIA_*`（保留 `NASSAV_*` fallback）        |
+| 擴充功能顯示名稱          | `NASSAV : X 下載器`                             | `Nyxia : X 下載器`                           |
+| 年度回顧匯出              | `NASSAV · YYYY Wrapped`                         | `Nyxia Replay · YYYY`                        |
 
 ## 3. 已更新的品牌位置
 

@@ -22,6 +22,9 @@
 后端相对路径表述中的 `nassav/` 均位于 `django_backend/` 下。
 更详细的资源、下载、推荐契约见 `django_backend/doc/p5-domain-boundaries.md`，不在此重复。
 
+WebRTC 适配器和远端媒体代理共用 `vue_frontend/pwa/remote-worker.js` 的 `bodyBytes`。
+`vue_frontend/pwa/plugin.js` 去掉导出标记后将该文件内嵌至 Service Worker，需保持可独立执行。
+
 ## 修改前检查
 
 | 边界                         | 需要保护的行为 / 对照文档                                                                                 |

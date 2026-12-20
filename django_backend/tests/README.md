@@ -14,7 +14,8 @@ SenseVoice、Paraformer 與 `test-audio/zh-TW.wav`（測試句含「臺北車站
 會以隔離環境生成字幕、重用原文轉簡中並檢查手動修改保護。
 
 `uv run pytest tests/test_video_insights.py -v` 驗證觀看洞察、有效時間、區間聯集、
-資料清除、回顧快照與 X 片段收藏，不需要外部服務。
+資料清除、回顧快照、X 片段收藏與兩種影片的中繼資料查詢次數，不需要外部服務。
+`uv run pytest tests/test_related_recommendations.py -q` 驗證本地相關作品的分組、跨組去重與查詢次數。
 Windows 完整測試建議先設定 `$env:PYTHONUTF8 = '1'`，避免既有測試以 cp950 讀取 UTF-8。
 
 `uv run --extra mcp pytest tests/test_mcp_library.py -v` 驗證可選 MCP 的
@@ -141,10 +142,12 @@ uv run pytest tests/test_database_configuration.py -q
 
 #### 3. test_resources_list.py
 
-- **功能**: 测试资源列表、过滤，以及按发行时间排序（缺失日期视为最早）
+- **功能**: 验证资源列表的来源、下载状态、最低星级、喜爱筛选及最近观看排序，覆盖并列时间与分页总数。
+- **混合列表**：使用 `-k mixed_` 检查一般影片与 X 影片在分页前按加入或观看时间统一排序、时间缺值、未完成筛选及批量加载的查询次数。
 - **端点**: `/api/resources/`
 - **运行**: `uv run pytest tests/test_resources_list.py -v`
 - **fixtures**: `setup_resources`, `api_client`
+- **查询验证**：`uv run pytest tests/test_query_optimization.py -q` 检查列表查询次数，并验证延后读取详情字段时，系列筛选与摘要内容保持一致。
 
 #### 4. test_views_resource.py
 
@@ -616,6 +619,8 @@ uv run pytest tests/test_scrape_jobs.py -v
 
 ## 进度通道测试
 
+`uv run pytest tests/test_full_task_queue.py -q` 使用模拟 Redis 验证进度批量读取、分组排序、重复提交、通知、坏记录隔离与故障回退。
+
 `test_ws.py` 覆盖并发 WebSocket 握手不受慢速 Celery 队列检查阻塞，以及下载进度事件与刮削阶段事件保持独立。运行：
 
 ```bash
@@ -629,6 +634,7 @@ uv run pytest tests/test_ws.py -v
 ## X 影片庫
 
 `uv run pytest tests/test_xvideo_library.py -q` 驗證擴充功能 HTML 與縮圖入庫、舊第一幀封面改成同名縮圖、手動欄位在重掃後保留、缺檔紀錄、Range 串流與播放進度。
+加上 `-k watch_signature` 可單獨檢查資料夾監控，包括每輪一般檔案的狀態讀取次數、檔案變動、連結與讀取失敗。
 
 ## 下载代理隔离测试
 
@@ -645,7 +651,7 @@ uv run pytest tests/test_database_configuration.py -v
 ## 照片庫測試
 
 `uv run pytest tests/test_photo_library.py -q`：獨立照片 API、圖片驗證與去重、縮圖、
-分類、最近瀏覽、增量掃描及來源保護。全程使用測試資料庫與暫存圖片目錄。
+分類、最近瀏覽、全庫選項查詢次數、增量掃描及來源保護。全程使用測試資料庫與暫存圖片目錄。
 
 ## 字幕測試
 
@@ -719,6 +725,23 @@ uv run pytest tests/test_storage_paths.py tests/test_storage_stats.py tests/test
 實際初稿與校正身分、有界實驗併發／順序／失敗排空、批次 ID 拒絕及快取命中後的正確階段分類。
 私有服務可選 parallel／flash_attention 的限制由 test_subtitle_model_runtime.py 覆蓋。
 真實模型／程序退出、GPU 記憶體與翻譯品質差異另記於 [Phase 5 驗收](../doc/subtitle-phase5-report.md)。
+
+`uv run python -m pytest tests/test_subtitle_batch_benchmark.py -q`
+驗證 Phase 6A 排隊與處理時間、辨識和翻譯計數、模型身分與釋放、恢復用快取隔離、
+固定樣本與跨語言時間軸。單元測試不需要 GPU。實機指令見[腳本說明](../scripts/README.md#phase-6a-完整字幕流程與批次基準)。
+
+`uv run python -m pytest tests/test_subtitle_scheduling_benchmark.py tests/test_subtitle_model_runtime.py tests/test_subtitle_batch_benchmark.py -q`
+驗證 Phase 6B 每片來源及順序、分組計時與釋放、拒絕共用模型、快取命中略過推論資源、
+鎖內重查及私有服務的有界重試。實測限制見 [Phase 6B 排程對照](../doc/subtitle-phase6b-report.md)。
+
+`uv run python -m pytest tests/test_subtitle_gpu_budget.py tests/test_subtitle_asr_backend.py tests/test_subtitle_model_runtime.py tests/test_subtitle_translation_protocol.py tests/test_subtitle_batch_benchmark.py -q`
+驗證 Phase 6C 的顯存不足、播放器占用後釋放、外部模型、鎖與取消、服務中斷、
+部分 CPU 分擔拒絕、快取寫入及配置回條。單元測試不需要 GPU，另見 [實機驗證](../doc/subtitle-phase6c-report.md)。
+
+`uv run python -m pytest tests/test_subtitle_job_control.py tests/test_subtitle_pause_boundaries.py tests/test_subtitle_staging.py -q`
+驗證 Phase 6D 的優先排程、重複投遞、取消與暫停競爭、恢復及正式字幕發布。
+另可設定 `NYXIA_PHASE6D_SAMPLES` 和 `NYXIA_PHASE6D_ENGINE` 的絕對路徑，
+執行固定 300 秒 PCM 的 CUDA 暫停恢復測試。前置條件與限制見 [Phase 6D](../doc/subtitle-phase6d-report.md)。
 
 ## 人物詞庫刪除與排除
 

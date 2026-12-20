@@ -12,6 +12,10 @@
 
 下载 API 验证编号并通过 `submit_download_task` 去重入队；`nassav.tasks.download_video_task` 持有全局锁、更新 Redis 队列和进度、发送原有 WebSocket 事件并处理重试；`video_download_service` 执行网络下载并写入 MP4；`DjangoDownloadPersistence` 按 MP4 是否存在更新 AVResource 的文件大小、存在状态和保存时间。任务输入为编号，输出仍为原有成功/失败字典。下载或持久化异常仍按任务已有重试/告警路径处理，锁和进度在 finally 中清理。文件路径仍是 `VIDEO_DIR/<AVID>.mp4`；失败标记只清除 `file_exists`，保留之前的文件大小字段。针对性测试覆盖文件存在、文件缺失和失败状态。
 
+`get_full_task_queue` 先读取 Redis 队列，再用一次非事务管道批量发送各任务的进度 `GET`。
+按请求顺序配对进度后再按创建时间排序。缺少进度时保留任务，单项读取或解析失败只跳过该项。
+管道连接失败时改为逐项读取，队列哈希读取失败仍回退到 Celery inspector。提交任务后的通知频率不变。
+
 ## 推荐
 
 推荐 API 视图校验参数并映射响应；`recommender_manager` 执行推荐策略，现有反馈与种子 profile 仓库写入学习状态；`DjangoAvidBlocklistRepository` 查询、分页、写入和删除资源黑名单及关联资源标题。`RecommendationCoverCacheService` 仍管理封面代理与文件缓存。输入为筛选参数、快照编号/反馈类型或屏蔽编号，输出保持原有推荐结果、分页及反馈 envelope；无效参数和不存在的屏蔽记录仍返回 400/404。

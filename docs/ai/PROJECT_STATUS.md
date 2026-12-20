@@ -4,7 +4,7 @@
 
 ## 1. 版本與 Git 狀態
 
-- **遠端倉庫**：`origin` → `https://github.com/huangian960209-design/NASSAV.git`（獨立開源專案，全新 `main` 分支歷史；舊上游歷史保留於本機備份分支 `archive/upstream-v2.4.0`）。
+- **遠端倉庫**：`origin` → `https://github.com/huangian960209-design/Nycia_nas.git`（獨立開源專案，全新 `main` 分支歷史；舊上游歷史保留於本機備份分支 `archive/upstream-v2.4.0`）。
 - **當前基線**：已完成 8 筆按子系統分類的初始提交，涵蓋根目錄設定、文件與 AI 索引、Django 後端核心、本機 AI 字幕管線、Vue 3 前端與桌面宿主增量模組、Electron Windows 桌面版、遠端存取服務與 `TwitterMediaHarvest/` 擴充功能原始碼。
 - **已忽略項目**：`tmp/`、`dist/`、`/*.log`、`nassav-media-harvest-chrome/`、`remote-access/node_modules/`、`desktop/release-*/`、`TwitterMediaHarvest/.yarn/`、`vue_frontend/public/extensions/`、`vue_frontend/public/font/NotoSansCJKtc-VF.otf`。
 

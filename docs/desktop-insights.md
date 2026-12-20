@@ -55,7 +55,7 @@ node desktop/scripts/install-insights-addon.mjs --target "$env:LOCALAPPDATA\NASS
 node desktop/scripts/install-insights-backend.mjs --target "$env:LOCALAPPDATA\NASSAV\runtime\0.2.0\backend\app" --apply
 ```
 
-完全結束 NASSAV 後重新開啟，桌面啟動流程會使用原本的資料目錄套用 `0035_video_insights`。
+完全結束 Nyxia 後重新開啟，桌面啟動流程會使用原本的資料目錄套用 `0035_video_insights`。
 登入後在新版側邊欄選擇「觀看洞察」。首次統計從實際播放開始，不推估過往觀看時長。
 只重新整理前端無法讓已執行的 Python 程序載入新增模型與 API；需要完整重啟。
 

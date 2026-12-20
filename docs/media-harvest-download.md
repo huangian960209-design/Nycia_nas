@@ -17,9 +17,9 @@ corepack pnpm run build
 未配置有效 `SENTRY_DSN` 時，不初始化 Sentry 回報或 console 攔截，避免本機版反覆記錄無可用傳輸的錯誤。
 打包腳本使用 `--env standalone=true`，在本機版將 monitor 與遠端 metrics 換成無作用的介面，
 關閉 metrics / logging / Sentry debug 並檢查成品 JS 不包含 Sentry SDK。
-本機版 manifest 版本為上游版號加 `.1`（目前 `4.5.9.1`），名稱附註 `NASSAV local`，
-用來區別先前的 `4.5.9` 套件；一般應用錯誤仍照常顯示，不會攔截或隱藏 console.error。
-產物為 `vue_frontend/public/extensions/nassav-media-harvest-chrome.zip` 和 `release.json`，
+本機版 manifest 版本為上游版號加 `.1`（目前 `4.5.15.1`），名稱附註 `Nyxia : X 下載器`，
+用來區別先前的 `4.5.9.1` 套件；一般應用錯誤仍照常顯示，不會攔截或隱藏 console.error。
+產物為 `vue_frontend/public/extensions/nyxia-media-harvest-chrome.zip` 和 `release.json`，
 隨前端靜態資產一起部署，不需要新增後端接口。尚未打包時頁面顯示套件未提供。
 打包不會自動隨前端建置執行；每次修改擴充功能後必須重新打包。
 更新解壓目錄後，需在瀏覽器擴充功能管理頁重新載入擴充功能，並重新整理所有已開啟的 X 頁面。
@@ -33,7 +33,7 @@ Firefox 需另行建置與簽署，不能安裝此 Chrome 套件。
 
 擴充功能的通用設定以「本機下載資料夾」取代「詢問檔案存放位置」與「新增子資料夾」。
 點選「選擇資料夾」並允許寫入，會立即將目錄 handle 存入擴充功能自己的 IndexedDB，
-不需要 NASSAV 桌面版服務，也不會更改瀏覽器預設下載目錄。
+不需要 Nyxia 桌面版服務，也不會更改瀏覽器預設下載目錄。
 瀏覽器僅提供資料夾名稱而非完整磁碟路徑；重啟或撤銷權限後可能需要重新授權。
 
 Chrome / Edge 媒體下載使用單一隱藏的 offscreen document 啟動專用 Worker，透過 File System Access API
@@ -65,6 +65,13 @@ HTML 使用獨立背景工作，不計入影片完成次數；寫入失敗會另
 HTML 和縮圖工作並行，若較晚下載完成，重新開啟 HTML 即可讀取本機縮圖。
 Aria2 / Firefox 不包含於本機 HTML 匯出支援範圍。
 舊瀏覽器不支援此 API 時會顯示提示；Firefox 不包含在此套件支援範圍。
+
+### 照片貼文 HTML 側車（多媒體順序紀錄）
+
+Chrome / Edge 本機下載模式遇到含照片的推文時，除了保留原有影片 `.html` 側車外，
+會額外儲存一份 `<screen_name>-<tweet_id>.html` 至照片下載目錄（`destination: 'photo'`）。
+內含推文資訊與 `<ol data-nyxia-media>` 有序媒體清單（記錄每張照片與混合推文內影片的 `data-serial`、`data-type` 與檔名），
+供 Nyxia 後端掃描時將同篇貼文的照片與影片依原始順序聚合為單一輪播貼文。
 
 建置後可在 `TwitterMediaHarvest/` 執行 `yarn node utils/check-local-directory.mjs`。
 此整合測試使用隔離 Chromium profile，以 OPFS 模擬系統選取的資料夾，驗證實際套件載入、

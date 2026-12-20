@@ -48,14 +48,14 @@ flowchart TD
 
 ### 2.2 前後端與子系統技術堆疊
 
-| 子系統 | 主要技術與版本依據 | 設定來源 |
-| --- | --- | --- |
-| 後端 API / 非同步 | Python >=3.12、Django >=5.1、DRF >=3.15、Channels >=4.3.2、Uvicorn >=0.40.0、Celery >=5.4、Redis >=5.0、curl-cffi >=0.14.0、Pillow >=11.0、psycopg[binary] >=3.2.3、mcp >=2,<3（可選） | `django_backend/pyproject.toml` (`v1.3.5`) |
-| AI 字幕引擎 | 隔離 `.subtitle-venv`（無 Django）、外部 `whisper-cli.exe` v1.9.1（CUDA 12.4 / CPU）、`uav_downloader`、Ollama（`nassav-hymt3:1.8b-q4` / `7b-q4`）、SQLite `context-translations.sqlite3` | `django_backend/nassav/subtitles/` |
-| 前端 SPA / PWA | Vue ^3.4.21、Vite ^5.2.0、Pinia ^2.1.7、Vue Router ^4.3.0、Axios ^1.6.8、hls.js ^1.7.5、Tailwind CSS ^4.1.18、qrcode 1.5.4 | `vue_frontend/package.json` (`v1.3.5`) |
-| Windows 桌面殼層 | Electron ^38.2.1、electron-builder ^26.0.12、http-proxy ^1.18.1、TypeScript ^5.9.3、tsx ^4.20.6 | `desktop/package.json` (`v0.2.0`) |
-| 遠端存取與信令 | Node >=22、`ws` 8.18.3、Cloudflare Worker + Durable Object、WebRTC DataChannel + ECDSA P-256 | `remote-access/package.json`（無 version） |
-| Chrome 擴充功能 | `TwitterMediaHarvest/`（Webpack 5、TypeScript、MPL-2.0） | `TwitterMediaHarvest/package.json` |
+| 子系統            | 主要技術與版本依據                                                                                                                                                                        | 設定來源                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| 後端 API / 非同步 | Python >=3.12、Django >=5.1、DRF >=3.15、Channels >=4.3.2、Uvicorn >=0.40.0、Celery >=5.4、Redis >=5.0、curl-cffi >=0.14.0、Pillow >=11.0、psycopg[binary] >=3.2.3、mcp >=2,<3（可選）    | `django_backend/pyproject.toml` (`v1.3.5`) |
+| AI 字幕引擎       | 隔離 `.subtitle-venv`（無 Django）、外部 `whisper-cli.exe` v1.9.1（CUDA 12.4 / CPU）、`uav_downloader`、Ollama（`nassav-hymt3:1.8b-q4` / `7b-q4`）、SQLite `context-translations.sqlite3` | `django_backend/nassav/subtitles/`         |
+| 前端 SPA / PWA    | Vue ^3.4.21、Vite ^5.2.0、Pinia ^2.1.7、Vue Router ^4.3.0、Axios ^1.6.8、hls.js ^1.7.5、Tailwind CSS ^4.1.18、qrcode 1.5.4                                                                | `vue_frontend/package.json` (`v1.3.5`)     |
+| Windows 桌面殼層  | Electron ^38.2.1、electron-builder ^26.0.12、http-proxy ^1.18.1、TypeScript ^5.9.3、tsx ^4.20.6                                                                                           | `desktop/package.json` (`v0.2.0`)          |
+| 遠端存取與信令    | Node >=22、`ws` 8.18.3、Cloudflare Worker + Durable Object、WebRTC DataChannel + ECDSA P-256                                                                                              | `remote-access/package.json`（無 version） |
+| Chrome 擴充功能   | `TwitterMediaHarvest/`（Webpack 5、TypeScript、MPL-2.0）                                                                                                                                  | `TwitterMediaHarvest/package.json`         |
 
 ### 2.3 核心模組及其職責
 
@@ -74,35 +74,35 @@ flowchart TD
 
 ### 2.5 高風險及高複雜度區域（依檔案行數與複雜度）
 
-| 檔案路徑 | 行數 | 高風險原因 |
-| --- | --- | --- |
-| `django_backend/nassav/views.py` | 2,734 | 混合 HTTP 解析、檔案 I/O、縮圖、批次協調與 ORM 查詢；含多處路徑穿越與同步阻塞 |
-| `vue_frontend/src/components/theater/DownloadedReelTheater.vue` | 2,745 | 複雜播放池、手勢與卸載生命週期管理 |
-| `vue_frontend/src/views/RecommendationsView.vue` | 2,014 | 推薦瀑布流、篩選與狀態同步 |
-| `vue_frontend/src/components/theater/SimpleTheaterMode.vue` | 1,978 | 雙槽切換與 `onUnmounted` ref 歸零清理漏洞 |
-| `django_backend/nassav/tasks.py` | 1,276 | Redis 鎖、Celery inspector 輪詢、下載與失效的 `batch_translate_titles_task` |
-| `django_backend/nassav/source/Jable.py` | 813 | 外站 HTML 解析與多重異常吞噬 |
-| `django_backend/nassav/models.py` | 790 | 核心 ORM 模型、缺少高頻索引與冗餘 `metadata` JSON |
-| `django_backend/nassav/subtitles/asr_backend.py` | 562 | `gpu_lease`、VRAM 輪詢、CPU 降級與模型雜湊校驗 |
-| `django_backend/nassav/subtitles/recognition_recovery.py` | 550 | 視窗級斷點恢復、心跳掃描與 PCM 遞迴分割 |
-| `django_backend/nassav/subtitles/runner.py` | 446 | 對 `uav_downloader` 進行約 14 處 monkey-patch 與重複編排 |
-| `remote-access/cloud/worker.js` | 287 | Durable Object 信令轉發、連線上限與未限流認證 |
-| `desktop/src/main/local-gateway.ts` | 219 | 未認證本機匯入端點與 LAN 暴露面 |
+| 檔案路徑                                                        | 行數  | 高風險原因                                                                    |
+| --------------------------------------------------------------- | ----- | ----------------------------------------------------------------------------- |
+| `django_backend/nassav/views.py`                                | 2,734 | 混合 HTTP 解析、檔案 I/O、縮圖、批次協調與 ORM 查詢；含多處路徑穿越與同步阻塞 |
+| `vue_frontend/src/components/theater/DownloadedReelTheater.vue` | 2,745 | 複雜播放池、手勢與卸載生命週期管理                                            |
+| `vue_frontend/src/views/RecommendationsView.vue`                | 2,014 | 推薦瀑布流、篩選與狀態同步                                                    |
+| `vue_frontend/src/components/theater/SimpleTheaterMode.vue`     | 1,978 | 雙槽切換與 `onUnmounted` ref 歸零清理漏洞                                     |
+| `django_backend/nassav/tasks.py`                                | 1,276 | Redis 鎖、Celery inspector 輪詢、下載與失效的 `batch_translate_titles_task`   |
+| `django_backend/nassav/source/Jable.py`                         | 813   | 外站 HTML 解析與多重異常吞噬                                                  |
+| `django_backend/nassav/models.py`                               | 790   | 核心 ORM 模型、缺少高頻索引與冗餘 `metadata` JSON                             |
+| `django_backend/nassav/subtitles/asr_backend.py`                | 562   | `gpu_lease`、VRAM 輪詢、CPU 降級與模型雜湊校驗                                |
+| `django_backend/nassav/subtitles/recognition_recovery.py`       | 550   | 視窗級斷點恢復、心跳掃描與 PCM 遞迴分割                                       |
+| `django_backend/nassav/subtitles/runner.py`                     | 446   | 對 `uav_downloader` 進行約 14 處 monkey-patch 與重複編排                      |
+| `remote-access/cloud/worker.js`                                 | 287   | Durable Object 信令轉發、連線上限與未限流認證                                 |
+| `desktop/src/main/local-gateway.ts`                             | 219   | 未認證本機匯入端點與 LAN 暴露面                                               |
 
 ---
 
 ## 3. 技術債整體評估
 
-| 稽核維度 | 風險評級 | 核心現象摘要 |
-| --- | --- | --- |
-| A. 程式碼品質 | **高** | `views.py`/`tasks.py`/劇院元件嚴重膨脹；刪除邏輯三處分歧；174 處 `except Exception` 含靜默吞噬；`batch_translate_titles_task` 欄位名稱錯誤直接失效 |
-| B. 系統架構 | **高** | `runner.py` 深度 monkey-patch 外部套件；前端已收斂單一來源但仍殘留全套雙入口與 AST 修補腳本；後端端點無視參數（`refresh_m3u8`） |
-| C. 效能與資源管理 | **高** | `StorageStatsView` 同步全目錄 `rglob`、序列化逐筆 `stat()`、N+1 查詢、`time.sleep(2)` 阻塞；AI 字幕共享 Ollama VRAM 競爭導致退回 CPU；前端 `hls.js`／計時器洩漏 |
-| D. 安全性 | **極高** | `AVResource` 多端點路徑穿越可刪任意檔案／目錄；`LocalGateway` 未認證匯入端點；`SECRET_KEY` 預設值外洩風險；Electron IPC 欠缺 sender 驗證；Signaling 連線槽位可被未驗證耗盡 |
-| E. 資料庫 | **中高** | 高頻排序/過濾欄位欠缺索引；`AVResource` 欄位與 `metadata` JSON 重複儲存；`select_for_update()` 在 SQLite 為空操作 |
-| F. 前端 | **中高** | 模板 ref 於 `onUnmounted` 歸零導致播放器無法釋放；Tailwind Token 錯配與硬編碼色碼；響應式斷點在平板模式衝突；`EmptyState.vue` `v-html` 隱患 |
-| G. AI 字幕子系統 | **高** | Phase 5 本身僅增加 SQLite 階段快取，但 `entities.py`/`OllamaTranslator` 繞過租約造成的 VRAM 搶佔、`repair_japanese` 12 次重載、`runner.py` 重複入口與過重心跳磁碟 I/O 構成實質退化風險 |
-| H. 測試與依賴 | **中高** | 後端 GitHub CI 損壞；未 mock 的 Ollama 測試導致預設 `pytest` 失敗；前端缺 `typecheck` 與寬鬆 ESLint；`vue_frontend/Dockerfile` 建置失敗；`TwitterMediaHarvest` MPL-2.0 上游標註不足 |
+| 稽核維度          | 風險評級 | 核心現象摘要                                                                                                                                                                           |
+| ----------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A. 程式碼品質     | **高**   | `views.py`/`tasks.py`/劇院元件嚴重膨脹；刪除邏輯三處分歧；174 處 `except Exception` 含靜默吞噬；`batch_translate_titles_task` 欄位名稱錯誤直接失效                                     |
+| B. 系統架構       | **高**   | `runner.py` 深度 monkey-patch 外部套件；前端已收斂單一來源但仍殘留全套雙入口與 AST 修補腳本；後端端點無視參數（`refresh_m3u8`）                                                        |
+| C. 效能與資源管理 | **高**   | `StorageStatsView` 同步全目錄 `rglob`、序列化逐筆 `stat()`、N+1 查詢、`time.sleep(2)` 阻塞；AI 字幕共享 Ollama VRAM 競爭導致退回 CPU；前端 `hls.js`／計時器洩漏                        |
+| D. 安全性         | **極高** | `AVResource` 多端點路徑穿越可刪任意檔案／目錄；`LocalGateway` 未認證匯入端點；`SECRET_KEY` 預設值外洩風險；Electron IPC 欠缺 sender 驗證；Signaling 連線槽位可被未驗證耗盡             |
+| E. 資料庫         | **中高** | 高頻排序/過濾欄位欠缺索引；`AVResource` 欄位與 `metadata` JSON 重複儲存；`select_for_update()` 在 SQLite 為空操作                                                                      |
+| F. 前端           | **中高** | 模板 ref 於 `onUnmounted` 歸零導致播放器無法釋放；Tailwind Token 錯配與硬編碼色碼；響應式斷點在平板模式衝突；`EmptyState.vue` `v-html` 隱患                                            |
+| G. AI 字幕子系統  | **高**   | Phase 5 本身僅增加 SQLite 階段快取，但 `entities.py`/`OllamaTranslator` 繞過租約造成的 VRAM 搶佔、`repair_japanese` 12 次重載、`runner.py` 重複入口與過重心跳磁碟 I/O 構成實質退化風險 |
+| H. 測試與依賴     | **中高** | 後端 GitHub CI 損壞；未 mock 的 Ollama 測試導致預設 `pytest` 失敗；前端缺 `typecheck` 與寬鬆 ESLint；`vue_frontend/Dockerfile` 建置失敗；`TwitterMediaHarvest` MPL-2.0 上游標註不足    |
 
 ---
 
@@ -345,20 +345,20 @@ flowchart TD
 
 ### 5.1 尚待驗證問題（Suspected）
 
-| 編號 | 問題名稱 | 所屬模組 | 檔案路徑與行號 | 優先級 | 疑慮說明與驗證方法 |
-| --- | --- | --- | --- | --- | --- |
-| `SUS-001` | `finish_cues` 於翻譯後修改 `.ja.srt` 可能導致 `translation_signature` 快取失效 | AI Subtitle Subsystem | `django_backend/nassav/subtitles/runner.py:372-380,402-408` | `P1` | `finish_cues` 在 line 373 翻譯之後才正規化 `.ja.srt`，line 407 僅更新 `ja` 的 `srt_sha256` 而未更新 `en`/`zh-TW` 的 `translation_signature`。因簽章計算位於外部 `uav_downloader` 未直接檢視內部實作，暫列 Suspected；可透過連續兩次執行同影片 `generate` 觀察第二次是否誤觸發重譯驗證。 |
-| `SUS-002` | `whisper-cli.exe` v1.9.1 CUDA12.4 缺少 `sm_120` 編譯架構可能導致新顯卡 JIT/啟動延遲 | AI Subtitle Subsystem | `django_backend/doc/subtitles.md:73-74`；`asr_backend.py` | `P1` | 文件已記載官方 v1.9.1 CUDA12.4 未編譯 `sm_120`，於 RTX 50 系列等新卡上可能出現 PTX JIT 編譯額外耗時，需實際於目標 GPU 量測冷啟動與首窗耗時確認。 |
-| `SUS-003` | `SourceBase.download_file` 允許自動重導向未二次驗證目標主機 | Django Backend (Network) | `django_backend/nassav/source/SourceBase.py:271` | `P2` | `allow_redirects=True` 在刮削外站圖片／檔案時未對重導向目標做內網 IP 黑名單過濾；因下載 URL 多源自配置來源而非任意使用者輸入，風險程度需視外部來源可控性進一步驗證。 |
-| `SUS-004` | `TaskConsumer.task_update` 對每個推播事件重複查詢 Session DB | Django Backend (Channels) | `django_backend/nassav/consumers.py:84-85` | `P2` | 每個 WebSocket 廣播訊息皆透過 `_require_session()` 查詢資料庫確認 Session 有效；在大量任務進度推播與多連線同時開啟時可能放大 SQLite 讀取負載，需以壓測驗證實際 QPS 影響。 |
+| 編號      | 問題名稱                                                                            | 所屬模組                  | 檔案路徑與行號                                              | 優先級 | 疑慮說明與驗證方法                                                                                                                                                                                                                                                                      |
+| --------- | ----------------------------------------------------------------------------------- | ------------------------- | ----------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUS-001` | `finish_cues` 於翻譯後修改 `.ja.srt` 可能導致 `translation_signature` 快取失效      | AI Subtitle Subsystem     | `django_backend/nassav/subtitles/runner.py:372-380,402-408` | `P1`   | `finish_cues` 在 line 373 翻譯之後才正規化 `.ja.srt`，line 407 僅更新 `ja` 的 `srt_sha256` 而未更新 `en`/`zh-TW` 的 `translation_signature`。因簽章計算位於外部 `uav_downloader` 未直接檢視內部實作，暫列 Suspected；可透過連續兩次執行同影片 `generate` 觀察第二次是否誤觸發重譯驗證。 |
+| `SUS-002` | `whisper-cli.exe` v1.9.1 CUDA12.4 缺少 `sm_120` 編譯架構可能導致新顯卡 JIT/啟動延遲 | AI Subtitle Subsystem     | `django_backend/doc/subtitles.md:73-74`；`asr_backend.py`   | `P1`   | 文件已記載官方 v1.9.1 CUDA12.4 未編譯 `sm_120`，於 RTX 50 系列等新卡上可能出現 PTX JIT 編譯額外耗時，需實際於目標 GPU 量測冷啟動與首窗耗時確認。                                                                                                                                        |
+| `SUS-003` | `SourceBase.download_file` 允許自動重導向未二次驗證目標主機                         | Django Backend (Network)  | `django_backend/nassav/source/SourceBase.py:271`            | `P2`   | `allow_redirects=True` 在刮削外站圖片／檔案時未對重導向目標做內網 IP 黑名單過濾；因下載 URL 多源自配置來源而非任意使用者輸入，風險程度需視外部來源可控性進一步驗證。                                                                                                                    |
+| `SUS-004` | `TaskConsumer.task_update` 對每個推播事件重複查詢 Session DB                        | Django Backend (Channels) | `django_backend/nassav/consumers.py:84-85`                  | `P2`   | 每個 WebSocket 廣播訊息皆透過 `_require_session()` 查詢資料庫確認 Session 有效；在大量任務進度推播與多連線同時開啟時可能放大 SQLite 讀取負載，需以壓測驗證實際 QPS 影響。                                                                                                               |
 
 ### 5.2 可選改善機會（Improvement）
 
-| 編號 | 改善項目 | 所屬模組 | 檔案路徑與行號 | 優先級 | 說明 |
-| --- | --- | --- | --- | --- | --- |
-| `IMP-001` | 收斂 `translation.py` 單階段重複構建 Prompt 與 4 次 SQLite 查詢 | AI Subtitle Subsystem | `django_backend/nassav/subtitles/translation.py:160-200` | `P3` | `stage_result()` 對單一 cue 重算 `cache_key()` 3–4 次並執行多次 SQLite `SELECT`，雖絕對耗時僅約 0.04–0.46s（12–233 cues），仍可合併鍵計算與查詢使程式碼更簡潔。 |
-| `IMP-002` | 清除冗餘 API 雙斜線路由與舊 `LocalSerializerMethodField` | Django Backend | `django_backend/nassav/urls.py:155-232`; `serializers.py:5-23` | `P3` | 確認前端均無依賴後，可收斂重複的斜線路由與手寫的 `SerializerMethodField` 替代類。 |
-| `IMP-003` | 統一 `remote-access` 內殘留 `nyxia` 命名與過期房間輪替策略 | Remote Access | `remote-access/agent/server.mjs:166,184-185`; `frontend-sync.mjs:11,38` | `P3` | 29 天房間輪替會清空 `signalTokens` 使已配對瀏覽器設定檔失效，未來可提供溫和輪替提示或 Token 遷移機制。 |
+| 編號      | 改善項目                                                        | 所屬模組              | 檔案路徑與行號                                                          | 優先級 | 說明                                                                                                                                                            |
+| --------- | --------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IMP-001` | 收斂 `translation.py` 單階段重複構建 Prompt 與 4 次 SQLite 查詢 | AI Subtitle Subsystem | `django_backend/nassav/subtitles/translation.py:160-200`                | `P3`   | `stage_result()` 對單一 cue 重算 `cache_key()` 3–4 次並執行多次 SQLite `SELECT`，雖絕對耗時僅約 0.04–0.46s（12–233 cues），仍可合併鍵計算與查詢使程式碼更簡潔。 |
+| `IMP-002` | 清除冗餘 API 雙斜線路由與舊 `LocalSerializerMethodField`        | Django Backend        | `django_backend/nassav/urls.py:155-232`; `serializers.py:5-23`          | `P3`   | 確認前端均無依賴後，可收斂重複的斜線路由與手寫的 `SerializerMethodField` 替代類。                                                                               |
+| `IMP-003` | 統一 `remote-access` 內殘留 `nyxia` 命名與過期房間輪替策略      | Remote Access         | `remote-access/agent/server.mjs:166,184-185`; `frontend-sync.mjs:11,38` | `P3`   | 29 天房間輪替會清空 `signalTokens` 使已配對瀏覽器設定檔失效，未來可提供溫和輪替提示或 Token 遷移機制。                                                          |
 
 ---
 
@@ -375,29 +375,29 @@ flowchart TD
 
 ## 7. 優先修復的十大問題
 
-| 排名 | 編號 | 問題摘要 | 優先級 | 預估成本 | 回歸風險 | 入選原因 |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | `TD-001` | `AVResource` 端點路徑穿越與任意目錄／檔案刪除 | `P0` | 低 | 低 | 最高危害資料安全漏洞，且已有同倉庫 `xvideo`/`photo_library` 驗證模式可直接複用 |
-| 2 | `TD-002` | `LocalGateway` 未認證匯入端點、無上限 body 與 `URIError` | `P0` | 低 | 低 | 開啟 LAN 存取即對同網段暴露任意覆寫與 DoS，幾行即可修補 |
-| 3 | `TD-003` | `batch_translate_titles_task` 查詢不存在欄位 `title` | `P0` | 低 | 低 | 核心批次功能 100% 失敗且靜默吞噬例外 |
-| 4 | `TD-004` | `vue_frontend/Dockerfile` 漏複製目錄導致建置失敗 | `P0` | 低 | 低 | 容器部署路徑直接中斷 |
-| 5 | `TD-006` | `entities.py`／`OllamaTranslator` 繞過租約導致 VRAM 阻塞與 CPU 降級 | `P1` | 中 | 中 | 直接解釋「近期修改後辨識變慢」的核心架構性資源衝突 |
-| 6 | `TD-005` | `SECRET_KEY` 正式模式硬編碼預設值與登入無限流 | `P1` | 低 | 中 | 影響全站 Session 與任務簽章安全性 |
-| 7 | `TD-010` | `onUnmounted` ref 歸零導致 `hls.js`／`<video>`／`ConfirmDialog` 洩漏 | `P1` | 低~中 | 低 | 影響長期開啟播放頁與劇院模式的記憶體與連線穩定性 |
-| 8 | `TD-008` | 資料庫高頻欄位欠缺索引與 SQLite `select_for_update` 空操作 | `P1` | 低~中 | 低 | 隨資料量成長必定引發查詢退化與鎖庫風險 |
-| 9 | `TD-011` | Remote Access 信令 12 槽位未認證 DoS 與配對邀請過早清除 | `P1` | 中 | 中 | 決定遠端 P2P 可用性與抗干擾能力 |
-| 10 | `TD-007` | AI 字幕 `repair_japanese` 12 次重載、重複入口與過重磁碟/雜湊 I/O | `P1` | 中 | 中 | 需先建基準再優化，收益顯著 |
+| 排名 | 編號     | 問題摘要                                                             | 優先級 | 預估成本 | 回歸風險 | 入選原因                                                                       |
+| ---- | -------- | -------------------------------------------------------------------- | ------ | -------- | -------- | ------------------------------------------------------------------------------ |
+| 1    | `TD-001` | `AVResource` 端點路徑穿越與任意目錄／檔案刪除                        | `P0`   | 低       | 低       | 最高危害資料安全漏洞，且已有同倉庫 `xvideo`/`photo_library` 驗證模式可直接複用 |
+| 2    | `TD-002` | `LocalGateway` 未認證匯入端點、無上限 body 與 `URIError`             | `P0`   | 低       | 低       | 開啟 LAN 存取即對同網段暴露任意覆寫與 DoS，幾行即可修補                        |
+| 3    | `TD-003` | `batch_translate_titles_task` 查詢不存在欄位 `title`                 | `P0`   | 低       | 低       | 核心批次功能 100% 失敗且靜默吞噬例外                                           |
+| 4    | `TD-004` | `vue_frontend/Dockerfile` 漏複製目錄導致建置失敗                     | `P0`   | 低       | 低       | 容器部署路徑直接中斷                                                           |
+| 5    | `TD-006` | `entities.py`／`OllamaTranslator` 繞過租約導致 VRAM 阻塞與 CPU 降級  | `P1`   | 中       | 中       | 直接解釋「近期修改後辨識變慢」的核心架構性資源衝突                             |
+| 6    | `TD-005` | `SECRET_KEY` 正式模式硬編碼預設值與登入無限流                        | `P1`   | 低       | 中       | 影響全站 Session 與任務簽章安全性                                              |
+| 7    | `TD-010` | `onUnmounted` ref 歸零導致 `hls.js`／`<video>`／`ConfirmDialog` 洩漏 | `P1`   | 低~中    | 低       | 影響長期開啟播放頁與劇院模式的記憶體與連線穩定性                               |
+| 8    | `TD-008` | 資料庫高頻欄位欠缺索引與 SQLite `select_for_update` 空操作           | `P1`   | 低~中    | 低       | 隨資料量成長必定引發查詢退化與鎖庫風險                                         |
+| 9    | `TD-011` | Remote Access 信令 12 槽位未認證 DoS 與配對邀請過早清除              | `P1`   | 中       | 中       | 決定遠端 P2P 可用性與抗干擾能力                                                |
+| 10   | `TD-007` | AI 字幕 `repair_japanese` 12 次重載、重複入口與過重磁碟/雜湊 I/O     | `P1`   | 中       | 中       | 需先建基準再優化，收益顯著                                                     |
 
 ---
 
 ## 8. 修復成本與風險矩陣
 
-| 象限 | 對應問題編號 | 處置策略 |
-| --- | --- | --- |
-| **低成本 × 低風險**（立即處理 / Quick Wins） | `TD-001`, `TD-002`, `TD-003`, `TD-004`, `TD-012`, `TD-019` | 納入 Phase 1/2 優先修補，收益極高且幾乎不影響既有功能 |
-| **中成本 × 低~中風險**（排入近期計畫） | `TD-005`, `TD-008`, `TD-009`, `TD-010`, `TD-015`, `TD-016`, `TD-017`, `TD-018` | 分批並附帶單元／整合測試落地 |
-| **高成本／需基準 × 中~高風險**（嚴格度量後分階段） | `TD-006`, `TD-007`, `TD-011`, `TD-013`, `TD-014` | **必須先建立自動化測試與效能基準**（耗時、VRAM、P95），每次只動單一子模組 |
-| **低收益／可選改善**（暫緩） | `IMP-001`, `IMP-002`, `IMP-003` | 不單獨開工；僅於日後觸及該檔案時順帶整理 |
+| 象限                                               | 對應問題編號                                                                   | 處置策略                                                                  |
+| -------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| **低成本 × 低風險**（立即處理 / Quick Wins）       | `TD-001`, `TD-002`, `TD-003`, `TD-004`, `TD-012`, `TD-019`                     | 納入 Phase 1/2 優先修補，收益極高且幾乎不影響既有功能                     |
+| **中成本 × 低~中風險**（排入近期計畫）             | `TD-005`, `TD-008`, `TD-009`, `TD-010`, `TD-015`, `TD-016`, `TD-017`, `TD-018` | 分批並附帶單元／整合測試落地                                              |
+| **高成本／需基準 × 中~高風險**（嚴格度量後分階段） | `TD-006`, `TD-007`, `TD-011`, `TD-013`, `TD-014`                               | **必須先建立自動化測試與效能基準**（耗時、VRAM、P95），每次只動單一子模組 |
+| **低收益／可選改善**（暫緩）                       | `IMP-001`, `IMP-002`, `IMP-003`                                                | 不單獨開工；僅於日後觸及該檔案時順帶整理                                  |
 
 ---
 
@@ -435,11 +435,11 @@ flowchart TD
 
 ## 11. 尚未執行的測試與原因
 
-| 測試／檢查項目 | 未執行原因（Phase 0 規範限制） |
-| --- | --- |
-| `django_backend` 完整 `pytest tests/ -v` | Phase 0 僅做靜態調查與報告交付，禁止執行全量測試與啟動外部依賴 |
-| `test_translator*.py` 實機 Ollama 翻譯測試 | 依賴本機運行中 Ollama 與模型載入，屬耗時 AI 推論範疇 |
-| `NASSAV_EXTERNAL_TESTS=1` / `BROWSER_FETCH_EXTERNAL=1` | 會對外部站點發送真實網路請求與抓取 |
-| AI 字幕完整影片 ASR + 翻譯效能基準測試 | 禁止於本階段啟動耗時的完整影片處理與 GPU 推論 |
-| `docker compose build`（含 `vue_frontend/Dockerfile`） | 禁止執行大型容器建置與安裝依賴 |
-| `desktop` 完整 `dist:win` NSIS 打包 | 屬大型建置產物生成，超出 Phase 0 範圍 |
+| 測試／檢查項目                                         | 未執行原因（Phase 0 規範限制）                                 |
+| ------------------------------------------------------ | -------------------------------------------------------------- |
+| `django_backend` 完整 `pytest tests/ -v`               | Phase 0 僅做靜態調查與報告交付，禁止執行全量測試與啟動外部依賴 |
+| `test_translator*.py` 實機 Ollama 翻譯測試             | 依賴本機運行中 Ollama 與模型載入，屬耗時 AI 推論範疇           |
+| `NASSAV_EXTERNAL_TESTS=1` / `BROWSER_FETCH_EXTERNAL=1` | 會對外部站點發送真實網路請求與抓取                             |
+| AI 字幕完整影片 ASR + 翻譯效能基準測試                 | 禁止於本階段啟動耗時的完整影片處理與 GPU 推論                  |
+| `docker compose build`（含 `vue_frontend/Dockerfile`） | 禁止執行大型容器建置與安裝依賴                                 |
+| `desktop` 完整 `dist:win` NSIS 打包                    | 屬大型建置產物生成，超出 Phase 0 範圍                          |

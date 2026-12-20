@@ -1,4 +1,4 @@
-# NASSAV 遠端存取架構與進度
+# Nyxia 遠端存取架構與進度
 
 本子系統已從第一階段 HTTP adapter 擴充為可本機驗證的 WebRTC P2P 遠端存取架構。
 部署、操作及完整限制見 [remote-access/README.md](../remote-access/README.md)。

@@ -9,7 +9,7 @@
 | `GET/PATCH /settings`                           | enabled、generation、raw_retention_days、weights；provider 固定 rules                    |
 | `POST /events`                                  | `{generation, events:[{id,session,target,kind,at,payload}]}`，UUID 去重，每批最多 100 個 |
 | `GET /overview?start=YYYY-MM-DD&end=YYYY-MM-DD` | summary、videos、people、tags、timeline、hours、segments、分析及成就                     |
-| `GET/POST /recap/{year}`                        | GET 讀取或預覽；POST 保存已結束年度快照；今年保持即時預覽                                |
+| `GET/POST /recap/{year}`                        | GET 讀取或預覽；POST 保存已結束年度快照；今年保持即時預覽（含 `replay` 視覺化資料）      |
 | `POST /highlights`                              | `{start,end}`，確認後以既有收藏服務建立熱門片段清單                                      |
 | `GET/DELETE /data`                              | JSON 匯出／清除洞察並暫停記錄；保留影片、進度與收藏                                      |
 
@@ -87,18 +87,18 @@ HTTP 状态码仍与语义保持一致（200/201/404/500 等），`code` 为项�
 
 目标为经同源 HTTPS 反向代理访问的单用户会话。所有已启用的 Django 超级管理员账号（`is_superuser=True`）及旧版 `NASSAV_OPERATOR_USERNAME` 配置账号（默认 `nassav`）均可访问业务数据；账号必须处于启用状态。首次部署且尚未建立任何管理员账号时，浏览器可直接在前端页面自由设定用户名与密码完成初始化。浏览器先调用公开的会话接口取得 CSRF cookie，再完成初始化或登录。所有 `/nassav/api/` 业务端点统一要求管理员账号的有效 session；匿名请求返回 HTTP 401，其他账号返回 HTTP 403。跨站请求不开放 CORS。
 
-| 访问级别 | 端点                                                                                             | 规则                                                                                          |
-| -------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| 公开     | `GET /nassav/api/auth/session`                                                                   | 返回 `data.authenticated`、`data.username`、`data.setup_required`、`data.profiles`（头像列表），并签发 CSRF cookie |
+| 访问级别 | 端点                                                                                             | 规则                                                                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 公开     | `GET /nassav/api/auth/session`                                                                   | 返回 `data.authenticated`、`data.username`、`data.setup_required`、`data.profiles`（头像列表），并签发 CSRF cookie                           |
 | 公开写入 | `POST /nassav/api/auth/setup`                                                                    | JSON `{"username":"…","password":"…","avatar_color":"…"}`；需要 CSRF；仅当系统尚无管理员时可建立首个超级管理员并自动登录（已存在时返回 409） |
-| 公开写入 | `POST /nassav/api/auth/login`                                                                    | JSON `{"username":"…","password":"…"}`；需要 CSRF；仅管理员账号可登录业务应用                 |
-| 登录写入 | `POST /nassav/api/auth/logout`                                                                   | 需要 operator session 与 CSRF；注销后旧 session 不能再读写或接收任务事件                      |
-| 登录读写 | `GET/POST /nassav/api/auth/profiles`                                                             | 需要 operator session（写操作需 CSRF）；列出所有共用媒体库的管理员头像，或新增管理员账号      |
-| 登录写入 | `PATCH/DELETE /nassav/api/auth/profiles/{user_id}`                                               | 需要 operator session 与 CSRF；修改指定使用者名称/头像颜色/密码，或删除其他使用者（不可删除自己或最后一位管理员） |
-| 登录可读 | `/nassav/api/` 下所有业务 GET，包括 Cookie、设置、资源、推荐、下载及任务状态                     | 只允许 operator；抓取任务 `GET /resource/jobs/{task_id}` 仍额外要求 `X-Resource-Job-Token`    |
-| 登录可写 | `/nassav/api/` 下所有业务 POST/PUT/PATCH/DELETE，包括 Cookie、设置、资源删除、推荐重置与任务提交 | 只允许 operator，并通过 Django SessionAuthentication 验证 CSRF                                |
-| 登录实时 | `WS /nassav/ws/tasks/`                                                                           | 握手前验证合法 Host、同源 Origin 和 operator session；注销或过期后不再发送事件                |
-| 仅内部   | `GET /healthz`                                                                                   | 仅 Compose 内部探针；网关不转发                                                               |
+| 公开写入 | `POST /nassav/api/auth/login`                                                                    | JSON `{"username":"…","password":"…"}`；需要 CSRF；仅管理员账号可登录业务应用                                                                |
+| 登录写入 | `POST /nassav/api/auth/logout`                                                                   | 需要 operator session 与 CSRF；注销后旧 session 不能再读写或接收任务事件                                                                     |
+| 登录读写 | `GET/POST /nassav/api/auth/profiles`                                                             | 需要 operator session（写操作需 CSRF）；列出所有共用媒体库的管理员头像，或新增管理员账号                                                     |
+| 登录写入 | `PATCH/DELETE /nassav/api/auth/profiles/{user_id}`                                               | 需要 operator session 与 CSRF；修改指定使用者名称/头像颜色/密码，或删除其他使用者（不可删除自己或最后一位管理员）                            |
+| 登录可读 | `/nassav/api/` 下所有业务 GET，包括 Cookie、设置、资源、推荐、下载及任务状态                     | 只允许 operator；抓取任务 `GET /resource/jobs/{task_id}` 仍额外要求 `X-Resource-Job-Token`                                                   |
+| 登录可写 | `/nassav/api/` 下所有业务 POST/PUT/PATCH/DELETE，包括 Cookie、设置、资源删除、推荐重置与任务提交 | 只允许 operator，并通过 Django SessionAuthentication 验证 CSRF                                                                               |
+| 登录实时 | `WS /nassav/ws/tasks/`                                                                           | 握手前验证合法 Host、同源 Origin 和 operator session；注销或过期后不再发送事件                                                               |
+| 仅内部   | `GET /healthz`                                                                                   | 仅 Compose 内部探针；网关不转发                                                                                                              |
 
 会话接口响应使用本页统一 envelope。登录错误为 401，CSRF 或 Origin 校验失败为 403。浏览器请求需带 session cookie，写请求需带 `X-CSRFToken`；前端 Axios 自动处理。WebSocket 使用页面的 `ws://` 或 `wss://` 同源地址，不能使用跨站 Origin。代理必须保留原始 Host（含非标准端口）并传入可信的 `X-Forwarded-Proto`；Django `ALLOWED_HOSTS` 只校验 Host，不替代身份验证。
 
@@ -736,6 +736,8 @@ DELETE /nassav/api/recommendations/avid-blocklist
 
 ## 资源列表（服务端过滤/搜索/排序/分页）
 
+列表返回资源摘要，包含类别、缩略图地址和播放进度。按系列筛选时也不会返回完整的 `metadata` 或 `m3u8`。
+
 - 方法：GET
 - 路径：`/nassav/api/resources`
 - 支持 Query 参数：
@@ -744,11 +746,15 @@ DELETE /nassav/api/recommendations/avid-blocklist
   - `watched`：`true|false`（按观看状态过滤）
   - `is_favorite`：`true|false`（按喜爱状态过滤）
   - `has_rating`：`true|false`（是否已有 1–4 星评价）
-  - `min_rating`：`1–4`（最低星级，含）
+  - `min_rating`：最低星级，取值 1–4，包含该星级。未传、0 或无效值不限制评分。与 `is_favorite`、`has_rating` 同时传入时取交集。
   - `search`：进阶搜索字符串（空格为 AND；`-关键词` 排除；`#类别` / `genre:名称` 类别；`actor:名称` 演员；`publisher:名称` 发行商；引号包裹短语）。普通关键词会匹配 `avid`、各标题字段与 `user_note`
   - `sort_by`：`avid|release_date|metadata_create_time|metadata_update_time|video_create_time|last_watched_time|source|rating`
   - `order`：`asc|desc`
-  - 按 `video_create_time` 排序时只返回已下载的资源；按 `last_watched_time` 排序时只返回播放过（`last_watched_at` 非空）的资源，供首页「继续观看」使用。
+  - 按 `video_create_time` 排序时只返回已下载的资源。
+  - 按 `last_watched_time` 排序时只返回 `last_watched_at` 非空的资源，默认最近播放的排在前面。时间相同时按 `avid` 升序排列，再分页。是否标记为看完由 `watched` 单独筛选。
+  - `feed=added` 或 `feed=continue` 啟用首頁混合清單，僅另採用 `page` 和 `page_size`（預設 10，上限 200）。回應的 `pagination.feed` 標示清單類別，`pagination.total` 為兩來源的合計。一般影片沿用資源摘要，X 影片沿用 `GET /nassav/api/xvideos` 列表格式並附 `media_kind="x"`。省略 `feed` 時維持一般資源列表。
+    - `added` 為「最近加入」。一般影片以 `metadata_created_at` 為準，缺值時採用 `created_at`。X 影片採用 `created_at`。所有影片依加入時間降序合併分頁，同時刻先列一般影片，依番號升序、X 影片 ID 降序排列。
+    - `continue` 為「繼續觀看」。一般影片與 X 影片需有播放時間、進度大於 0、未標記看完，已知正片長時還需進度小於片長。依最近播放時間降序合併分頁，同時刻先列一般影片，分別按番號及 X 影片 ID 升序。
   - 按 `release_date` 排序时，空白或未填的发行时间视为最早发行：升序排在最前，降序排在最后。相同发行时间再按编号升序。
   - `page`、`page_size`
   - `downloaded_feed`：`true` 時改為手機劇院的已下載直向清單。只含 `file_exists=true`，依 `video_saved_at` 新到舊（沒有下載時間的排在最後），相同時間再依 `avid` 升序。這個排序不會套用一般 `video_create_time`「略過沒有下載時間」的規則。
@@ -1466,6 +1472,7 @@ If-Modified-Since: Wed, 21 Oct 2015 07:28:00 GMT
 - 方法：GET
 - 路径：`/nassav/api/tasks/queue/status`
 - 功能：获取当前任务队列状态（包括所有 PENDING 和 STARTED 状态的任务）
+- Redis 队列中的两组任务分别按创建时间升序排列。没有进度记录时仍返回任务，省略 `progress`。总数包含成功解析但尚未移出队列的其他状态。
 - 返回示例：
 
 ```json
@@ -1473,25 +1480,28 @@ If-Modified-Since: Wed, 21 Oct 2015 07:28:00 GMT
   "code": 200,
   "message": "success",
   "data": {
-    "pending": [
+    "pending_tasks": [
       {
         "task_id": "abc123...",
         "avid": "ABC-123",
         "task_type": "download",
-        "status": "PENDING"
+        "state": "PENDING",
+        "created_at": 1710000001
       }
     ],
-    "active": [
+    "active_tasks": [
       {
         "task_id": "def456...",
         "avid": "DEF-456",
         "task_type": "download",
-        "status": "STARTED",
-        "progress": 45.2
+        "state": "STARTED",
+        "created_at": 1710000000,
+        "progress": { "percent": 45.2, "speed": "2MiB/s", "updated_at": 1710000010 }
       }
     ],
-    "total_pending": 10,
-    "total_active": 2
+    "pending_count": 1,
+    "active_count": 1,
+    "total_count": 2
   }
 }
 ```
@@ -1823,14 +1833,16 @@ curl -i -H 'If-None-Match: "123abc"' "http://<host>/nassav/api/resource/cover?av
 | 方法   | 路徑（相對 `/nassav/api`）          | 行為                                                                                                                                                        |
 | ------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/photos`                           | `page`、`page_size`（最多 100）、`search`、`tag`、`album`、`favorite=true`、`recent=true`、`sort=newest/oldest/title/random`；data 包含 items、tags、albums |
-| POST   | `/photos`                           | multipart 欄位 `file`，驗證圖片、建立副本及縮圖；SHA-256 重複回傳既有照片                                                                                   |
-| PATCH  | `/photos/{uuid}`                    | 更新 title、tags、albums、is_favorite；標籤及相簿最多各 30 個、各 50 字                                                                                     |
+| GET    | `/photos/posts`                     | 分組後的照片及照片／影片混合貼文；支援 `page`、`page_size`、`favorite=true`、`min_rating`、`sort=newest/random`、`seed` |
+| POST   | `/photos`                           | multipart 欄位 `file`，驗證圖片、建立副本及縮圖；SHA-256 重複回傳既有照片 |
+| PATCH  | `/photos/{uuid}`                    | 更新 title、tags、albums、is_favorite、rating（0–4 整數）；標籤及相簿最多各 30 個、各 50 字 |
 | DELETE | `/photos/{uuid}`                    | 刪除庫內副本與縮圖、保留下載來源原檔                                                                                                                        |
 | POST   | `/photos/{uuid}/viewed`             | 記錄最近瀏覽時間並遞增次數                                                                                                                                  |
 | GET    | `/photos/{uuid}/image`              | 登入後存取原始圖片，private/no-store                                                                                                                        |
 | GET    | `/photos/{uuid}/thumbnail?size=640` | WebP 縮圖，size 僅接受 320、640、1280                                                                                                                       |
 | POST   | `/photos/scan`                      | 掃描設定來源；每輪最多處理 100 個新／變更檔案，回傳 imported、duplicates、failed、more、directories                                                         |
 
+`GET /photos` 的 `tags` 和 `albums` 是全庫去重、排序後的選項，不受搜尋、篩選或分頁影響。
 隨機排序可附加 `seed`；同一 seed 的分頁順序固定，避免跨頁重複。
 照片不加入影片 API 或播放佇列。細節與限制見 [照片庫](../../docs/photo-library.md)。
 
@@ -1858,14 +1870,25 @@ POST 字幕工作另接受 `translation`（`local`／`hy-mt3`，預設 local）�
 | ------ | ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | GET    | `/nassav/api/subtitles/{target}`                | 回傳 target、tracks、job、engine_ready                                                              |
 | POST   | `/nassav/api/subtitles/{target}`                | `{mode: ja/en/zh/all, quality: auto/fast/balanced/quality}` 建立或沿用目前工作，202；引擎未設定 503 |
-| DELETE | `/nassav/api/subtitles/{target}`                | 取消排隊／執行中的工作，不刪除字幕                                                                  |
+| POST   | `/nassav/api/subtitles/{target}`                | 傳入 operation 和 attempt 控制現有工作，成功回傳 200 與更新後的工作                                 |
+| DELETE | `/nassav/api/subtitles/{target}`                | 相容舊版的取消操作，涵蓋暫停中的工作，保留字幕                                                      |
 | PUT    | `/nassav/api/subtitles/{target}`                | `{language: ja/en/zh-TW/und, srt: UTF-8文字}` 匯入，201；已有字幕或工作執行中 409                   |
 | GET    | `/nassav/api/subtitles/{target}/{language}.vtt` | 原生 WebVTT 軌道，私人 no-store；無效／不存在 404                                                   |
 
-job 包含 attempt、state、mode、quality、stage、progress、error、no_speech。
+job 包含 attempt、state、priority、mode、quality、stage、progress、error、no_speech。
 tracks 包含 language、label、version。詳見 [字幕設計](subtitles.md)。
 
-字幕 PUT 亦接受 multipart 的 `language` 與 `file`（UTF-8 SRT，上限 32 MB）；
+建立工作可傳 `priority`，預設 `normal`，即時工作用 `immediate`。控制操作請帶回
+目前的 `attempt` UUID。缺少或格式錯誤回傳 400，已過期或狀態不符回傳 409。
+
+- `prioritize` 僅提高排隊工作的優先級，保留原排隊時間。
+- `pause` 讓排隊工作進入 `paused`。執行中先進入 `pausing`，安全收尾後才是 `paused`。
+- `resume` 適用於 `paused` 或 `failed` 且階段為 `interrupted` 的工作。
+  依原設定建立新 attempt，重送同一次恢復請求仍回傳同一工作。
+- `cancel` 直接取消排隊或已暫停的工作。執行或暫停處理中會先進入 `cancelling`。
+
+暫停處理中或已暫停時重送產生請求回傳 409，請先恢復或取消。
+
 多語字幕工作可帶 `source_language`（auto、ja、zh、yue、en、mixed，省略時沿用 ja）。
 輸出 `mode` 支援 ja、en、zh（等同 zh-TW）、zh-CN、source、yue 或 all（相容原三軌）。
 多選時以 `languages` 陣列為準，可選 ja、en、zh-TW、zh-CN、source、yue，各軌亦可匯入；
@@ -1880,6 +1903,7 @@ auto／mixed 會於實際需要翻譯時檢查 Hy-MT3。管理資訊 `management
 不確定時語言代號為 und，混合語音為 mixed。新增階段 detect_language、transcribe、
 translate、correct_text 依工作實際經過的階段顯示。
 
+字幕 PUT 亦接受 multipart 的 `language` 與 `file`（UTF-8 SRT，上限 32 MB）；
 播放器使用此格式上傳。JSON 匯入仍受部署的 JSON 請求大小限制。
 
 影片刪除端點與批次刪除統一呼叫 `unlink_video_file`，先暫停新串流並關閉
@@ -1940,6 +1964,19 @@ CUDA ASR 另回報 `waiting_gpu`（progress=null）。`quality_report.asr` 含 r
 Phase 4A 的同一 events 陣列另含 `model_runtime`（owned、startup_seconds、model）與
 `model_release`（owned、unload_confirmed、process_released、release_seconds）。
 owned=false 表示共享模型未受生命週期管理；不代表模型啟動失敗。無新增 API 或請求參數。
+自 Phase 6B 起，翻譯全程命中快取時可沒有 `translation`、`model_runtime` 或 `model_release`
+事件。若等到 GPU 鎖時其他工作已補齊所需結果，可能只有 `translation` 等待紀錄。
+
+Phase 6C 的 `quality_report.asr.events` 在 CUDA、`translation` 和 `entities` 事件中
+可附帶 `vram_budget`，辨識預檢失敗時另有 `asr_budget` 事件。
+`vram_available_mib` 是最近一次 GPU 0 可用專用顯存讀值。
+`vram_probe_wait_seconds` 含探測及等待，不包含 GPU 鎖等待。
+預算內的 `weights_mib`、`kv_mib`、`work_mib`、`reserve_mib` 合計為 `required_mib`，
+`initial_free_mib` 與 `samples` 記錄初始可用量與有效取樣次數。
+`outcome` 可為 `ready`、`resident`、`unmeasured`、`timeout`、`cancelled`、
+`probe_failed` 或 `allocation_failed`。可選的 `model_allocation` 取自 Ollama，
+`size_bytes` 與 `vram_bytes` 分別為模型總配置與 GPU 配置，`context_length` 為上下文長度。
+舊紀錄與未推論的快取命中可省略這些欄位。沒有新增請求參數。
 
 Phase 4B 的 `quality_report.timing.alignment_summary.states` 提供逐片段證據分類的數量，
 Token 仍為原生模型估計。Phase 4C 的 `quality_report.asr.events` 另含 `checkpoint_plan`

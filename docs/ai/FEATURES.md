@@ -9,9 +9,10 @@
 | 观看洞察、片段热度与年度回顾       | `analytics_models.py`、`analytics_service.py`、`analytics_views.py`                                                              | `test_video_insights.py`；前端 `insights.test.js`                                                          |
 | 登录、CSRF、访问控制               | `auth_views.py`、`access.py`、`ws_origin.py`                                                                                     | 从 `tests/README.md` 的访问隔离回归定位                                                                    |
 | 资源查询、过滤、编辑、评分/笔记    | `views.py`、`advanced_search.py`、`resource_editing.py`、`resource_user_fields.py`                                               | `test_advanced_search.py`、`test_resource_rating_note.py`                                                  |
+| 最近加入與繼續觀看（含 X 影片）    | `views.py`、`services.py`、`xvideo/serialize.py`、`vue_frontend/home-feed/state.js`                                              | `test_resources_list.py`、`vue_frontend/tests/home-feed.test.js`、`docs/home-feed.md`                      |
 | 添加/刷新、异步任务恢复            | `scrape_jobs.py`、`resource_service.py`、`resource_persistence.py`、`tasks.py`                                                   | `test_state_governance.py`；前端 `scrapeJobs.test.js`                                                      |
 | 外部搜索、来源抓取、Cloudflare     | `external_search.py`、`source/SourceManager.py`、`source/MissAV.py`、`source/Jable.py`、`page_fetching/service.py`               | `test_external_search_detail_api.py`、`test_page_fetching.py`、`test_source_page_fetching.py`              |
-| 下载及文件状态                     | `tasks.py`、`services.py`、`download_persistence.py`、`m3u8downloader/`、`missav_hls.py`                                         | `test_download_persistence.py`、`test_missav_hls.py`                                                       |
+| 下载及文件状态                     | `tasks.py`、`services.py`、`download_persistence.py`、`m3u8downloader/`、`missav_hls.py`                                         | `test_download_persistence.py`、`test_full_task_queue.py`、`test_missav_hls.py`                            |
 | 播放进度、串流、预读               | `playback_progress.py`、`download_stream.py`、`video_lookahead.py`、`video_stream_registry.py`                                   | `test_playback_progress_sync.py`、`test_download_stream.py`、`test_video_lookahead.py`                     |
 | 演员资料、头像、名称与分类身份     | `actor_profile.py`、`actor_avatar.py`、`actor_identity.py`、`genre_identity.py`                                                  | `test_actor_profile.py`、`test_actor_avatar_upload.py`、`test_identity_links.py`、`test_genre_identity.py` |
 | 厂商、系列、地区与相关作品         | `resource_groups.py`、`resource_production.py`、`series_groups.py`、`recommendation/related_recommendations.py`                  | `test_publishers.py`、`test_series_groups.py`、`test_related_recommendations.py`                           |
@@ -30,9 +31,15 @@
 - 多語字幕實測：`django_backend/scripts/benchmark_subtitle_languages.py`、
   `django_backend/nassav/subtitles/metrics.py`、`django_backend/tests/test_subtitle_language_metrics.py`。
 - 翻譯階段保存／恢復：同上 translation.py、`tests/test_subtitle_translation_recovery.py`；
+  通用重複輸出／HTTP 串流／結構化補救：`tests/test_subtitle_translation_protocol.py`，不啟動 ASR 或 GPU。
   `scripts/benchmark_subtitle_translation.py`、`experiment_subtitle_translation.py`、
   `verify_subtitle_translation_recovery.py`、`benchmark_subtitle_translation_pipeline.py`；
   隔離實驗的採用邊界及回退見 `django_backend/doc/subtitle-phase5-report.md`。
+- 字幕完整流程與批次基準：`django_backend/scripts/benchmark_subtitle_batch.py`、
+  `django_backend/tests/test_subtitle_batch_benchmark.py`、`django_backend/doc/subtitle-phase6a-report.md`。
+- 字幕跨影片排程對照與按需啟動：`django_backend/scripts/benchmark_subtitle_scheduling.py`、
+  `django_backend/tests/test_subtitle_scheduling_benchmark.py`、`django_backend/tests/test_subtitle_model_runtime.py`、
+  `django_backend/doc/subtitle-phase6b-report.md`。正式排程仍逐片執行。
 
 - 新版桌面洞察接入：`vue_frontend/insights-addon/`、`desktop/scripts/install-insights-addon.mjs`、`insights-bundle-adapter.mjs`；`vue_frontend/tests/insights-packaged.test.js`。保留现有打包 UI，见 `docs/desktop-insights.md`。
 
@@ -57,6 +64,10 @@
   測試見 `tests/test_subtitle_asr_backend.py`、`tests/test_subtitle_cuda_setup.py`。
   模式與回退設定見 `django_backend/doc/subtitles.md`。
   驗收與回退紀錄見 `django_backend/doc/subtitle-cuda-report.md`。
+- 字幕 GPU 顯存預檢與模型配置：`django_backend/nassav/subtitles/gpu_budget.py`、
+  `django_backend/tests/test_subtitle_gpu_budget.py`、`django_backend/doc/subtitle-phase6c-report.md`。
+- 字幕優先排程、暫停與恢復見 `subtitles/service.py`、`engine.py`、`runner.py`、`staging.py`，
+  測試與實機紀錄見 `django_backend/tests/test_subtitle_job_control.py`、`django_backend/doc/subtitle-phase6d-report.md`。
 - 字幕模型生命週期：`subtitles/model_runtime.py`、`Subtitles.ModelLifecycle`；
   `scripts/benchmark_subtitle_lifecycle.py`、`tests/test_subtitle_model_runtime.py`；
   所有權邊界與量測限制見 `django_backend/doc/subtitle-phase4a-report.md`。

@@ -27,14 +27,14 @@
 
 ### 1.3 專案架構與技術棧
 
-| 子專案 / 位置 | 技術棧與版本 | 說明 |
-| --- | --- | --- |
-| `django_backend/` | Django 5.1+ / DRF / Celery 5.4+ / Redis / Channels / Uvicorn / drf-spectacular / MCP (`1.3.5`) | 後端 API、非同步抓取/下載/字幕任務，Django App 名稱為 `nassav` |
-| `vue_frontend/` | Vue 3.4 / Vite 5 / Pinia / Tailwind CSS 4 / PWA (`1.3.5`) | 主前端介面，另含 `home-feed/`、`photo-library/`、`insights-addon/`、`focus-training/` |
-| `desktop/` | Electron 38 / TypeScript 5.9 / electron-builder NSIS (`0.2.0`) | Windows 免 Docker 桌面版，內嵌 Python、Redis、Byparr、FFmpeg、N_m3u8DL-RE |
-| `remote-access/` | Node.js 22+ / `ws` / Cloudflare Worker & Pages | WebRTC P2P 遠端存取代理與信令服務 |
-| `TwitterMediaHarvest/` | React 19 / Webpack / MPL-2.0 (`4.5.9`) | Chrome/Edge 擴充功能原始碼，編譯產物輸出至 `nassav-media-harvest-chrome/` 與 `vue_frontend/public/extensions/nassav-media-harvest-chrome.zip` |
-| 根目錄編排與腳本 | Docker Compose / GitHub Actions / PowerShell / Batch | `compose.yaml`、`compose.postgres.yaml`、`compose.gpu.yaml`、`.env.example`、`.github/workflows/ci.yml`、`scripts/` |
+| 子專案 / 位置          | 技術棧與版本                                                                                   | 說明                                                                                                                                          |
+| ---------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `django_backend/`      | Django 5.1+ / DRF / Celery 5.4+ / Redis / Channels / Uvicorn / drf-spectacular / MCP (`1.3.5`) | 後端 API、非同步抓取/下載/字幕任務，Django App 名稱為 `nassav`                                                                                |
+| `vue_frontend/`        | Vue 3.4 / Vite 5 / Pinia / Tailwind CSS 4 / PWA (`1.3.5`)                                      | 主前端介面，另含 `home-feed/`、`photo-library/`、`insights-addon/`、`focus-training/`                                                         |
+| `desktop/`             | Electron 38 / TypeScript 5.9 / electron-builder NSIS (`0.2.0`)                                 | Windows 免 Docker 桌面版，內嵌 Python、Redis、Byparr、FFmpeg、N_m3u8DL-RE                                                                     |
+| `remote-access/`       | Node.js 22+ / `ws` / Cloudflare Worker & Pages                                                 | WebRTC P2P 遠端存取代理與信令服務                                                                                                             |
+| `TwitterMediaHarvest/` | React 19 / Webpack / MPL-2.0 (`4.5.9`)                                                         | Chrome/Edge 擴充功能原始碼，編譯產物輸出至 `nassav-media-harvest-chrome/` 與 `vue_frontend/public/extensions/nassav-media-harvest-chrome.zip` |
+| 根目錄編排與腳本       | Docker Compose / GitHub Actions / PowerShell / Batch                                           | `compose.yaml`、`compose.postgres.yaml`、`compose.gpu.yaml`、`.env.example`、`.github/workflows/ci.yml`、`scripts/`                           |
 
 ### 1.4 舊品牌變體與現有品牌資產
 
@@ -56,38 +56,38 @@
 
 ### 2.2 前端 HTML 與 PWA 顯示名稱
 
-| 檔案 | 修改位置與內容 | 備註 / 保留項 |
-| --- | --- | --- |
-| `vue_frontend/index.html` | L12 `apple-mobile-web-app-title`、L28 `<title>` | 保留 L23 `localStorage.getItem('nassav-tablet-layout')` |
-| `vue_frontend/public/manifest.webmanifest` | L3 `name`、L4 `short_name`、L5 `description` | **保留 `"id": "/"`、`"start_url": "/"`、`"scope": "/"`** |
-| `vue_frontend/insights-addon/remote.html` | L7 `<title>` | 改為 `Nyxia 遠端存取` |
+| 檔案                                       | 修改位置與內容                                  | 備註 / 保留項                                            |
+| ------------------------------------------ | ----------------------------------------------- | -------------------------------------------------------- |
+| `vue_frontend/index.html`                  | L12 `apple-mobile-web-app-title`、L28 `<title>` | 保留 L23 `localStorage.getItem('nassav-tablet-layout')`  |
+| `vue_frontend/public/manifest.webmanifest` | L3 `name`、L4 `short_name`、L5 `description`    | **保留 `"id": "/"`、`"start_url": "/"`、`"scope": "/"`** |
+| `vue_frontend/insights-addon/remote.html`  | L7 `<title>`                                    | 改為 `Nyxia 遠端存取`                                    |
 
 ### 2.3 前端 UI 元件與頁面文案
 
-| 檔案 | 行號 | 修改內容 |
-| --- | --- | --- |
-| `vue_frontend/src/App.vue` | L95–96 | 啟動/載入畫面 `alt` 與品牌名稱 |
-| `vue_frontend/src/components/Navbar.vue` | L147–148, L172–173 | 桌面與行動側邊欄品牌文字與 `alt` |
-| `vue_frontend/src/views/LoginView.vue` | L49 | 登入標題改為 Nyxia 品牌文案 |
-| `vue_frontend/src/components/PwaStatus.vue` | L94–95, L142, L167 | 安裝與更新提示文案 |
-| `vue_frontend/src/components/QrCodeDialog.vue` | L94 | 手機掃碼開啟提示文案 |
-| `vue_frontend/src/components/RemoteAccess.vue` | L182 | 頁首標題改為 `Nyxia 遠端存取` |
-| `vue_frontend/src/components/settings/BookmarkletPanel.vue` | L46, L55, L75, L89 | 書籤工具說明與按鈕文案 |
-| `vue_frontend/src/components/settings/DesktopWindowSettingsPanel.vue` | L76, L158, L219 | 桌面視窗設定說明與重啟確認標題 |
-| `vue_frontend/src/components/settings/ExtensionDownloadPanel.vue` | L25, L28 | 擴充功能顯示名稱（ZIP 下載檔名屬中風險，須與打包腳本同步） |
-| `vue_frontend/src/components/settings/StorageDataPanel.vue` | L168, L177, L188, L217, L229, L396 | 路徑範例 placeholder 與環境變數說明（`NASSAV_VIDEO_DIR` 說明可同步標註 `NYXIA_VIDEO_DIR`） |
-| `vue_frontend/src/views/InsightsView.vue` | L193, L210 | Wrapped 分享圖標題（`Nyxia Replay` / `Nyxia · YYYY Wrapped`）與匯出檔名 `nyxia-*.png` |
-| `vue_frontend/src/views/XVideosView.vue` | L63 | 說明文案中的擴充功能顯示名稱 |
+| 檔案                                                                  | 行號                               | 修改內容                                                                                   |
+| --------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------ |
+| `vue_frontend/src/App.vue`                                            | L95–96                             | 啟動/載入畫面 `alt` 與品牌名稱                                                             |
+| `vue_frontend/src/components/Navbar.vue`                              | L147–148, L172–173                 | 桌面與行動側邊欄品牌文字與 `alt`                                                           |
+| `vue_frontend/src/views/LoginView.vue`                                | L49                                | 登入標題改為 Nyxia 品牌文案                                                                |
+| `vue_frontend/src/components/PwaStatus.vue`                           | L94–95, L142, L167                 | 安裝與更新提示文案                                                                         |
+| `vue_frontend/src/components/QrCodeDialog.vue`                        | L94                                | 手機掃碼開啟提示文案                                                                       |
+| `vue_frontend/src/components/RemoteAccess.vue`                        | L182                               | 頁首標題改為 `Nyxia 遠端存取`                                                              |
+| `vue_frontend/src/components/settings/BookmarkletPanel.vue`           | L46, L55, L75, L89                 | 書籤工具說明與按鈕文案                                                                     |
+| `vue_frontend/src/components/settings/DesktopWindowSettingsPanel.vue` | L76, L158, L219                    | 桌面視窗設定說明與重啟確認標題                                                             |
+| `vue_frontend/src/components/settings/ExtensionDownloadPanel.vue`     | L25, L28                           | 擴充功能顯示名稱（ZIP 下載檔名屬中風險，須與打包腳本同步）                                 |
+| `vue_frontend/src/components/settings/StorageDataPanel.vue`           | L168, L177, L188, L217, L229, L396 | 路徑範例 placeholder 與環境變數說明（`NASSAV_VIDEO_DIR` 說明可同步標註 `NYXIA_VIDEO_DIR`） |
+| `vue_frontend/src/views/InsightsView.vue`                             | L193, L210                         | Wrapped 分享圖標題（`Nyxia Replay` / `Nyxia · YYYY Wrapped`）與匯出檔名 `nyxia-*.png`      |
+| `vue_frontend/src/views/XVideosView.vue`                              | L63                                | 說明文案中的擴充功能顯示名稱                                                               |
 
 ### 2.4 桌面端 UI 顯示文案
 
-| 檔案 | 行號 | 修改內容 |
-| --- | --- | --- |
-| `desktop/src/renderer/splash.html` | L6, L11, L18, L26, L72 | 視窗標題、啟動中心標頭、介紹文案與啟動按鈕（L69 預設帳號 `nassav` 提示須與實際設定一致） |
-| `desktop/src/main/main.ts` | L192, L203, L332, L336, L341 | 資料夾選擇對話框標題、系統匣 Tooltip 與選單項目 |
-| `desktop/src/main/service-manager.ts` | L23, L59 | 啟動進度提示文字 |
-| `desktop/src/main/native-stack-manager.ts` | L94, L108 | Runtime 缺失與連接埠占用錯誤提示 |
-| `desktop/src/main/local-gateway.ts` | L51, L164 | 閘道尚未就緒與桌面匯入提示文字 |
+| 檔案                                       | 行號                         | 修改內容                                                                                 |
+| ------------------------------------------ | ---------------------------- | ---------------------------------------------------------------------------------------- |
+| `desktop/src/renderer/splash.html`         | L6, L11, L18, L26, L72       | 視窗標題、啟動中心標頭、介紹文案與啟動按鈕（L69 預設帳號 `nassav` 提示須與實際設定一致） |
+| `desktop/src/main/main.ts`                 | L192, L203, L332, L336, L341 | 資料夾選擇對話框標題、系統匣 Tooltip 與選單項目                                          |
+| `desktop/src/main/service-manager.ts`      | L23, L59                     | 啟動進度提示文字                                                                         |
+| `desktop/src/main/native-stack-manager.ts` | L94, L108                    | Runtime 缺失與連接埠占用錯誤提示                                                         |
+| `desktop/src/main/local-gateway.ts`        | L51, L164                    | 閘道尚未就緒與桌面匯入提示文字                                                           |
 
 ### 2.5 文件與專案說明
 
@@ -146,15 +146,15 @@
 
 下列項目直接關聯本機資料、資料庫、認證、快取或開源授權，**未經使用者明確確認前一律不變更**：
 
-| 項目 | 涉及位置 | 風險說明 | 建議策略 |
-| --- | --- | --- | --- |
-| **Electron `appId`、`productName` 與資料目錄** | `desktop/package.json` (L39–40, L63)、`desktop/src/main/runtime-config.ts` (L26) | `productName` 直接決定 Electron `userData`（`%APPDATA%\NASSAV`，內含登入 Cookie、localStorage、收藏佇列、IndexedDB 與 `nyxia-remote-host` partition）；`appRoot` 寫死 `%LOCALAPPDATA%\NASSAV`（內含 `desktop.json`、`.env`、`db/db.sqlite3`）；更改 `appId` 會導致 NSIS 安裝成第二個獨立程式並遺失既有資料。 | **待使用者確認**：預設保留 `appId: io.nassav.desktop`、固定 `userData` 路徑與 `%LOCALAPPDATA%\NASSAV`（或採舊目錄存在即沿用），僅更新視窗標題與執行檔顯示名稱。 |
-| **Django App、資料表與 Redis Key** | `django_backend/nassav/`、`settings.py` (L122, L172, L348–350, L468–504)、`migrations/`、`storage-locations.json` | 牽涉 30+ migrations、資料表名稱 `nassav_*`、Celery task 路徑與 Redis `KEY_PREFIX`。 | **永久保留**：不更名 `nassav` App、資料表、Task 路徑與既有機台絕對路徑設定。 |
-| **API、WebSocket 與 Nginx 路由** | `urls.py`、`vue_frontend/src/api/index.js`、`nginx.conf`、`local-gateway.ts`、`pwa/*.js`、`remote-access/agent/*` | `/nassav/api/*`、`/nassav/ws/tasks/`、`/nassav/desktop/import/saved-playback-queues.json` 貫穿前後端、PWA 與遠端代理。 | **永久保留**：維持所有路由與端點路徑不變。 |
-| **瀏覽器儲存、SW 與內部事件** | `localStorage`、`sessionStorage`、`IndexedDB` (`nassav-remote`)、`CacheStorage` (`nassav-shell-*`)、`window.nassavDesktop`、WebRTC `nassav-api`、`nassav:*` 事件 | 更改 Key 或 IndexedDB 名稱會重置使用者偏好、收藏佇列、訂閱狀態與遠端裝置配對。 | **永久保留**：不更改既有儲存 Key、DB 名稱與內部事件名稱。 |
-| **Docker Compose 與預設帳號** | `compose.yaml` (L1, L6, L13, L206)、`compose.postgres.yaml` (L12–13) | `name: nassav`、`nassav-backend` / `nassav-frontend`、預設管理員帳號 `nassav`、`DB_NAME=nassav`、`DB_USER=nassav`。 | **待使用者確認**：建議維持原預設值以確保既有容器、資料庫與登入帳號無縫相容。 |
-| **Cloudflare Worker 名稱** | `remote-access/cloud/wrangler.jsonc` (L2) | 目前為 `nassav-remote-signal`，但 `worker.js` 與 `settings.mjs` 已使用 `nyxia-remote-signal`。 | **待使用者確認**：確認線上海外 Worker 實際名稱後決定是否調整。 |
-| **開源授權與著作權聲明** | 根目錄 `LICENSE`、`TwitterMediaHarvest/` | `LICENSE` 含 `HACHI_tw`、`Florenz0707`、`Satoing` 版權聲明；`TwitterMediaHarvest/` 採 MPL-2.0 授權。 | **強制保留**：完整保留所有授權與原作者聲明，並於 README 補充擴充功能上游出處。 |
+| 項目                                           | 涉及位置                                                                                                                                                         | 風險說明                                                                                                                                                                                                                                                                                                     | 建議策略                                                                                                                                                        |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Electron `appId`、`productName` 與資料目錄** | `desktop/package.json` (L39–40, L63)、`desktop/src/main/runtime-config.ts` (L26)                                                                                 | `productName` 直接決定 Electron `userData`（`%APPDATA%\NASSAV`，內含登入 Cookie、localStorage、收藏佇列、IndexedDB 與 `nyxia-remote-host` partition）；`appRoot` 寫死 `%LOCALAPPDATA%\NASSAV`（內含 `desktop.json`、`.env`、`db/db.sqlite3`）；更改 `appId` 會導致 NSIS 安裝成第二個獨立程式並遺失既有資料。 | **待使用者確認**：預設保留 `appId: io.nassav.desktop`、固定 `userData` 路徑與 `%LOCALAPPDATA%\NASSAV`（或採舊目錄存在即沿用），僅更新視窗標題與執行檔顯示名稱。 |
+| **Django App、資料表與 Redis Key**             | `django_backend/nassav/`、`settings.py` (L122, L172, L348–350, L468–504)、`migrations/`、`storage-locations.json`                                                | 牽涉 30+ migrations、資料表名稱 `nassav_*`、Celery task 路徑與 Redis `KEY_PREFIX`。                                                                                                                                                                                                                          | **永久保留**：不更名 `nassav` App、資料表、Task 路徑與既有機台絕對路徑設定。                                                                                    |
+| **API、WebSocket 與 Nginx 路由**               | `urls.py`、`vue_frontend/src/api/index.js`、`nginx.conf`、`local-gateway.ts`、`pwa/*.js`、`remote-access/agent/*`                                                | `/nassav/api/*`、`/nassav/ws/tasks/`、`/nassav/desktop/import/saved-playback-queues.json` 貫穿前後端、PWA 與遠端代理。                                                                                                                                                                                       | **永久保留**：維持所有路由與端點路徑不變。                                                                                                                      |
+| **瀏覽器儲存、SW 與內部事件**                  | `localStorage`、`sessionStorage`、`IndexedDB` (`nassav-remote`)、`CacheStorage` (`nassav-shell-*`)、`window.nassavDesktop`、WebRTC `nassav-api`、`nassav:*` 事件 | 更改 Key 或 IndexedDB 名稱會重置使用者偏好、收藏佇列、訂閱狀態與遠端裝置配對。                                                                                                                                                                                                                               | **永久保留**：不更改既有儲存 Key、DB 名稱與內部事件名稱。                                                                                                       |
+| **Docker Compose 與預設帳號**                  | `compose.yaml` (L1, L6, L13, L206)、`compose.postgres.yaml` (L12–13)                                                                                             | `name: nassav`、`nassav-backend` / `nassav-frontend`、預設管理員帳號 `nassav`、`DB_NAME=nassav`、`DB_USER=nassav`。                                                                                                                                                                                          | **待使用者確認**：建議維持原預設值以確保既有容器、資料庫與登入帳號無縫相容。                                                                                    |
+| **Cloudflare Worker 名稱**                     | `remote-access/cloud/wrangler.jsonc` (L2)                                                                                                                        | 目前為 `nassav-remote-signal`，但 `worker.js` 與 `settings.mjs` 已使用 `nyxia-remote-signal`。                                                                                                                                                                                                               | **待使用者確認**：確認線上海外 Worker 實際名稱後決定是否調整。                                                                                                  |
+| **開源授權與著作權聲明**                       | 根目錄 `LICENSE`、`TwitterMediaHarvest/`                                                                                                                         | `LICENSE` 含 `HACHI_tw`、`Florenz0707`、`Satoing` 版權聲明；`TwitterMediaHarvest/` 採 MPL-2.0 授權。                                                                                                                                                                                                         | **強制保留**：完整保留所有授權與原作者聲明，並於 README 補充擴充功能上游出處。                                                                                  |
 
 ---
 

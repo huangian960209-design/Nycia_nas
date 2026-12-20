@@ -15,9 +15,7 @@ export function patchAuthSetup(code, { parse, moduleUrl }) {
   )
   if (!authApiDecl) throw new Error('Cannot uniquely identify preserved authApi')
 
-  const getSessionProp = authApiDecl.init.properties.find(
-    (prop) => prop.key?.name === 'getSession'
-  )
+  const getSessionProp = authApiDecl.init.properties.find((prop) => prop.key?.name === 'getSession')
   const getSessionSource = code.slice(getSessionProp.start, getSessionProp.end)
   const axiosMatch = getSessionSource.match(/([A-Za-z_$][\w$]*)\.get\(\s*["']\/auth\/session["']/)
   if (!axiosMatch) throw new Error('Cannot identify axios client for authApi')

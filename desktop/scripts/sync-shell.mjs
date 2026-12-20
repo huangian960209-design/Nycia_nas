@@ -24,7 +24,9 @@ if (!existsSync(iconPath)) {
 }
 
 function loadAsar() {
-  const ebPkg = realpathSync(path.join(desktopDir, 'node_modules', 'electron-builder', 'package.json'))
+  const ebPkg = realpathSync(
+    path.join(desktopDir, 'node_modules', 'electron-builder', 'package.json')
+  )
   const ebReq = createRequire(ebPkg)
   const ablPkg = realpathSync(ebReq.resolve('app-builder-lib/package.json'))
   const ablReq = createRequire(ablPkg)
@@ -40,9 +42,7 @@ function safeExists(targetPath) {
 }
 
 function collectTargets() {
-  const candidateResourceDirs = [
-    path.join(desktopDir, 'release', 'win-unpacked', 'resources'),
-  ]
+  const candidateResourceDirs = [path.join(desktopDir, 'release', 'win-unpacked', 'resources')]
 
   const localAppData = process.env.LOCALAPPDATA
   if (localAppData) {
@@ -99,7 +99,9 @@ async function copyProductionDependencies(stageDir, rootPkgJsonPath) {
 
 const targets = collectTargets()
 if (targets.length === 0) {
-  console.error('No target resources directory found (checked release/win-unpacked and %LOCALAPPDATA%\\Programs\\Nyxia|NASSAV).')
+  console.error(
+    'No target resources directory found (checked release/win-unpacked and %LOCALAPPDATA%\\Programs\\Nyxia|NASSAV).'
+  )
   process.exit(1)
 }
 

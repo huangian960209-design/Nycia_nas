@@ -30,24 +30,20 @@ export async function syncRemoteFrontend(source, target) {
   for (const directory of directories) await mkdir(directory, { recursive: true })
 
   let changed = false
-  async function syncFile(name, isEntry = false) {
+  async function syncFile(name, assetBytes) {
     const sourceFile = path.join(root, name)
     const file = path.join(target, name)
-    if (!isEntry) {
-      const [sourceStat, targetStat] = await Promise.all([
-        stat(sourceFile),
-        statExisting(file),
-      ])
-      if (targetStat && targetStat.isFile() && targetStat.size === sourceStat.size) return
+    if (assetBytes !== undefined) {
+      const targetStat = await statExisting(file)
+      if (targetStat?.isFile() && targetStat.size === assetBytes) return
     }
-    const [content, previous] = await Promise.all([
-      readFile(sourceFile),
-      readExisting(file),
-    ])
+    const [content, previous] = await Promise.all([readFile(sourceFile), readExisting(file)])
     if (previous && content.equals(previous)) return
     if (name === 'index.html' && previous) {
       try {
-        await writeFile(path.join(target, 'remote-settings-base-index.html'), previous, { flag: 'wx' })
+        await writeFile(path.join(target, 'remote-settings-base-index.html'), previous, {
+          flag: 'wx',
+        })
       } catch (error) {
         if (error.code !== 'EEXIST') throw error
       }
@@ -62,11 +58,11 @@ export async function syncRemoteFrontend(source, target) {
     }
   }
 
-  // Bound concurrent reads and publish entry points only after their assets.
+  // Reuse listed sizes for assets. Always compare entry contents and publish them last.
   const entries = ['insights-addon/remote.html', settings, 'sw.js', 'index.html']
   const assets = files.filter(({ name }) => !entries.includes(name))
   for (let i = 0; i < assets.length; i += 32)
-    await Promise.all(assets.slice(i, i + 32).map(({ name }) => syncFile(name, false)))
-  for (const name of entries) await syncFile(name, true)
+    await Promise.all(assets.slice(i, i + 32).map(({ name, bytes }) => syncFile(name, bytes)))
+  for (const name of entries) await syncFile(name)
   return changed
 }

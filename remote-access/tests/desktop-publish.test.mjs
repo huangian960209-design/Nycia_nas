@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mkdtemp, mkdir, readFile, rm, writeFile, symlink } from 'node:fs/promises'
+import fs, { mkdtemp, mkdir, readFile, rm, writeFile, symlink } from 'node:fs/promises'
+import { syncBuiltinESMExports } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import {
@@ -76,7 +77,10 @@ test('symlink resources are rejected and runtime frontend upgrade preserves old 
     await writeFile(path.join(target, 'index.html'), 'stale')
     assert.equal(await syncRemoteFrontend(source, target), true)
     for (const name of ['assets/app.js', 'sw.js', 'index.html'])
-      assert.deepEqual(await readFile(path.join(target, name)), await readFile(path.join(source, name)))
+      assert.deepEqual(
+        await readFile(path.join(target, name)),
+        await readFile(path.join(source, name))
+      )
     assert.equal(await syncRemoteFrontend(source, target), false)
     const external = path.join(directory, 'external')
     await mkdir(external)
@@ -88,6 +92,36 @@ test('symlink resources are rejected and runtime frontend upgrade preserves old 
     await assert.rejects(preparePublicBundle(source, path.join(directory, 'staging')), /連結/)
     await rm(path.join(source, 'pwa'))
   } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('runtime sync checks source metadata once per asset but compares entry contents', async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'nyxia-sync-stats-'))
+  try {
+    const source = await fs.realpath(await fixture(directory))
+    const target = path.join(directory, 'runtime')
+    await writeFile(path.join(source, 'assets/empty.css'), '')
+    await syncRemoteFrontend(source, target)
+    // Both replacements have the same size as their source files.
+    await writeFile(path.join(target, 'assets/app.js'), 'assets/old.js')
+    await writeFile(path.join(target, 'index.html'), 'stale.html')
+
+    const listed = t.mock.method(fs, 'lstat')
+    const checked = t.mock.method(fs, 'stat')
+    const reads = t.mock.method(fs, 'readFile')
+    syncBuiltinESMExports()
+    assert.equal(await syncRemoteFrontend(source, target), true)
+    for (const name of ['assets/app.js', 'assets/empty.css', 'manifest.webmanifest']) {
+      const isSource = (call) => call.arguments[0] === path.join(source, name)
+      assert.equal([...listed.mock.calls, ...checked.mock.calls].filter(isSource).length, 1, name)
+      assert.equal(reads.mock.calls.filter(isSource).length, 0, name)
+    }
+    assert.equal(await readFile(path.join(target, 'assets/app.js'), 'utf8'), 'assets/old.js')
+    assert.equal(await readFile(path.join(target, 'index.html'), 'utf8'), 'index.html')
+  } finally {
+    t.mock.restoreAll()
+    syncBuiltinESMExports()
     await rm(directory, { recursive: true, force: true })
   }
 })

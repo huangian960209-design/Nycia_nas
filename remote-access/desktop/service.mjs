@@ -99,8 +99,7 @@ export class DesktopRemoteService {
     return this.status()
   }
   async prepareFrontend() {
-    if (this.frontendSource)
-      await syncRemoteFrontend(this.frontendSource, this.frontend)
+    if (this.frontendSource) await syncRemoteFrontend(this.frontendSource, this.frontend)
   }
   status() {
     return {

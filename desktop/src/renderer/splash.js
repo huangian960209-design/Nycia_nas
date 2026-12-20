@@ -22,7 +22,32 @@ const progressTitle = document.querySelector('#progress-title')
 const progressCount = document.querySelector('#progress-count')
 const progressBar = document.querySelector('#startup-progress')
 const progressFill = document.querySelector('#progress-fill')
+const emblemStage = document.querySelector('#emblem-stage')
+const emblemCode = document.querySelector('#emblem-code')
+const morphOuter = document.querySelector('#morph-outer')
+const morphInner = document.querySelector('#morph-inner')
+const morphLinks = document.querySelector('#morph-links')
+const morphNodes = [
+  document.querySelector('#morph-node-0'),
+  document.querySelector('#morph-node-1'),
+  document.querySelector('#morph-node-2'),
+  document.querySelector('#morph-node-3'),
+]
 const stages = [...document.querySelectorAll('[data-stage]')]
+const STAGE_CODES = {
+  standby: 'SYS // STANDBY',
+  configuration: 'SYS // ENV.PREP',
+  runtime: 'SYS // RUNTIME.CHK',
+  port: 'SYS // PORT.VERIFY',
+  build: 'SYS // CORE.BOOT',
+  health: 'SYS // HEALTH.SYNC',
+  operator: 'SYS // AUTH.INIT',
+  ready: 'SYS // ONLINE',
+  error: 'SYS // FAULT.DETECTED',
+}
+let flashToggle = false
+let activePhase = 'standby'
+let speedBoost = 0
 const icons = {
   waiting: '<circle cx="12" cy="12" r="7" />',
   running: '<circle class="spinner-track" cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 1 8 8" />',
@@ -61,11 +86,29 @@ function setStage(stage, state, message = '') {
   else stage.removeAttribute('aria-current')
 }
 
+function setEmblemPhase(phase, pulse = false) {
+  const nextPhase = Object.prototype.hasOwnProperty.call(STAGE_CODES, phase) ? phase : 'standby'
+  const changed = nextPhase !== activePhase
+  activePhase = nextPhase
+  if (emblemStage) {
+    emblemStage.dataset.phase = nextPhase
+    if (pulse || (changed && nextPhase !== 'standby')) {
+      flashToggle = !flashToggle
+      emblemStage.dataset.flash = flashToggle ? 'a' : 'b'
+      speedBoost = Math.min(2.2, speedBoost + 1.35)
+    }
+  }
+  if (emblemCode) {
+    emblemCode.textContent = STAGE_CODES[nextPhase]
+  }
+}
+
 function resetProgress() {
   for (const stage of stages) setStage(stage, 'waiting')
   startupError.classList.add('hidden')
   logsError.textContent = ''
   document.body.classList.remove('launch-ready')
+  setEmblemPhase('standby', false)
   updateProgress()
 }
 
@@ -95,6 +138,8 @@ api.onProgress((progress) => {
   if (stage) {
     setStage(stage, progress.state, progress.message)
   }
+  const nextPhase = progress.state === 'error' ? 'error' : progress.stage
+  setEmblemPhase(nextPhase, progress.state === 'complete')
   updateProgress()
   progressTitle.textContent =
     progress.state === 'error'
@@ -190,3 +235,129 @@ logsButton.addEventListener('click', async () => {
     logsButton.disabled = false
   }
 })
+
+// Continuous 12-vertex SVG morphing engine (guarded for headless tests)
+if (typeof window.requestAnimationFrame === 'function' && morphOuter && morphInner && morphLinks) {
+  const MORPH_SHAPES = [
+    // 0. Shield / A-Frame Crest (12 vertices)
+    [
+      [100, 44],
+      [124, 52],
+      [142, 78],
+      [152, 108],
+      [144, 134],
+      [120, 146],
+      [100, 140],
+      [80, 146],
+      [56, 134],
+      [48, 108],
+      [58, 78],
+      [76, 52],
+    ],
+    // 1. Precision Diamond (12 collinear vertices)
+    [
+      [100, 42],
+      [119, 61],
+      [139, 81],
+      [158, 100],
+      [139, 119],
+      [119, 139],
+      [100, 158],
+      [81, 139],
+      [61, 119],
+      [42, 100],
+      [61, 81],
+      [81, 61],
+    ],
+    // 2. Orbital Seal (12-gon circle, r = 52)
+    Array.from({ length: 12 }, (_, i) => {
+      const a = (i * Math.PI) / 6 - Math.PI / 2
+      return [100 + Math.cos(a) * 52, 100 + Math.sin(a) * 52]
+    }),
+    // 3. Kinetic Star Lattice (12 alternating outer/inner vertices)
+    Array.from({ length: 12 }, (_, i) => {
+      const a = (i * Math.PI) / 6 - Math.PI / 2
+      const r = i % 2 === 0 ? 56 : 31
+      return [100 + Math.cos(a) * r, 100 + Math.sin(a) * r]
+    }),
+  ]
+
+  const easeInOutQuart = (t) => (t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2)
+
+  const sampleMorphPoints = (phaseFloat, scale, angleRad) => {
+    const count = MORPH_SHAPES.length
+    const wrapped = ((phaseFloat % count) + count) % count
+    const idxA = Math.floor(wrapped)
+    const idxB = (idxA + 1) % count
+    const rawT = wrapped - idxA
+    // 26% hold at each silhouette, 74% smooth glide
+    const glideT = rawT < 0.26 ? 0 : easeInOutQuart((rawT - 0.26) / 0.74)
+    const shapeA = MORPH_SHAPES[idxA]
+    const shapeB = MORPH_SHAPES[idxB]
+    const cos = Math.cos(angleRad)
+    const sin = Math.sin(angleRad)
+    return shapeA.map((ptA, i) => {
+      const ptB = shapeB[i]
+      const x = (ptA[0] + (ptB[0] - ptA[0]) * glideT - 100) * scale
+      const y = (ptA[1] + (ptB[1] - ptA[1]) * glideT - 100) * scale
+      return [100 + x * cos - y * sin, 100 + x * sin + y * cos]
+    })
+  }
+
+  const buildClosedPath = (pts) =>
+    pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ') +
+    ' Z'
+
+  const renderMorphFrame = (phaseFloat, angleRad) => {
+    const outerPts = sampleMorphPoints(phaseFloat, 1, angleRad)
+    const innerPts = sampleMorphPoints(phaseFloat - 0.22, 0.72, -angleRad * 0.65)
+    morphOuter.setAttribute('d', buildClosedPath(outerPts))
+    morphInner.setAttribute('d', buildClosedPath(innerPts))
+    const linkSegments = []
+    for (let i = 0; i < 4; i++) {
+      const idx = i * 3
+      const o = outerPts[idx]
+      const inn = innerPts[idx]
+      linkSegments.push(
+        `M${o[0].toFixed(1)} ${o[1].toFixed(1)} L${inn[0].toFixed(1)} ${inn[1].toFixed(1)}`
+      )
+      const node = morphNodes[i]
+      if (node) {
+        node.setAttribute('cx', o[0].toFixed(1))
+        node.setAttribute('cy', o[1].toFixed(1))
+      }
+    }
+    morphLinks.setAttribute('d', linkSegments.join(' '))
+  }
+
+  const reducedMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  if (reducedMotion) {
+    renderMorphFrame(2, 0)
+  } else {
+    let morphPhase = 0
+    let morphAngle = 0
+    let lastTs = null
+    const tick = (ts) => {
+      const dt = lastTs === null ? 0.016 : Math.min(0.05, (ts - lastTs) / 1000)
+      lastTs = ts
+      speedBoost *= Math.exp(-3.2 * dt)
+      if (activePhase === 'error') {
+        speedBoost = 0
+      } else if (activePhase === 'ready') {
+        const target = Math.round((morphPhase - 2) / 4) * 4 + 2
+        morphPhase += (target - morphPhase) * Math.min(1, dt * 6)
+        morphAngle += dt * 0.12
+      } else {
+        const baseRate = 0.76 + speedBoost
+        morphPhase += dt * baseRate
+        morphAngle += dt * (0.28 + speedBoost * 0.35)
+      }
+      renderMorphFrame(morphPhase, morphAngle)
+      window.requestAnimationFrame(tick)
+    }
+    window.requestAnimationFrame(tick)
+  }
+}

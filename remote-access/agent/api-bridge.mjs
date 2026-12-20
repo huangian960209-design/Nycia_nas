@@ -53,7 +53,7 @@ export function validateRequest(request) {
       throw new Error('Invalid binary body')
     if (
       (request.bodyEncoding === 'base64'
-        ? Buffer.from(request.body, 'base64').length
+        ? Buffer.byteLength(request.body, 'base64')
         : Buffer.byteLength(request.body)) > MAX_BODY
     )
       throw new Error('Request too large')

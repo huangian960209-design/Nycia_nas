@@ -61,15 +61,15 @@ export function patchSettingsLayout(code, { parse, moduleUrl, requireExtended = 
 
   const hasExtendedPanels = Boolean(
     desktopDecl &&
-      focusDecl &&
-      setupDecl &&
-      historyDecl &&
-      resultDecl &&
-      bookmarkletDecl &&
-      storageDecl &&
-      qrDecl &&
-      bookmarkletImport &&
-      paginationImport
+    focusDecl &&
+    setupDecl &&
+    historyDecl &&
+    resultDecl &&
+    bookmarkletDecl &&
+    storageDecl &&
+    qrDecl &&
+    bookmarkletImport &&
+    paginationImport
   )
 
   if (requireExtended && !hasExtendedPanels) {

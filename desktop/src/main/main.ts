@@ -162,9 +162,9 @@ function isTrustedWindowSender(
 ): boolean {
   return Boolean(
     win &&
-      !win.isDestroyed() &&
-      event.sender === win.webContents &&
-      event.senderFrame === win.webContents.mainFrame
+    !win.isDestroyed() &&
+    event.sender === win.webContents &&
+    event.senderFrame === win.webContents.mainFrame
   )
 }
 
@@ -545,8 +545,8 @@ async function createMainWindow(frontendPort: number): Promise<void> {
 
 function hardenWindow(window: BrowserWindow, allowedOrigin: string | null): void {
   const splashFileUrl = pathToFileURL(path.join(__dirname, '..', 'renderer', 'splash.html')).href
-  window.webContents.session.setPermissionRequestHandler((_wc, _permission, callback) =>
-    callback(false)
+  window.webContents.session.setPermissionRequestHandler((_wc, permission, callback) =>
+    callback(permission === 'fullscreen')
   )
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://') || url.startsWith('http://')) {

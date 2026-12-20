@@ -22,6 +22,8 @@ import { patchPlayerError } from './player-error-adapter.mjs'
 import { patchBrandText } from './brand-text-adapter.mjs'
 import { patchAccountSettings, patchAuthSetup } from './auth-setup-adapter.mjs'
 import { patchSettingsLayout } from './settings-layout-adapter.mjs'
+import { patchUnifiedPlayer } from './unified-player-adapter.mjs'
+import { patchSavedQueueEditor } from './saved-queue-editor-adapter.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const packages = path.join(root, 'vue_frontend/node_modules/.pnpm')
@@ -56,12 +58,20 @@ const settingsLayout = Object.values(manifest).find(
 const settingsStyle = Object.values(manifest).find(
   (entry) => entry.isEntry && entry.name === 'settingsStyle'
 )
+const unifiedPlayer = Object.values(manifest).find(
+  (entry) => entry.isEntry && entry.name === 'unifiedPlayer'
+)
+const savedQueueEditor = Object.values(manifest).find(
+  (entry) => entry.isEntry && entry.name === 'savedQueueEditor'
+)
 if (!host) throw new Error('Build the insights add-on first')
 if (!home) throw new Error('Build the homepage feed entry first')
 if (!photos) throw new Error('Build the photo library entry first')
 if (!authSetup) throw new Error('Build the auth setup entry first')
 if (!settingsLayout) throw new Error('Build the settings layout entry first')
 if (!settingsStyle) throw new Error('Build the settings stylesheet first')
+if (!unifiedPlayer) throw new Error('Build the unified player entry first')
+if (!savedQueueEditor) throw new Error('Build the saved queue editor entry first')
 const version = createHash('sha256')
   .update(await readFile(fileURLToPath(import.meta.url)))
   .update(JSON.stringify(manifest))
@@ -77,9 +87,13 @@ const version = createHash('sha256')
   .update(await readFile(new URL('./brand-text-adapter.mjs', import.meta.url)))
   .update(await readFile(new URL('./auth-setup-adapter.mjs', import.meta.url)))
   .update(await readFile(new URL('./settings-layout-adapter.mjs', import.meta.url)))
+  .update(await readFile(new URL('./unified-player-adapter.mjs', import.meta.url)))
+  .update(await readFile(new URL('./saved-queue-editor-adapter.mjs', import.meta.url)))
   .update(await readFile(path.join(root, 'vue_frontend/insights-addon/settings-ui.js')))
   .update(await readFile(path.join(root, 'vue_frontend/src/styles/auth-profiles.css')))
   .update(await readFile(path.join(root, 'vue_frontend/src/styles/settings-layout.css')))
+  .update(await readFile(path.join(root, 'vue_frontend/src/styles/unified-player.css')))
+  .update(await readFile(path.join(root, 'vue_frontend/src/styles/saved-queue-editor.css')))
   .update(await readFile(path.join(root, 'vue_frontend/src/styles/storage-locations.css')))
   .update(await readFile(path.join(root, 'vue_frontend/src/styles/extension-download.css')))
   .update(await readFile(path.join(root, 'vue_frontend/src/styles/remote-settings.css')))
@@ -197,16 +211,22 @@ for (const target of targets) {
   )
   graph.set(
     entry,
-    patchAuthSetup(
-      patchNavigationRefresh(
-        patchEntry(patchPhotoEntry(graph.get(entry), { parse, bridge: 'PhotoLibrary.js' }), {
-          parse,
-          hostUrl: `/insights-addon/${host.file}`,
-          pageUrl: `/insights-addon/index.html?v=${version}`,
-        }),
-        { parse }
+    patchSavedQueueEditor(
+      patchUnifiedPlayer(
+        patchAuthSetup(
+          patchNavigationRefresh(
+            patchEntry(patchPhotoEntry(graph.get(entry), { parse, bridge: 'PhotoLibrary.js' }), {
+              parse,
+              hostUrl: `/insights-addon/${host.file}`,
+              pageUrl: `/insights-addon/index.html?v=${version}`,
+            }),
+            { parse }
+          ),
+          { parse, moduleUrl: `/insights-addon/${authSetup.file}` }
+        ),
+        { parse, moduleUrl: `/insights-addon/${unifiedPlayer.file}` }
       ),
-      { parse, moduleUrl: `/insights-addon/${authSetup.file}` }
+      { parse, moduleUrl: `/insights-addon/${savedQueueEditor.file}` }
     )
   )
   const paginations = [...graph.keys()].filter((name) => name.startsWith('ResourcePagination-'))

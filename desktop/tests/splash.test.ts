@@ -134,3 +134,29 @@ test('splash exposes retry and log failures and re-enables their controls', asyn
   assert.equal(ui.get('#logs-error').textContent, 'Error: logs unavailable')
   assert.equal(ui.get('#logs-button').disabled, false)
 })
+
+test('splash updates emblem phase, telemetry code, and flash state across lifecycle', () => {
+  const ui = renderer()
+  ui.progress({ stage: 'configuration', state: 'running', message: 'preparing' })
+  assert.equal(ui.get('#emblem-stage').dataset.phase, 'configuration')
+  assert.equal(ui.get('#emblem-code').textContent, 'SYS // ENV.PREP')
+  assert.equal(ui.get('#emblem-stage').dataset.flash, 'a')
+
+  ui.progress({ stage: 'build', state: 'running', message: 'booting services' })
+  assert.equal(ui.get('#emblem-stage').dataset.phase, 'build')
+  assert.equal(ui.get('#emblem-code').textContent, 'SYS // CORE.BOOT')
+  assert.equal(ui.get('#emblem-stage').dataset.flash, 'b')
+
+  ui.progress({ stage: 'ready', state: 'complete', message: 'opening' })
+  assert.equal(ui.get('#emblem-stage').dataset.phase, 'ready')
+  assert.equal(ui.get('#emblem-code').textContent, 'SYS // ONLINE')
+  assert.equal(ui.get('#emblem-stage').dataset.flash, 'a')
+
+  ui.progress({ stage: 'services', state: 'error', message: 'service failed' })
+  assert.equal(ui.get('#emblem-stage').dataset.phase, 'error')
+  assert.equal(ui.get('#emblem-code').textContent, 'SYS // FAULT.DETECTED')
+
+  ui.progress({ stage: 'configuration', state: 'running', message: 'retrying' })
+  assert.equal(ui.get('#emblem-stage').dataset.phase, 'configuration')
+  assert.equal(ui.get('#emblem-code').textContent, 'SYS // ENV.PREP')
+})

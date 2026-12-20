@@ -8,15 +8,174 @@
     <link rel="stylesheet" href="./splash.css" />
   </head>
   <body>
-    <header class="titlebar"><span>Nyxia</span><span>啟動中心</span></header>
+    <div class="logo-backdrop" aria-hidden="true">
+      <svg
+        class="backdrop-svg"
+        viewBox="0 0 520 600"
+        preserveAspectRatio="xMidYMid slice"
+        fill="none"
+      >
+        <defs>
+          <linearGradient id="beam-violet" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#a47afa" stop-opacity="0" />
+            <stop offset="45%" stop-color="#a47afa" stop-opacity="0.22" />
+            <stop offset="70%" stop-color="#e879f9" stop-opacity="0.14" />
+            <stop offset="100%" stop-color="#f2f1f8" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient id="beam-prism" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#6366f1" stop-opacity="0" />
+            <stop offset="48%" stop-color="#a47afa" stop-opacity="0.18" />
+            <stop offset="62%" stop-color="#ffffff" stop-opacity="0.16" />
+            <stop offset="100%" stop-color="#a47afa" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient
+            id="giant-n-stroke"
+            x1="80"
+            y1="380"
+            x2="440"
+            y2="160"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop offset="0%" stop-color="#a47afa" stop-opacity="0.04" />
+            <stop offset="50%" stop-color="#f2f1f8" stop-opacity="0.12" />
+            <stop offset="100%" stop-color="#a47afa" stop-opacity="0.04" />
+          </linearGradient>
+        </defs>
+
+        <!-- Large subtle orbital arcs for depth -->
+        <g class="backdrop-arcs">
+          <circle cx="260" cy="240" r="210" />
+          <circle cx="260" cy="240" r="295" />
+        </g>
+
+        <!-- Monumental ghosted N-wave watermark & parallel N-axis guide lines -->
+        <g class="backdrop-n-giant">
+          <path
+            class="giant-n-path"
+            d="M46 420L154 204c18-36 66-40 88-6l82 118c22 34 70 30 88-6L514 106"
+          />
+          <path class="giant-n-guide" d="M-20 470L170 90M150 510L340 130M320 500L520 100" />
+        </g>
+
+        <!-- Diagonal N-aligned prism light beams -->
+        <g class="backdrop-beams">
+          <path class="beam beam-1" d="M-40 520L210 20" />
+          <path class="beam beam-2" d="M100 540L320 100" />
+          <path class="beam beam-3" d="M190 120L360 365" />
+          <path class="beam beam-4" d="M270 540L520 40" />
+        </g>
+
+        <!-- Expanding N-wave hologram echoes radiating from behind the center emblem -->
+        <g class="backdrop-echoes">
+          <path
+            class="backdrop-echo echo-1"
+            d="M202 272L230 216c4.4-8.8 16-9.6 21.6-1.6l20.8 29.6c5.6 8 17.2 7.2 21.6-1.6L318 208"
+          />
+          <path
+            class="backdrop-echo echo-2"
+            d="M202 272L230 216c4.4-8.8 16-9.6 21.6-1.6l20.8 29.6c5.6 8 17.2 7.2 21.6-1.6L318 208"
+          />
+        </g>
+      </svg>
+    </div>
+    <header class="titlebar" aria-hidden="true"></header>
     <main class="shell">
       <header class="brand">
-        <div class="brand-mark" aria-hidden="true">
+        <div class="brand-mark setup-only" aria-hidden="true">
           <img src="./brand-mark.png" alt="" class="brand-icon" width="52" height="52" />
         </div>
-        <div>
+
+        <div id="emblem-stage" class="emblem-stage" data-phase="standby">
+          <div class="emblem-canvas" aria-hidden="true">
+            <div class="spectrum-ribbons">
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+            </div>
+            <div class="emblem-bloom"></div>
+            <div class="emblem-flash"></div>
+            <div class="emblem-shockwave"></div>
+            <svg class="emblem-svg" viewBox="0 0 200 200" fill="none">
+              <defs>
+                <filter id="emblem-glow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="2.8" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+                <linearGradient
+                  id="nyxia-core-grad"
+                  x1="65"
+                  y1="75"
+                  x2="135"
+                  y2="125"
+                  gradientUnits="userSpaceOnUse"
+                >
+                  <stop offset="0%" stop-color="#f2f1f8" />
+                  <stop offset="55%" stop-color="#ffffff" />
+                  <stop offset="100%" stop-color="#c9b2ff" />
+                </linearGradient>
+              </defs>
+
+              <!-- 1. HUD outer hairline, corner calibration ticks, and slow rotating dashed telemetry ring -->
+              <g class="emblem-hud">
+                <circle class="hud-outer" cx="100" cy="100" r="84" />
+                <circle class="hud-dashed" cx="100" cy="100" r="73" />
+                <g class="hud-ticks">
+                  <path d="M100 10v8M100 182v8M10 100h8M182 100h8" />
+                  <path d="M36 36l6 6M164 36l-6 6M36 164l6-6M164 164l-6-6" class="hud-ticks-diag" />
+                </g>
+              </g>
+
+              <!-- 2. Tilted elliptical sci-fi orbital track + orbiting spark (PAED inspired) -->
+              <g class="emblem-orbit-wrap">
+                <g class="emblem-orbit-tilt">
+                  <ellipse class="orbit-ellipse" cx="100" cy="100" rx="76" ry="26" />
+                  <circle class="orbit-spark" cx="176" cy="100" r="3" />
+                </g>
+              </g>
+
+              <!-- 3. Continuous 12-vertex morphing geometric crest -->
+              <g class="emblem-morph-system" filter="url(#emblem-glow)">
+                <path id="morph-links" class="morph-links" d="" />
+                <path id="morph-inner" class="morph-inner" d="" />
+                <path id="morph-outer" class="morph-outer" d="" />
+                <circle id="morph-node-0" class="morph-node" cx="100" cy="44" r="2.8" />
+                <circle id="morph-node-1" class="morph-node" cx="156" cy="100" r="2.8" />
+                <circle id="morph-node-2" class="morph-node" cx="100" cy="156" r="2.8" />
+                <circle id="morph-node-3" class="morph-node" cx="44" cy="100" r="2.8" />
+              </g>
+
+              <!-- 4. Nyxia N-wave core + traveling glint + 4-point starburst flare -->
+              <g class="emblem-core" filter="url(#emblem-glow)">
+                <path
+                  class="nyxia-wave"
+                  d="M71 116L85 88c2.2-4.4 8-4.8 10.8-.8l10.4 14.8c2.8 4 8.6 3.6 10.8-.8L129 84"
+                />
+                <path
+                  class="nyxia-wave-glint"
+                  d="M71 116L85 88c2.2-4.4 8-4.8 10.8-.8l10.4 14.8c2.8 4 8.6 3.6 10.8-.8L129 84"
+                />
+                <path
+                  class="emblem-star"
+                  d="M100 84l2.8 13.2L116 100l-13.2 2.8L100 116l-2.8-13.2L84 100l13.2-2.8Z"
+                />
+              </g>
+            </svg>
+          </div>
+          <div class="emblem-caption">
+            <h1>Nyxia</h1>
+            <p id="emblem-code" class="emblem-code">SYS // STANDBY</p>
+          </div>
+        </div>
+
+        <div class="setup-only">
           <h1>Nyxia</h1>
-          <p>私人媒體管理平台</p>
+          <p class="brand-subtitle">私人媒體管理平台</p>
         </div>
       </header>
 
@@ -80,11 +239,8 @@
         </form>
       </section>
 
-      <section id="progress-panel" class="panel" aria-live="polite">
-        <div class="progress-heading">
-          <h2 id="progress-title">正在初始化系統</h2>
-          <span id="progress-count">0 / 6 階段</span>
-        </div>
+      <section id="progress-panel" class="panel progress-minimal" aria-live="polite">
+        <h2 id="progress-title" class="sr-only">正在初始化系統</h2>
         <div
           id="startup-progress"
           class="progress-track"
@@ -96,8 +252,11 @@
         >
           <div id="progress-fill"></div>
         </div>
-        <p id="progress-message">正在準備啟動程序…</p>
-        <ol id="stage-list" class="stage-list">
+        <div class="progress-meta">
+          <p id="progress-message">正在準備啟動程序…</p>
+          <span id="progress-count">0 / 6 階段</span>
+        </div>
+        <ol id="stage-list" class="stage-list sr-only">
           <li data-stage="configuration">準備執行環境</li>
           <li data-stage="runtime">檢查內嵌執行環境</li>
           <li data-stage="port">驗證服務設定</li>
@@ -115,8 +274,6 @@
           <p id="logs-error" class="error" role="status"></p>
         </div>
       </section>
-
-      <footer>所有資料均儲存於本機裝置</footer>
     </main>
     <script src="./splash.js"></script>
   </body>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ApiBridge, validateRequest, MAX_RESPONSE } from '../agent/api-bridge.mjs'
+import { ApiBridge, validateRequest, MAX_BODY, MAX_RESPONSE } from '../agent/api-bridge.mjs'
 
 test('bridge enforces paths, headers, loopback destination and body bounds', () => {
   for (const path of [
@@ -143,6 +143,20 @@ test('large photo streams are pull-based, device-scoped and closed on revocation
   assert.equal(bridge.streams.size, 0)
   assert.equal(bridge.sessions.size, 0)
   await assert.rejects(bridge.readStream('phone', response.stream), /unavailable/)
+})
+
+test('binary upload limits account for Base64 padding and reject malformed bodies', () => {
+  const validate = (body) =>
+    validateRequest({ method: 'POST', path: '/nassav/api/photos', bodyEncoding: 'base64', body })
+  const binary = Buffer.alloc(MAX_BODY + 2, 255)
+  for (const size of [MAX_BODY - 1, MAX_BODY]) {
+    const body = binary.subarray(0, size).toString('base64')
+    assert.equal(validate(body).body, body)
+  }
+  for (const size of [MAX_BODY + 1, MAX_BODY + 2])
+    assert.throws(() => validate(binary.subarray(0, size).toString('base64')), /too large/)
+  for (const body of ['AA=', 'A===', 'AA==AA==', 'AA !'])
+    assert.throws(() => validate(body), /Invalid binary body/)
 })
 
 test('binary uploads preserve bytes and multipart content type', async () => {

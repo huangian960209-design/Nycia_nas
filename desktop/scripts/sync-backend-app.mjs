@@ -7,9 +7,7 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url))
 const desktopDir = path.resolve(scriptDir, '..')
 const repoRoot = path.resolve(desktopDir, '..')
 const backendDir = path.join(repoRoot, 'django_backend')
-const packageJson = JSON.parse(
-  await readFile(path.join(desktopDir, 'package.json'), 'utf8')
-)
+const packageJson = JSON.parse(await readFile(path.join(desktopDir, 'package.json'), 'utf8'))
 const version = packageJson.version
 
 const targets = [
@@ -27,9 +25,7 @@ function safeExists(targetPath) {
 
 const localAppData = process.env.LOCALAPPDATA
 if (localAppData) {
-  targets.push(
-    path.join(localAppData, 'NASSAV', 'runtime', version, 'backend', 'app')
-  )
+  targets.push(path.join(localAppData, 'NASSAV', 'runtime', version, 'backend', 'app'))
   for (const appName of ['Nyxia', 'NASSAV']) {
     const installedRuntimeDir = path.join(localAppData, 'Programs', appName, 'resources', 'runtime')
     if (safeExists(installedRuntimeDir)) {

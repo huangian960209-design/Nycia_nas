@@ -125,9 +125,7 @@ export class LocalGateway {
     const isImmutableAsset =
       relFromRoot.startsWith('assets/') || relFromRoot.startsWith('insights-addon/assets/')
     response.writeHead(200, {
-      'Cache-Control': isImmutableAsset
-        ? 'public, max-age=31536000, immutable'
-        : 'no-cache',
+      'Cache-Control': isImmutableAsset ? 'public, max-age=31536000, immutable' : 'no-cache',
       'Content-Type':
         MIME_TYPES[path.extname(filename).toLowerCase()] ?? 'application/octet-stream',
     })

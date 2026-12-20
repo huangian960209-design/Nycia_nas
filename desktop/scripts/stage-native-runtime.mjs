@@ -83,7 +83,11 @@ execFileSync('corepack', ['pnpm', 'run', 'build'], {
   shell: process.platform === 'win32',
 })
 
-await assertFrontendReplacement(path.join(frontendDir, 'dist'), [path.join(stageDir, 'frontend', 'dist')], process.argv.includes('--replace-from-source'))
+await assertFrontendReplacement(
+  path.join(frontendDir, 'dist'),
+  [path.join(stageDir, 'frontend', 'dist')],
+  process.argv.includes('--replace-from-source')
+)
 
 await rm(stageDir, { recursive: true, force: true })
 await mkdir(stageDir, { recursive: true })

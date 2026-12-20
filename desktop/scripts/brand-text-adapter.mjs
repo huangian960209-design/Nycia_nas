@@ -1,7 +1,11 @@
 const STANDALONE_BRAND_RE = /(?<![A-Za-z0-9_])NASSAV(?![A-Za-z0-9_])/g
 
 function replaceBrandText(value) {
-  if (!value || !value.includes('NASSAV')) return value
+  if (!value) return value
+  if (value === '/extensions/nassav-media-harvest-chrome.zip') {
+    return '/extensions/nyxia-media-harvest-chrome.zip'
+  }
+  if (!value.includes('NASSAV')) return value
   if (
     value.startsWith('/nassav') ||
     value.includes('nassav-') ||
@@ -21,7 +25,7 @@ function replaceBrandText(value) {
 }
 
 export function patchBrandText(code, { parse }) {
-  if (!code.includes('NASSAV')) return code
+  if (!code.includes('NASSAV') && !code.includes('nassav-media-harvest-chrome.zip')) return code
   const ast = parse(code, { sourceType: 'module' }).program
   const edits = []
 

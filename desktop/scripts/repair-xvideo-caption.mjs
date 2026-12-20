@@ -24,7 +24,7 @@ for (const root of roots) {
     if (error.code === 'ENOENT') continue
     throw error
   }
-  for (const name of files.filter(name => /^XVideoDetailView-.*\.js$/.test(name))) {
+  for (const name of files.filter((name) => /^XVideoDetailView-.*\.js$/.test(name))) {
     const filename = path.join(root, name)
     const before = await readFile(filename, 'utf8')
     const after = before.replace(
@@ -39,14 +39,17 @@ for (const root of roots) {
   // The gateway serves JS as immutable. Every importer must get a new URL too.
   if (apply && refresh) {
     const marker = '-caption20261126'
-    const names = files.filter(name => name.endsWith('.js') && !name.includes(marker))
-    const mapping = new Map(names.map(name => [name, name.replace(/\.js$/, `${marker}.js`)]))
-    const rewrite = text => {
+    const names = files.filter((name) => name.endsWith('.js') && !name.includes(marker))
+    const mapping = new Map(names.map((name) => [name, name.replace(/\.js$/, `${marker}.js`)]))
+    const rewrite = (text) => {
       for (const [oldName, newName] of mapping) text = text.split(oldName).join(newName)
       return text
     }
     for (const [oldName, newName] of mapping) {
-      await writeFile(path.join(root, newName), rewrite(await readFile(path.join(root, oldName), 'utf8')))
+      await writeFile(
+        path.join(root, newName),
+        rewrite(await readFile(path.join(root, oldName), 'utf8'))
+      )
     }
     const index = path.join(root, '..', 'index.html')
     await writeFile(index, rewrite(await readFile(index, 'utf8')))

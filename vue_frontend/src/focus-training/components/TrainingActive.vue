@@ -25,13 +25,19 @@ const targetLabel = computed(() => formatDuration(props.session.targetDuration))
     :class="{ 'min-h-0': compact }"
   >
     <template v-if="deepFocus">
-      <span class="focus-breathing-dot h-4 w-4 rounded-full bg-accent-tertiary" aria-label="專注中" />
+      <span
+        class="focus-breathing-dot h-4 w-4 rounded-full bg-accent-tertiary"
+        aria-label="專注中"
+      />
     </template>
     <template v-else>
       <p class="text-[0.65rem] uppercase tracking-[0.28em] text-muted">
         {{ session.mode === 'distorted' ? 'Perceived Time' : 'Focus' }}
       </p>
-      <p v-if="session.mode === 'distorted'" class="mt-2 text-2xl font-medium tabular-nums text-primary">
+      <p
+        v-if="session.mode === 'distorted'"
+        class="mt-2 text-2xl font-medium tabular-nums text-primary"
+      >
         {{ formatDuration(displayedElapsedSeconds) }}
       </p>
       <p v-else class="mt-2 text-lg font-medium tracking-[0.22em] text-primary">FOCUS</p>

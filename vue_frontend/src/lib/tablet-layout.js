@@ -10,11 +10,7 @@ export const tabletLayoutMode = ref('mobile')
 /**
  * @param {{ userAgent?: string, platform?: string, maxTouchPoints?: number }} input
  */
-export function isTabletUserAgent({
-  userAgent = '',
-  platform = '',
-  maxTouchPoints = 0,
-} = {}) {
+export function isTabletUserAgent({ userAgent = '', platform = '', maxTouchPoints = 0 } = {}) {
   const iPad = /iPad/i.test(userAgent) || (platform === 'MacIntel' && maxTouchPoints > 1)
   if (iPad) return true
   return /Android/i.test(userAgent) && !/Mobile/i.test(userAgent)

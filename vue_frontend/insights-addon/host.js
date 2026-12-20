@@ -29,14 +29,105 @@ export function targetFromMediaUrl(value, origin) {
   }
 }
 
+export function isPreviewVideo(video) {
+  return video.matches('.nyxia-seek-preview-engine, .progress-scrub-preview-engine')
+}
+
 export function install({ router }) {
   const stopDesktopTitlebar = installDesktopTitlebar({ router })
   const stopLiquidGlassButtons = installLiquidGlassButtons({ router })
   const players = new Map()
   let animation = 0
   let stopped = false
+  let iframeFullscreen = false
+  let savedFrameStyle = ''
+  let desktopFullscreenByInsights = false
   const frame = () => document.querySelector('iframe[data-nassav-insights]')
   const send = (message) => frame()?.contentWindow?.postMessage(message, location.origin)
+  function ensureFullscreenStyle() {
+    if (document.getElementById('nyxia-insights-fullscreen-style')) return
+    const styleEl = document.createElement('style')
+    styleEl.id = 'nyxia-insights-fullscreen-style'
+    styleEl.textContent = `
+      html.insights-universe-fullscreen,
+      html.insights-universe-fullscreen body {
+        overflow: hidden !important;
+      }
+      html.insights-universe-fullscreen iframe[data-nassav-insights] {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        max-width: none !important;
+        max-height: none !important;
+        border: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        z-index: 2147483647 !important;
+        background: transparent !important;
+      }
+      html.insights-universe-fullscreen #nyxia-desktop-titlebar,
+      html.insights-universe-fullscreen aside,
+      html.insights-universe-fullscreen .sidebar,
+      html.insights-universe-fullscreen .mobile-nav {
+        display: none !important;
+      }
+      html.insights-universe-fullscreen main,
+      html.insights-universe-fullscreen .main-content {
+        margin: 0 !important;
+        padding: 0 !important;
+        transform: none !important;
+        filter: none !important;
+        backdrop-filter: none !important;
+        z-index: auto !important;
+      }
+    `
+    document.head?.appendChild(styleEl)
+  }
+  function setInsightsFullscreen(enabled) {
+    const el = frame()
+    if (enabled && el && !iframeFullscreen) {
+      ensureFullscreenStyle()
+      savedFrameStyle = el.getAttribute('style') || ''
+      el.setAttribute(
+        'style',
+        'position:fixed;inset:0;width:100vw;height:100vh;border:0;display:block;background:transparent;z-index:2147483647;'
+      )
+      document.documentElement.classList.add('insights-universe-fullscreen')
+      iframeFullscreen = true
+      if (typeof window.nassavDesktop?.setWindowFullscreen === 'function') {
+        desktopFullscreenByInsights = true
+        void window.nassavDesktop.setWindowFullscreen(true).catch(() => {})
+      } else {
+        void document.documentElement.requestFullscreen?.().catch(() => {})
+      }
+    } else if (!enabled && iframeFullscreen) {
+      document.documentElement.classList.remove('insights-universe-fullscreen')
+      if (el) {
+        el.setAttribute(
+          'style',
+          savedFrameStyle ||
+            'width:100%;height:calc(100dvh - 3rem);border:0;display:block;background:transparent'
+        )
+      }
+      iframeFullscreen = false
+      if (
+        desktopFullscreenByInsights &&
+        typeof window.nassavDesktop?.setWindowFullscreen === 'function'
+      ) {
+        desktopFullscreenByInsights = false
+        void window.nassavDesktop.setWindowFullscreen(false).catch(() => {})
+      } else if (document.fullscreenElement) {
+        void document.exitFullscreen?.().catch(() => {})
+      }
+    }
+  }
+  function onHostKeyDown(event) {
+    if (event.key === 'Escape' && iframeFullscreen) {
+      setInsightsFullscreen(false)
+      send({ type: 'nassav:insights:fullscreen-exited' })
+    }
+  }
   const theme = () => {
     const style = getComputedStyle(document.body)
     const names = [
@@ -91,12 +182,14 @@ export function install({ router }) {
     }
   }
   function bind(video) {
-    if (!video.isConnected) return
+    if (!video.isConnected || isPreviewVideo(video)) return
     const current = players.get(video)
     // The packaged progress composable labels actual players, excluding card hover previews.
     const target =
       video.dataset.nassavInsightsTarget ||
-      (video.controls || ['/wall', '/playback-wall'].includes(router.currentRoute.value.path)
+      (video.controls ||
+      video.dataset.nassavUnifiedPlayer === 'true' ||
+      ['/wall', '/playback-wall'].includes(router.currentRoute.value.path)
         ? targetFromMediaUrl(video.currentSrc || video.src, location.origin)
         : '')
     if (current?.target === target) return
@@ -105,15 +198,27 @@ export function install({ router }) {
     if (target) {
       const stopInsights = trackInsightsVideo(video, target)
       let stopSubtitles = () => {}
+      let stopUnifiedPlayer = () => {}
       const tracker = {
         target,
         theater: Boolean(video.closest('.theater-video-host, .theater-video-stage')),
         stop: () => {
           stopInsights()
           stopSubtitles()
+          stopUnifiedPlayer()
         },
       }
       players.set(video, tracker)
+      const standaloneHost = video.closest('.x-detail-player')
+      if (standaloneHost && video.dataset.nassavUnifiedPlayer !== 'true') {
+        void import('./unified-player.js')
+          .then(({ mountStandaloneUnifiedPlayer }) => {
+            if (video.isConnected && players.get(video) === tracker) {
+              stopUnifiedPlayer = mountStandaloneUnifiedPlayer(video, standaloneHost)
+            }
+          })
+          .catch(() => {})
+      }
       void import('./subtitles.js')
         .then(({ mountSubtitles }) => {
           if (video.isConnected && players.get(video) === tracker)
@@ -181,6 +286,8 @@ export function install({ router }) {
       event.data.value !== isPrivateViewing()
     )
       setPrivateViewing(event.data.value)
+    if (event.data?.type === 'nassav:insights:fullscreen' && typeof event.data.value === 'boolean')
+      setInsightsFullscreen(event.data.value)
   }
   function library(event) {
     try {
@@ -194,16 +301,18 @@ export function install({ router }) {
     subtree: true,
     childList: true,
     attributes: true,
-    attributeFilter: ['src', 'data-nassav-insights-target'],
+    attributeFilter: ['src', 'data-nassav-insights-target', 'data-nassav-unified-player'],
   })
   const themeObserver = new MutationObserver(theme)
   themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] })
   const stopRoute = router.afterEach((to, from, failure) => {
     animateReusedPage(to, from, failure)
+    setInsightsFullscreen(false)
     schedule()
     void refresh()
   })
   document.addEventListener('playing', playing, true)
+  window.addEventListener('keydown', onHostKeyDown)
   window.addEventListener('message', message)
   window.addEventListener('nassav:insights:api', library)
   window.addEventListener('nassav:insights-privacy', privacy)
@@ -216,6 +325,7 @@ export function install({ router }) {
   scan()
   return () => {
     stopped = true
+    setInsightsFullscreen(false)
     stopLiquidGlassButtons()
     stopDesktopTitlebar()
     clearInterval(timer)
@@ -225,6 +335,7 @@ export function install({ router }) {
     stopRoute()
     for (const tracker of players.values()) tracker.stop()
     document.removeEventListener('playing', playing, true)
+    window.removeEventListener('keydown', onHostKeyDown)
     window.removeEventListener('message', message)
     window.removeEventListener('nassav:insights:api', library)
     window.removeEventListener('nassav:insights-privacy', privacy)

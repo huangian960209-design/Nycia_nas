@@ -36,6 +36,8 @@ export function subtitleProgress(job) {
     transcribe: '語音辨識',
     correct_text: '文字校正',
     translate: '字幕翻譯',
+    refine: '二次校正',
+    validating: '驗證字幕',
     transcribe_ja: '辨識日語',
     asr_assets: '驗證語音模型資產',
     asr_vad: '偵測語音區段',
@@ -56,12 +58,20 @@ export function subtitleProgress(job) {
     translate_zh_tw: '翻譯繁中',
     done: '字幕處理完成',
   }
-  const terminal = { failed: '字幕處理失敗', cancelled: '工作已取消', cancelling: '正在取消工作' }
+  const stateLabels = {
+    queued: job.priority === 'immediate' ? '優先排隊中' : labels.queued,
+    pausing: '正在暫停工作',
+    paused: '字幕工作已暫停',
+    failed: stage === 'interrupted' ? '字幕工作已中斷' : '字幕處理失敗',
+    cancelled: '工作已取消',
+    cancelling: '正在取消工作',
+  }
   const done = job.state === 'done'
   const running = job.state === 'running'
   const source = job.quality_report?.detected_language || job.source_language || 'ja'
   const languages = job.languages?.length ? job.languages : modeLanguages(job.mode)
-  const translating = stage === 'translate' || stage.startsWith('translate_')
+  // Review alternates with drafting for each cue, not after the entire track.
+  const translating = stage === 'translate' || stage.startsWith('translate_') || stage === 'refine'
   const detection = ['auto', 'mixed'].includes(job.source_language) || stage === 'detect_language'
   const multilingual =
     (job.source_language && job.source_language !== 'ja') ||
@@ -93,7 +103,7 @@ export function subtitleProgress(job) {
     ? 'done'
     : download
       ? 'download'
-      : ['audio', 'detect_language', 'correct_text'].includes(stage)
+      : ['audio', 'detect_language', 'correct_text', 'validating'].includes(stage)
         ? stage
         : [
               'transcribe',
@@ -158,13 +168,14 @@ export function subtitleProgress(job) {
   else if (operation === 'retranslate')
     steps = [cacheStep, ...conversionSteps, validation, ...(multilingual ? [save] : []), doneStep]
   else if (job.no_speech) steps = steps.filter((step) => ['audio', 'done'].includes(step.key))
+  if (stage === 'validating') steps.splice(-1, 0, { key: 'validating', label: labels.validating })
   const index = steps.findIndex((step) => step.key === current)
   return {
     label:
-      terminal[job.state] ||
+      stateLabels[job.state] ||
       (download
         ? '下載／準備模型'
-        : job.refine && translating
+        : job.refine && translating && stage !== 'refine'
           ? '字幕翻譯與二次校正'
           : labels[stage]) ||
       (job.state === 'queued' ? '等待背景處理' : '正在處理字幕'),

@@ -70,7 +70,9 @@ export function loadFocusTrainingHistory(storage: Storage = localStorage): Focus
     if (!raw) return []
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
-    return parsed.map(parseSession).filter((session): session is FocusTrainingSession => Boolean(session))
+    return parsed
+      .map(parseSession)
+      .filter((session): session is FocusTrainingSession => Boolean(session))
   } catch {
     return []
   }
@@ -83,9 +85,7 @@ export function saveFocusTrainingHistory(
   storage.setItem(FOCUS_TRAINING_HISTORY_KEY, JSON.stringify(sessions.slice(0, 500)))
 }
 
-export function loadFocusTrainingSettings(
-  storage: Storage = localStorage
-): FocusTrainingSettings {
+export function loadFocusTrainingSettings(storage: Storage = localStorage): FocusTrainingSettings {
   try {
     const raw = storage.getItem(FOCUS_TRAINING_SETTINGS_KEY)
     if (!raw) return { ...DEFAULT_FOCUS_TRAINING_SETTINGS }

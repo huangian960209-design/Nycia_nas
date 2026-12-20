@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { placeSubtitlePanel, syncReelSubtitlePanel } from '../src/lib/subtitle-placement.js'
 
-test('theater subtitle controls overlay the host without taking video layout space', () => {
+test('theater subtitle controls stay hidden without overlaying the video host', () => {
   const calls = []
   const host = { append: (node) => calls.push(node) }
   const holder = {}
@@ -12,8 +12,9 @@ test('theater subtitle controls overlay the host without taking video layout spa
   }
   assert.equal(placeSubtitlePanel(video, holder), true)
   assert.deepEqual(calls, [holder])
-  assert.match(holder.className, /absolute/)
-  assert.match(holder.className, /bg-secondary/)
+  assert.equal(holder.hidden, true)
+  assert.doesNotMatch(holder.className, /absolute/)
+  assert.doesNotMatch(holder.className, /bg-secondary/)
 })
 
 test('resource detail keeps full subtitle management below the player', () => {

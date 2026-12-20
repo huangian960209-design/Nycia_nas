@@ -1,0 +1,906 @@
+/* Unified custom HTML5 video control bar & single seek bar.
+ * Uses only design-system CSS variables (no hardcoded hex colors).
+ */
+
+.nyxia-unified-player-mount {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.nyxia-player-controls {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 2rem 0.875rem calc(0.55rem + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--bg-primary) 92%, black) 0%,
+    color-mix(in srgb, var(--bg-primary) 62%, transparent) 52%,
+    transparent 100%
+  );
+  color: var(--text-primary);
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+  pointer-events: auto;
+  user-select: none;
+}
+
+.nyxia-player-controls--hidden {
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+}
+
+.nyxia-player-controls--compact {
+  gap: 0.2rem;
+  padding: 1.5rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* --- Unified Seek Bar --- */
+
+.nyxia-seek-container {
+  position: relative;
+  width: 100%;
+  pointer-events: none;
+}
+
+.nyxia-seek-track {
+  position: relative;
+  width: 100%;
+  height: 1.35rem;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+  pointer-events: auto;
+}
+
+.nyxia-seek-track:focus-visible .nyxia-seek-rail {
+  box-shadow: 0 0 0 2px var(--accent-primary);
+}
+
+.nyxia-seek-rail {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--text-primary) 24%, transparent);
+  transition: height 0.14s ease;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.nyxia-seek-track:hover .nyxia-seek-rail,
+.nyxia-seek-track--dragging .nyxia-seek-rail,
+.nyxia-seek-track:focus-visible .nyxia-seek-rail {
+  height: 6px;
+}
+
+.nyxia-seek-buffered {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--text-primary) 34%, transparent);
+  pointer-events: none;
+}
+
+.nyxia-seek-hover {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--text-primary) 26%, transparent);
+  pointer-events: none;
+}
+
+.nyxia-seek-progress {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 9999px;
+  background: var(--accent-primary);
+  pointer-events: none;
+}
+
+.nyxia-seek-range {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  border-radius: 9999px;
+  background: var(--range-fill, var(--accent-secondary));
+  border-top: 1px solid var(--range-border, transparent);
+  border-bottom: 1px solid var(--range-border, transparent);
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+.nyxia-seek-range--pending {
+  opacity: 0.65;
+  border-style: dashed;
+}
+
+.nyxia-seek-point {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
+  background: var(--accent-secondary);
+  box-shadow: 0 0 0 1px var(--bg-primary);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.nyxia-seek-thumb {
+  position: absolute;
+  top: 50%;
+  width: 13px;
+  height: 13px;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%) scale(0.85);
+  background: var(--accent-primary);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--bg-primary) 65%, transparent),
+    0 2px 6px color-mix(in srgb, black 45%, transparent);
+  pointer-events: none;
+  z-index: 3;
+  transition: transform 0.14s ease;
+}
+
+.nyxia-seek-track:hover .nyxia-seek-thumb,
+.nyxia-seek-track--dragging .nyxia-seek-thumb,
+.nyxia-seek-track:focus-visible .nyxia-seek-thumb {
+  transform: translate(-50%, -50%) scale(1.15);
+}
+
+/* Editable range handles (only rendered when rangeAdjustable is true) */
+.nyxia-seek-handle {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--bg-primary) 80%, transparent);
+  border-radius: 4px;
+  transform: translate(-50%, -50%);
+  background: var(--accent-secondary);
+  cursor: ew-resize;
+  pointer-events: auto;
+  touch-action: none;
+  z-index: 4;
+  transition: transform 0.12s ease;
+}
+
+.nyxia-seek-handle:hover {
+  transform: translate(-50%, -50%) scale(1.1);
+}
+
+.nyxia-seek-preview-engine {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.nyxia-seek-preview {
+  position: absolute;
+  bottom: calc(100% + 0.55rem);
+  z-index: 35;
+  pointer-events: none;
+  border-radius: 0.625rem;
+  border: 1px solid color-mix(in srgb, var(--text-primary) 18%, transparent);
+  background: color-mix(in srgb, var(--bg-secondary) 94%, black);
+  box-shadow: 0 10px 26px color-mix(in srgb, black 55%, transparent);
+  overflow: hidden;
+}
+
+.nyxia-seek-preview-frame {
+  position: relative;
+  background: black;
+}
+
+.nyxia-seek-preview-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.nyxia-seek-preview-spinner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, black 42%, transparent);
+}
+
+.nyxia-seek-preview-spinner-ring {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+  border: 2px solid color-mix(in srgb, var(--text-primary) 25%, transparent);
+  border-top-color: var(--accent-primary);
+  animation: nyxia-seek-spin 0.8s linear infinite;
+}
+
+@keyframes nyxia-seek-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.nyxia-seek-preview-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.3rem 0.5rem;
+  background: color-mix(in srgb, var(--bg-secondary) 96%, black);
+}
+
+.nyxia-seek-preview-time {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.nyxia-seek-preview-label {
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  color: var(--text-secondary);
+}
+
+.nyxia-seek-preview--time-only {
+  width: auto !important;
+  min-width: 3.5rem;
+  transform: translateX(-50%);
+}
+
+/* --- Control Bar Buttons & Layout --- */
+
+.nyxia-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2rem;
+}
+
+.nyxia-controls-group {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.nyxia-ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.nyxia-ctrl-btn:hover {
+  background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+}
+
+.nyxia-ctrl-btn:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
+.nyxia-ctrl-btn--rate {
+  width: auto;
+  min-width: 2.5rem;
+  padding: 0 0.45rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.nyxia-player-controls--compact .nyxia-ctrl-btn {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.nyxia-player-controls--compact .nyxia-ctrl-btn--rate {
+  min-width: 2.2rem;
+  padding: 0 0.35rem;
+  font-size: 0.6875rem;
+}
+
+.nyxia-volume-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.nyxia-volume-slider {
+  width: 4.25rem;
+  height: 4px;
+  cursor: pointer;
+  accent-color: var(--accent-primary);
+}
+
+.nyxia-player-controls--compact .nyxia-volume-slider {
+  display: none;
+}
+
+.nyxia-time-readout {
+  margin-left: 0.2rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.nyxia-time-sep,
+.nyxia-time-duration {
+  color: var(--text-secondary);
+}
+
+.nyxia-player-controls--compact .nyxia-time-readout {
+  font-size: 0.6875rem;
+}
+
+.nyxia-rate-anchor,
+.nyxia-subtitle-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.nyxia-rate-menu {
+  position: absolute;
+  left: 50%;
+  right: auto;
+  bottom: calc(100% + 0.55rem);
+  transform: translateX(-50%);
+  z-index: 40;
+  min-width: 4.75rem;
+  padding: 0.35rem;
+  border-radius: 0.625rem;
+  border: 1px solid color-mix(in srgb, white 18%, transparent);
+  background: color-mix(in srgb, black 82%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 26px color-mix(in srgb, black 55%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.nyxia-rate-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 1.75rem;
+  padding: 0.25rem 0.6rem;
+  border: 0;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: color-mix(in srgb, white 90%, transparent);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.nyxia-rate-option:hover {
+  background: color-mix(in srgb, white 16%, transparent);
+  color: white;
+}
+
+.nyxia-rate-option--active {
+  background: color-mix(in srgb, var(--accent-primary) 34%, transparent);
+  color: white;
+  font-weight: 600;
+}
+
+.nyxia-subtitle-menu {
+  position: absolute;
+  left: auto;
+  right: 0;
+  bottom: calc(100% + 0.55rem);
+  z-index: 40;
+  min-width: 8.5rem;
+  max-width: min(14rem, calc(100vw - 2rem));
+  max-height: min(14rem, 45vh);
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 0.35rem;
+  border-radius: 0.625rem;
+  border: 1px solid color-mix(in srgb, white 18%, transparent);
+  background: color-mix(in srgb, black 82%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 26px color-mix(in srgb, black 55%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.nyxia-subtitle-option {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 1.75rem;
+  padding: 0.3rem 0.65rem;
+  border: 0;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: color-mix(in srgb, white 90%, transparent);
+  font-size: 0.75rem;
+  line-height: 1.25;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.nyxia-subtitle-option:hover {
+  background: color-mix(in srgb, white 16%, transparent);
+  color: white;
+}
+
+.nyxia-subtitle-option--active {
+  background: color-mix(in srgb, var(--accent-primary) 34%, transparent);
+  color: white;
+  font-weight: 600;
+}
+
+/* --- Phase 2 Smart Timeline Styles --- */
+
+.nyxia-seek-track--fine .nyxia-seek-rail {
+  height: 7px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-secondary) 55%, transparent);
+}
+
+.nyxia-seek-thumb--snapped {
+  background: var(--accent-secondary);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--accent-secondary) 35%, transparent),
+    0 2px 8px color-mix(in srgb, black 50%, transparent);
+}
+
+.nyxia-seek-preview-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem;
+  margin-top: 0.15rem;
+}
+
+.nyxia-seek-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.35rem;
+  border-radius: 9999px;
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.nyxia-seek-badge--fine {
+  background: color-mix(in srgb, var(--accent-primary) 24%, transparent);
+  color: var(--accent-primary);
+}
+
+.nyxia-seek-badge--snap {
+  background: color-mix(in srgb, var(--accent-secondary) 24%, transparent);
+  color: var(--accent-secondary);
+}
+
+.nyxia-seek-loop-band {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--accent-tertiary, var(--accent-secondary)) 28%, transparent);
+  border-top: 1px solid var(--accent-tertiary, var(--accent-secondary));
+  border-bottom: 1px solid var(--accent-tertiary, var(--accent-secondary));
+  pointer-events: none;
+  z-index: 1;
+}
+
+.nyxia-seek-loop-pin {
+  position: absolute;
+  top: 50%;
+  width: 3px;
+  height: 14px;
+  border-radius: 9999px;
+  transform: translate(-50%, -50%);
+  background: var(--accent-tertiary, var(--accent-secondary));
+  box-shadow: 0 0 0 1px var(--bg-primary);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.nyxia-seek-loop-pin--a::before,
+.nyxia-seek-loop-pin--b::before {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.5625rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent-tertiary, var(--accent-secondary));
+}
+
+.nyxia-seek-loop-pin--a::before {
+  content: 'A';
+}
+
+.nyxia-seek-loop-pin--b::before {
+  content: 'B';
+}
+
+.nyxia-zoom-overview {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+  pointer-events: auto;
+}
+
+.nyxia-zoom-overview-track {
+  position: relative;
+  flex: 1;
+  height: 12px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--text-primary) 16%, transparent);
+  cursor: grab;
+  touch-action: none;
+  overflow: hidden;
+}
+
+.nyxia-zoom-overview-track:active {
+  cursor: grabbing;
+}
+
+.nyxia-zoom-overview-range {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border-radius: 9999px;
+  background: var(--range-fill, var(--accent-secondary));
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+.nyxia-zoom-overview-loop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--accent-tertiary, var(--accent-secondary)) 35%, transparent);
+  border-left: 1px solid var(--accent-tertiary, var(--accent-secondary));
+  border-right: 1px solid var(--accent-tertiary, var(--accent-secondary));
+  pointer-events: none;
+}
+
+.nyxia-zoom-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--accent-primary);
+  pointer-events: none;
+}
+
+.nyxia-zoom-window {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 10px;
+  border-radius: 9999px;
+  border: 1px solid var(--accent-primary);
+  background: color-mix(in srgb, var(--accent-primary) 22%, transparent);
+  pointer-events: none;
+  transition: background-color 0.12s ease;
+}
+
+.nyxia-zoom-window--dragging {
+  background: color-mix(in srgb, var(--accent-primary) 34%, transparent);
+}
+
+.nyxia-zoom-readout {
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, white 86%, transparent);
+  text-shadow: 0 1px 2px color-mix(in srgb, black 65%, transparent);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.nyxia-zoom-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--accent-primary) 88%, black);
+  color: white;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.nyxia-zoom-reset {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid color-mix(in srgb, white 26%, transparent);
+  border-radius: 9999px;
+  background: color-mix(in srgb, black 62%, transparent);
+  color: color-mix(in srgb, white 92%, transparent);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.nyxia-zoom-reset:hover {
+  background: color-mix(in srgb, black 82%, transparent);
+  border-color: color-mix(in srgb, white 48%, transparent);
+}
+
+.nyxia-timeline-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.625rem;
+  border: 1px solid color-mix(in srgb, white 16%, transparent);
+  background: color-mix(in srgb, black 72%, transparent);
+  color: color-mix(in srgb, white 92%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.nyxia-timeline-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.nyxia-timeline-label {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: color-mix(in srgb, white 68%, transparent);
+  margin-right: 0.1rem;
+  white-space: nowrap;
+}
+
+.nyxia-timeline-divider {
+  width: 1px;
+  height: 1rem;
+  background: color-mix(in srgb, white 20%, transparent);
+  flex-shrink: 0;
+}
+
+.nyxia-timeline-hint {
+  margin-left: auto;
+  font-size: 0.6875rem;
+  color: color-mix(in srgb, white 60%, transparent);
+  white-space: nowrap;
+}
+
+.nyxia-timeline-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 1.6rem;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid color-mix(in srgb, white 18%, transparent);
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, white 10%, transparent);
+  color: color-mix(in srgb, white 92%, transparent);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.nyxia-timeline-chip--icon {
+  width: 1.6rem;
+  padding: 0;
+}
+
+.nyxia-timeline-chip:hover:not(:disabled) {
+  background: color-mix(in srgb, white 22%, transparent);
+  border-color: color-mix(in srgb, white 34%, transparent);
+  color: white;
+}
+
+.nyxia-timeline-chip:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+.nyxia-timeline-chip:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
+.nyxia-timeline-chip--active {
+  background: color-mix(in srgb, var(--accent-primary) 32%, transparent);
+  border-color: color-mix(in srgb, var(--accent-primary) 72%, transparent);
+  color: white;
+  font-weight: 600;
+}
+
+.nyxia-ctrl-btn--active {
+  background: color-mix(in srgb, var(--accent-primary) 22%, transparent);
+  color: var(--accent-primary);
+}
+
+.nyxia-player-controls--compact .nyxia-timeline-toolbar {
+  gap: 0.25rem;
+  padding: 0.25rem 0.35rem;
+}
+
+.nyxia-player-controls--compact .nyxia-timeline-chip {
+  min-height: 1.4rem;
+  padding: 0.1rem 0.35rem;
+  font-size: 0.625rem;
+}
+
+.nyxia-player-controls--compact .nyxia-timeline-chip--icon {
+  width: 1.4rem;
+  padding: 0;
+}
+
+.nyxia-player-controls--compact .nyxia-timeline-divider,
+.nyxia-player-controls--compact .nyxia-timeline-hint,
+.nyxia-player-controls--compact .nyxia-zoom-readout {
+  display: none;
+}
+
+/* --- Fullscreen Host Support --- */
+
+html.nyxia-has-pseudo-fullscreen,
+html.nyxia-has-pseudo-fullscreen body {
+  overflow: hidden !important;
+}
+
+html.nyxia-has-pseudo-fullscreen *:has(.nyxia-player-host--fullscreen) {
+  transform: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  perspective: none !important;
+  contain: none !important;
+  overflow: visible !important;
+  z-index: auto !important;
+}
+
+.nyxia-player-host--fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483647 !important;
+}
+
+.theater-video-host:fullscreen,
+.quad-theater-video-host:fullscreen,
+.x-detail-player:fullscreen,
+[data-nyxia-player-host='true']:fullscreen,
+.nyxia-player-host--fullscreen {
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  background: black !important;
+  overflow: hidden !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.theater-video-host:-webkit-full-screen,
+.quad-theater-video-host:-webkit-full-screen,
+.x-detail-player:-webkit-full-screen,
+[data-nyxia-player-host='true']:-webkit-full-screen {
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  background: black !important;
+  overflow: hidden !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.theater-video-host:fullscreen video:not(.nyxia-seek-preview-engine),
+.quad-theater-video-host:fullscreen video:not(.nyxia-seek-preview-engine),
+.x-detail-player:fullscreen video:not(.nyxia-seek-preview-engine),
+[data-nyxia-player-host='true']:fullscreen video:not(.nyxia-seek-preview-engine),
+.nyxia-player-host--fullscreen video:not(.nyxia-seek-preview-engine) {
+  width: 100% !important;
+  height: 100% !important;
+  max-height: 100vh !important;
+  max-width: 100vw !important;
+  object-fit: contain !important;
+  border-radius: 0 !important;
+}
+
+.theater-video-host:-webkit-full-screen video:not(.nyxia-seek-preview-engine),
+.quad-theater-video-host:-webkit-full-screen video:not(.nyxia-seek-preview-engine),
+.x-detail-player:-webkit-full-screen video:not(.nyxia-seek-preview-engine),
+[data-nyxia-player-host='true']:-webkit-full-screen video:not(.nyxia-seek-preview-engine) {
+  width: 100% !important;
+  height: 100% !important;
+  max-height: 100vh !important;
+  max-width: 100vw !important;
+  object-fit: contain !important;
+  border-radius: 0 !important;
+}

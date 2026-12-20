@@ -38,7 +38,9 @@ function difference(session: FocusTrainingSession): string {
           近期紀錄
         </h2>
       </div>
-      <span class="shrink-0 pt-1 text-sm tabular-nums text-muted">{{ sessions.length }} Sessions</span>
+      <span class="shrink-0 pt-1 text-sm tabular-nums text-muted"
+        >{{ sessions.length }} Sessions</span
+      >
     </div>
 
     <div v-if="sessions.length" class="mt-6 space-y-3">

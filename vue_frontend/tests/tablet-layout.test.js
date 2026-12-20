@@ -14,7 +14,10 @@ import { isTabletUserAgent } from '../src/lib/tablet-layout.js'
 const root = dirname(fileURLToPath(import.meta.url))
 
 test('iPad 與 Android 平板算平板，手機與電腦不算', () => {
-  assert.equal(isTabletUserAgent({ userAgent: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)' }), true)
+  assert.equal(
+    isTabletUserAgent({ userAgent: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)' }),
+    true
+  )
   assert.equal(
     isTabletUserAgent({
       userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
@@ -32,10 +35,15 @@ test('iPad 與 Android 平板算平板，手機與電腦不算', () => {
     false
   )
   assert.equal(
-    isTabletUserAgent({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile' }),
+    isTabletUserAgent({
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile',
+    }),
     false
   )
-  assert.equal(isTabletUserAgent({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel Tablet)' }), true)
+  assert.equal(
+    isTabletUserAgent({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel Tablet)' }),
+    true
+  )
   assert.equal(
     isTabletUserAgent({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile' }),
     false
@@ -60,10 +68,7 @@ test('選擇器掛上平板手機版與電腦版條件', () => {
   assert.equal(prefixMobileSelector('.sidebar'), 'html[data-layout="mobile"] .sidebar')
   assert.equal(prefixMobileSelector('html'), 'html[data-layout="mobile"]')
   assert.equal(prefixMobileSelector(':root'), 'html[data-layout="mobile"]')
-  assert.equal(
-    prefixDesktopSelector('.wide'),
-    'html:not([data-layout="mobile"]) .wide'
-  )
+  assert.equal(prefixDesktopSelector('.wide'), 'html:not([data-layout="mobile"]) .wide')
 })
 
 test('PostCSS 讓手機版規則在平板屬性下生效，並擋住較寬斷點', async () => {

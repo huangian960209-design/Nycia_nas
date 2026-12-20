@@ -13,7 +13,10 @@ const NAV_ICON_PATHS = {
     'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z',
     'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   ],
-  'desktop-window': ['M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5z', 'M8 21h8M12 17v4'],
+  'desktop-window': [
+    'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5z',
+    'M8 21h8M12 17v4',
+  ],
   'focus-training': ['M12 22a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 7v5l3 2'],
   bookmarklet: ['M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17l-6-3.5L6 21V4z'],
   extensions: [
@@ -551,7 +554,9 @@ export function createFocusTrainingPanel({
     return () => {
       const summary = todaySummary.value
       const avgError =
-        summary.averagePerceptionError === null ? '—' : formatDuration(summary.averagePerceptionError)
+        summary.averagePerceptionError === null
+          ? '—'
+          : formatDuration(summary.averagePerceptionError)
 
       return h('div', { class: 'nyxia-settings-stack' }, [
         renderSettingsPageHeader(h, {
@@ -626,7 +631,10 @@ export function createTrainingSetup({ h, computed, perceivedRateRange }) {
       title: '隱藏時間',
       subtitle: 'Hidden Time',
       description: '完全隱藏時間，直到訓練結束',
-      icon: ['M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94', 'M1 1l22 22'],
+      icon: [
+        'M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94',
+        'M1 1l22 22',
+      ],
     },
     {
       value: 'distorted',
@@ -883,38 +891,44 @@ export function createTrainingHistory({ h, formatDuration, formatSignedDuration 
             ? h(
                 'div',
                 { class: 'nyxia-history-list' },
-                sessions.slice(0, 20).map((session) =>
-                  h('article', { key: session.id, class: 'nyxia-history-row' }, [
-                    h('div', { class: 'nyxia-history-main' }, [
-                      h('div', { class: 'nyxia-history-mode' }, MODE_LABELS[session.mode] || session.mode),
-                      h(
-                        'div',
-                        { class: 'nyxia-history-time' },
-                        new Date(session.startTime).toLocaleString('zh-TW')
-                      ),
-                    ]),
-                    h('div', { class: 'nyxia-history-metric' }, [
-                      h('span', { class: 'nyxia-history-metric-label' }, '實際'),
-                      h(
-                        'span',
-                        { class: 'nyxia-history-metric-val' },
-                        formatDuration(session.actualDuration ?? 0)
-                      ),
-                    ]),
-                    h('div', { class: 'nyxia-history-metric' }, [
-                      h('span', { class: 'nyxia-history-metric-label' }, '誤差'),
-                      h('span', { class: 'nyxia-history-metric-val' }, formatDiff(session)),
-                    ]),
-                    h('div', { class: 'nyxia-history-metric' }, [
-                      h('span', { class: 'nyxia-history-metric-label' }, '比例 / 中斷'),
-                      h(
-                        'span',
-                        { class: 'nyxia-history-metric-val' },
-                        `${session.perceptionRatio === undefined ? '—' : `${session.perceptionRatio.toFixed(2)}×`} / ${session.interruptions}`
-                      ),
-                    ]),
-                  ])
-                )
+                sessions
+                  .slice(0, 20)
+                  .map((session) =>
+                    h('article', { key: session.id, class: 'nyxia-history-row' }, [
+                      h('div', { class: 'nyxia-history-main' }, [
+                        h(
+                          'div',
+                          { class: 'nyxia-history-mode' },
+                          MODE_LABELS[session.mode] || session.mode
+                        ),
+                        h(
+                          'div',
+                          { class: 'nyxia-history-time' },
+                          new Date(session.startTime).toLocaleString('zh-TW')
+                        ),
+                      ]),
+                      h('div', { class: 'nyxia-history-metric' }, [
+                        h('span', { class: 'nyxia-history-metric-label' }, '實際'),
+                        h(
+                          'span',
+                          { class: 'nyxia-history-metric-val' },
+                          formatDuration(session.actualDuration ?? 0)
+                        ),
+                      ]),
+                      h('div', { class: 'nyxia-history-metric' }, [
+                        h('span', { class: 'nyxia-history-metric-label' }, '誤差'),
+                        h('span', { class: 'nyxia-history-metric-val' }, formatDiff(session)),
+                      ]),
+                      h('div', { class: 'nyxia-history-metric' }, [
+                        h('span', { class: 'nyxia-history-metric-label' }, '比例 / 中斷'),
+                        h(
+                          'span',
+                          { class: 'nyxia-history-metric-val' },
+                          `${session.perceptionRatio === undefined ? '—' : `${session.perceptionRatio.toFixed(2)}×`} / ${session.interruptions}`
+                        ),
+                      ]),
+                    ])
+                  )
               )
             : renderSettingsEmptyState(h, { text: '尚未完成任何訓練' }),
         ]
@@ -961,10 +975,15 @@ export function createBookmarkletPanel({ h, ref, computed, buildBookmarkletHref,
           h,
           {
             title: '連線設定',
-            description: '預設使用目前瀏覽的 Nyxia 網址；若透過反向代理或自訂網域開啟，請填入實際入口。',
+            description:
+              '預設使用目前瀏覽的 Nyxia 網址；若透過反向代理或自訂網域開啟，請填入實際入口。',
           },
           [
-            h('label', { for: 'bookmarklet-origin', class: 'nyxia-training-label' }, 'Nyxia 網址（選填）'),
+            h(
+              'label',
+              { for: 'bookmarklet-origin', class: 'nyxia-training-label' },
+              'Nyxia 網址（選填）'
+            ),
             h('input', {
               id: 'bookmarklet-origin',
               type: 'url',
@@ -1037,7 +1056,9 @@ export function createBookmarkletPanel({ h, ref, computed, buildBookmarkletHref,
                 h('span', {}, '複製書籤連結'),
               ]
             ),
-            copyFeedback.value ? h('span', { class: 'nyxia-bookmarklet-feedback' }, copyFeedback.value) : null,
+            copyFeedback.value
+              ? h('span', { class: 'nyxia-bookmarklet-feedback' }, copyFeedback.value)
+              : null,
           ]),
         ]),
       ])
@@ -1238,7 +1259,11 @@ export function createStorageDataPanel({
                 ? [
                     h(
                       'div',
-                      { class: 'nyxia-capacity-bar', role: 'img', 'aria-label': '媒體分類容量比例' },
+                      {
+                        class: 'nyxia-capacity-bar',
+                        role: 'img',
+                        'aria-label': '媒體分類容量比例',
+                      },
                       cap.items.map((item) =>
                         h('div', {
                           key: item.key,

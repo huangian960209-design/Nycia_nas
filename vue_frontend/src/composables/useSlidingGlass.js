@@ -158,10 +158,10 @@ export function useSlidingGlass({
       ]
     } catch {
       animations = [
-        glass.animate(
-          [{ translate: `${from.x}px ${from.y}px` }, { translate: `${x}px ${y}px` }],
-          { duration, easing: FALLBACK_EASING }
-        ),
+        glass.animate([{ translate: `${from.x}px ${from.y}px` }, { translate: `${x}px ${y}px` }], {
+          duration,
+          easing: FALLBACK_EASING,
+        }),
       ]
     }
   }

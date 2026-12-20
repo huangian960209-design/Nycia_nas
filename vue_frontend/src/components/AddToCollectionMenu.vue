@@ -23,7 +23,11 @@ const memberIds = ref(new Set())
 const newListName = ref('')
 const creating = ref(false)
 
-const normalizedAvid = computed(() => String(props.avid || '').trim().toUpperCase())
+const normalizedAvid = computed(() =>
+  String(props.avid || '')
+    .trim()
+    .toUpperCase()
+)
 
 async function refreshMenu() {
   if (!normalizedAvid.value) return

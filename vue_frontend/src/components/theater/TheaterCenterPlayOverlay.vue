@@ -324,7 +324,11 @@ function startLongPress() {
       if (pressedZone === 'forward') video.playbackRate = longPressRate.value
     }
     applyRate()
-    if (video.paused) video.play().then(applyRate).catch(() => {})
+    if (video.paused)
+      video
+        .play()
+        .then(applyRate)
+        .catch(() => {})
     return
   }
   video.pause()

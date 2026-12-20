@@ -15,7 +15,9 @@ function createSvgIcon(paths, viewBox = '0 0 20 20') {
 
 const ICONS = {
   chevronDown: createSvgIcon('<path d="M5.5 7.5L10 12l4.5-4.5" />'),
-  sidebar: createSvgIcon('<rect x="3" y="3.5" width="14" height="13" rx="2" /><path d="M8 3.5v13" />'),
+  sidebar: createSvgIcon(
+    '<rect x="3" y="3.5" width="14" height="13" rx="2" /><path d="M8 3.5v13" />'
+  ),
   back: createSvgIcon('<path d="M12.5 5L7.5 10l5 5" />'),
   forward: createSvgIcon('<path d="M7.5 5l5 5-5 5" />'),
   search: createSvgIcon('<circle cx="9" cy="9" r="5" /><path d="M13 13l4 4" />'),

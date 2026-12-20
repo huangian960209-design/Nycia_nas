@@ -45,8 +45,22 @@ test('WebRTC timeout and cancellation settle even if connection setup does not r
   await assert.rejects(pending, axios.isCancel)
 })
 
+test('WebRTC array buffers preserve zero bytes and bytes above 127', async () => {
+  const adapter = createWebRtcAdapter(async () => ({
+    request: async () => ({
+      status: 200,
+      statusText: 'OK',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: 'AH+A/w==',
+    }),
+  }))
+  const client = axios.create({ adapter: adapter.request })
+  const { data } = await client.get('/nassav/api/cover', { responseType: 'arraybuffer' })
+  assert.deepEqual(new Uint8Array(data), new Uint8Array([0, 127, 128, 255]))
+})
+
 test('native media proxy streams bounded ranges, preserves seek and cancels unread chunks', async () => {
-  const bytes = Buffer.alloc(5 * 1024 * 1024, 7)
+  const bytes = Buffer.alloc(5 * 1024 * 1024, Buffer.from([0, 128, 255]))
   const requests = []
   const send = async (request) => {
     requests.push(request)
@@ -72,7 +86,9 @@ test('native media proxy streams bounded ranges, preserves seek and cancels unre
   assert.equal(response.status, 206)
   assert.equal(response.headers.get('content-range'), `bytes 100-4500000/${bytes.length}`)
   assert.equal(response.headers.get('cache-control'), 'no-store')
-  assert.equal((await response.arrayBuffer()).byteLength, 4499901)
+  const received = Buffer.from(await response.arrayBuffer())
+  assert.equal(received.byteLength, 4499901)
+  assert.ok(received.equals(bytes.subarray(100, 4500001)))
   assert.equal(requests.length, 4)
   const unread = await proxyRemoteRequest(
     new Request('https://app.test/nassav/api/xvideos/1/stream'),

@@ -1,13 +1,5 @@
 <script>
-import {
-  h,
-  ref,
-  reactive,
-  computed,
-  onMounted,
-  onBeforeUnmount,
-  nextTick,
-} from 'vue'
+import { h, ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { resourceApi, actorApi, xVideoApi } from '../api/index.js'
 import { useResourceStore } from '../stores/resource.js'

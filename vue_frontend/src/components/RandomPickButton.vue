@@ -34,9 +34,7 @@ async function handlePick() {
     await router.push({ name: 'ResourceDetail', params: { avid } })
   } catch (err) {
     const message =
-      err.code === 404
-        ? '目前篩選條件下沒有可抽選的資源'
-        : err.message || '盲盒抽選失敗'
+      err.code === 404 ? '目前篩選條件下沒有可抽選的資源' : err.message || '盲盒抽選失敗'
     emit('error', message)
   } finally {
     loading.value = false

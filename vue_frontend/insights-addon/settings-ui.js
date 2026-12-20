@@ -56,7 +56,9 @@ export function renderSettingsChoiceCard(
     [
       h('div', { class: 'settings-choice-card-top' }, [
         h('div', { class: 'settings-choice-card-title-wrap' }, [
-          icon ? h('span', { class: 'settings-choice-card-icon', 'aria-hidden': 'true' }, [icon]) : null,
+          icon
+            ? h('span', { class: 'settings-choice-card-icon', 'aria-hidden': 'true' }, [icon])
+            : null,
           h('div', { class: 'settings-choice-card-titles' }, [
             h('span', { class: 'settings-choice-card-title' }, title),
             subtitle ? h('span', { class: 'settings-choice-card-subtitle' }, subtitle) : null,
@@ -113,9 +115,17 @@ export function renderSettingsPathRow(
     h('div', { class: 'nyxia-path-row-main' }, [
       h('div', { class: 'nyxia-path-row-info' }, [
         h('div', { class: 'nyxia-path-row-label' }, label),
-        h('div', { class: 'nyxia-path-row-value', title: displayPath || '' }, displayPath || '沿用預設位置'),
+        h(
+          'div',
+          { class: 'nyxia-path-row-value', title: displayPath || '' },
+          displayPath || '沿用預設位置'
+        ),
         pendingPath && pendingPath !== path
-          ? h('div', { class: 'nyxia-path-row-pending' }, `待重啟生效（目前：${path || '預設位置'}）`)
+          ? h(
+              'div',
+              { class: 'nyxia-path-row-pending' },
+              `待重啟生效（目前：${path || '預設位置'}）`
+            )
           : null,
         hint ? h('div', { class: 'nyxia-path-row-hint' }, hint) : null,
       ]),

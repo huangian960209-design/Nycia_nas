@@ -8,10 +8,7 @@ export const REEL_CLIP_COUNT = 7
  * @param {number} [count]
  * @param {() => number} [random]
  */
-export function randomReelClipRatios(
-  count = REEL_CLIP_COUNT,
-  random = Math.random
-) {
+export function randomReelClipRatios(count = REEL_CLIP_COUNT, random = Math.random) {
   const clips = Math.max(0, Number(count) || 0)
   const span = REEL_CLIP_RATIO_MAX - REEL_CLIP_RATIO_MIN
   return Array.from({ length: clips }, () => REEL_CLIP_RATIO_MIN + random() * span)
@@ -121,9 +118,7 @@ export function spreadReelClips(clips, random = Math.random) {
     }
     groups.get(avid).push(clip)
   }
-  const buckets = shuffleItems(order, random).map((avid) =>
-    shuffleItems(groups.get(avid), random)
-  )
+  const buckets = shuffleItems(order, random).map((avid) => shuffleItems(groups.get(avid), random))
   const spread = []
   let pending = buckets.filter((bucket) => bucket.length)
   while (pending.length) {

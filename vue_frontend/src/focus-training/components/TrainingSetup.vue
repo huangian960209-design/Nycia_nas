@@ -1,10 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { perceivedRateSampleRange } from '../services/focusTimerEngine'
-import type {
-  FocusTrainingMode,
-  FocusTrainingSettings,
-} from '../types/focusTraining'
+import type { FocusTrainingMode, FocusTrainingSettings } from '../types/focusTraining'
 
 const props = withDefaults(
   defineProps<{
@@ -72,18 +69,12 @@ const distortedRateRange = computed(() =>
   >
     <div>
       <p class="text-xs uppercase tracking-[0.22em] text-muted">Training Setup</p>
-      <h2
-        class="mt-1.5 font-semibold text-primary"
-        :class="embedded ? 'text-lg' : 'text-xl'"
-      >
+      <h2 class="mt-1.5 font-semibold text-primary" :class="embedded ? 'text-lg' : 'text-xl'">
         建立訓練 Session
       </h2>
     </div>
 
-    <div
-      v-if="settings.mode !== 'random'"
-      class="mt-8 border-t border-[var(--border-color)] pt-7"
-    >
+    <div v-if="settings.mode !== 'random'" class="mt-8 border-t border-[var(--border-color)] pt-7">
       <label for="training-duration" class="block text-sm font-medium text-secondary">
         實際／目標時間
       </label>
@@ -111,10 +102,7 @@ const distortedRateRange = computed(() =>
       </div>
     </div>
 
-    <div
-      v-else
-      class="mt-8 grid gap-5 border-t border-[var(--border-color)] pt-7 sm:grid-cols-2"
-    >
+    <div v-else class="mt-8 grid gap-5 border-t border-[var(--border-color)] pt-7 sm:grid-cols-2">
       <label class="text-sm text-secondary">
         Minimum（分鐘）
         <input
@@ -216,10 +204,7 @@ const distortedRateRange = computed(() =>
         />
         隨機倍數（開始時在範圍內抽樣，不顯示精確倍率）
       </label>
-      <label
-        v-if="settings.randomPerceivedRate"
-        class="mt-4 block text-sm text-secondary"
-      >
+      <label v-if="settings.randomPerceivedRate" class="mt-4 block text-sm text-secondary">
         隨機幅度 ±{{ settings.perceivedRateJitter.toFixed(2) }}
         <input
           :value="settings.perceivedRateJitter"

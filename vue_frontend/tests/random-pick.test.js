@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import {
-  computeResourcePickWeight,
-  pickWeightedRandom,
-} from '../src/lib/random-pick.js'
+import { computeResourcePickWeight, pickWeightedRandom } from '../src/lib/random-pick.js'
 import { buildResourceListParams } from '../src/lib/resource-list-params.js'
 
 test('computeResourcePickWeight favors unwatched over watched', () => {

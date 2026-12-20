@@ -21,15 +21,25 @@ function sourceOf(video) {
 }
 
 function snapshot(video, state) {
-  if (!video.parentElement || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return false
+  if (!video.parentElement || video.readyState < 2 || !video.videoWidth || !video.videoHeight)
+    return false
   try {
     if (!state.canvas) {
       state.canvas = video.ownerDocument.createElement('canvas')
       state.canvas.setAttribute('aria-hidden', 'true')
-      Object.assign(state.canvas.style, { position: 'absolute', left: '0', width: '100%', objectFit: 'contain', pointerEvents: 'none', zIndex: '2', visibility: 'hidden' })
+      Object.assign(state.canvas.style, {
+        position: 'absolute',
+        left: '0',
+        width: '100%',
+        objectFit: 'contain',
+        pointerEvents: 'none',
+        zIndex: '2',
+        visibility: 'hidden',
+      })
       video.parentElement.appendChild(state.canvas)
       const position = () => {
-        if (state.canvas) Object.assign(state.canvas.style, { top: video.style.top, height: video.style.height })
+        if (state.canvas)
+          Object.assign(state.canvas.style, { top: video.style.top, height: video.style.height })
       }
       position()
       if (typeof MutationObserver === 'function') {

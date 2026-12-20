@@ -7,8 +7,7 @@
 
 const PHONE_WIDTH_PX = 390
 
-const WIDTH_FACT =
-  /(?:\b(min|max)-width\s*:\s*|\bwidth\s*(<=|>=|<|>)\s*)([\d.]+)(px|rem|em)\b/gi
+const WIDTH_FACT = /(?:\b(min|max)-width\s*:\s*|\bwidth\s*(<=|>=|<|>)\s*)([\d.]+)(px|rem|em)\b/gi
 
 export function splitTopLevelCommas(value) {
   const parts = []

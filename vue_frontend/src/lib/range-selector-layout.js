@@ -107,7 +107,8 @@ export function assignCalloutRows(entries) {
  */
 export function calloutSpan(startSeconds, endSeconds, duration, trackWidthPx, layout) {
   const width = Math.max(0, Number(trackWidthPx) || 0)
-  const startX = (timestampPercent(startSeconds, duration) / 100) * width + (layout.start?.shiftPx || 0)
+  const startX =
+    (timestampPercent(startSeconds, duration) / 100) * width + (layout.start?.shiftPx || 0)
   const endX = (timestampPercent(endSeconds, duration) / 100) * width + (layout.end?.shiftPx || 0)
   const half = CALLOUT_CHIP_WIDTH / 2
   return {
@@ -170,7 +171,10 @@ export function layoutRangeHitTargets(ranges, duration, trackWidthPx) {
     if (cluster.length === 1) {
       const item = cluster[0]
       item.width = RANGE_HIT_PX
-      item.left = Math.min(Math.max(item.mid - RANGE_HIT_PX / 2, 0), Math.max(0, width - RANGE_HIT_PX))
+      item.left = Math.min(
+        Math.max(item.mid - RANGE_HIT_PX / 2, 0),
+        Math.max(0, width - RANGE_HIT_PX)
+      )
       const blocked = wide.some(
         (other) => item.left < other.left + other.width && item.left + item.width > other.left
       )

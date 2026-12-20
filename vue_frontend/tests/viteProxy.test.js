@@ -77,7 +77,8 @@ test('Vite proxies HTTP and WebSocket under the page host with session cookie an
       ...config,
       configFile: false,
       optimizeDeps: { noDiscovery: true },
-      server: { ...config.server, port: 0, watch: null },
+      // Vite can resolve port 0 to 5173, which another test or dev server may own.
+      server: { ...config.server, port: 0, strictPort: false, watch: null },
     })
     await vite.listen()
     const port = vite.httpServer.address().port

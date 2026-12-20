@@ -32,10 +32,7 @@ test('keyboardSeekDelta maps arrows and ignores editable targets', () => {
   assert.equal(keyboardSeekDelta({ key: 'ArrowLeft' }), -10)
   assert.equal(keyboardSeekDelta({ key: 'ArrowRight' }), 10)
   assert.equal(keyboardSeekDelta({ key: 'ArrowRight', ctrlKey: true }), 0)
-  assert.equal(
-    keyboardSeekDelta({ key: 'ArrowLeft', target: { tagName: 'INPUT' } }),
-    0
-  )
+  assert.equal(keyboardSeekDelta({ key: 'ArrowLeft', target: { tagName: 'INPUT' } }), 0)
   assert.equal(keyboardSeekDelta({ key: 'Space' }), 0)
 })
 

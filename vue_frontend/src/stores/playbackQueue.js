@@ -99,10 +99,7 @@ export const usePlaybackQueueStore = defineStore('playbackQueue', () => {
           .filter(Boolean)
       }
       if (Number.isInteger(saved.currentIndex)) {
-        currentIndex.value = Math.min(
-          Math.max(saved.currentIndex, -1),
-          items.value.length - 1
-        )
+        currentIndex.value = Math.min(Math.max(saved.currentIndex, -1), items.value.length - 1)
       }
       if (typeof saved.autoPlayNext === 'boolean') autoPlayNext.value = saved.autoPlayNext
       if (typeof saved.skipOnFailure === 'boolean') {
@@ -190,12 +187,7 @@ export const usePlaybackQueueStore = defineStore('playbackQueue', () => {
     const to = Number(toIndex)
     const next = reorderQueueItems(items.value, from, to)
     if (next === items.value) return
-    currentIndex.value = resolveIndexAfterReorder(
-      currentIndex.value,
-      from,
-      to,
-      items.value.length
-    )
+    currentIndex.value = resolveIndexAfterReorder(currentIndex.value, from, to, items.value.length)
     items.value = next
   }
 

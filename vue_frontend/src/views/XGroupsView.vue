@@ -32,7 +32,9 @@ async function load() {
   try {
     const params = { page: page.value, page_size: 24 }
     if (searchQuery.value.trim()) params.q = searchQuery.value.trim()
-    const result = isCreators.value ? await xVideoApi.creators(params) : await xVideoApi.tags(params)
+    const result = isCreators.value
+      ? await xVideoApi.creators(params)
+      : await xVideoApi.tags(params)
     items.value = result.data || []
     pagination.value = result.pagination || pagination.value
   } catch (error) {
@@ -98,10 +100,16 @@ onMounted(load)
     />
 
     <p v-if="loading" class="text-sm text-text-muted">載入中</p>
-    <p v-else-if="loadError" class="rounded-lg border border-white/10 bg-bg-secondary p-4 text-text-secondary">
+    <p
+      v-else-if="loadError"
+      class="rounded-lg border border-white/10 bg-bg-secondary p-4 text-text-secondary"
+    >
       {{ loadError }}
     </p>
-    <p v-else-if="!items.length" class="rounded-lg border border-white/10 bg-bg-secondary p-4 text-text-secondary">
+    <p
+      v-else-if="!items.length"
+      class="rounded-lg border border-white/10 bg-bg-secondary p-4 text-text-secondary"
+    >
       還沒有資料。
     </p>
     <div v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

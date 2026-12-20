@@ -232,7 +232,11 @@ onMounted(async () => {
         class="w-full rounded-lg border border-white/10 bg-bg-secondary px-4 py-3 text-text-primary sm:max-w-xs"
         @input="onSearchInput"
       />
-      <CustomSelect v-model="favorite" :options="favoriteOptions" @update:model-value="onFilterChange" />
+      <CustomSelect
+        v-model="favorite"
+        :options="favoriteOptions"
+        @update:model-value="onFilterChange"
+      />
       <CustomSelect
         v-if="!creatorId"
         v-model="creatorFilter"
@@ -248,13 +252,22 @@ onMounted(async () => {
     </div>
 
     <p v-if="loading" class="text-sm text-text-muted">載入中</p>
-    <p v-else-if="loadError" class="rounded-lg border border-white/10 bg-bg-secondary p-4 text-text-secondary">
+    <p
+      v-else-if="loadError"
+      class="rounded-lg border border-white/10 bg-bg-secondary p-4 text-text-secondary"
+    >
       {{ loadError }}
     </p>
-    <p v-else-if="!videos.length" class="rounded-lg border border-white/10 bg-bg-secondary p-4 text-text-secondary">
+    <p
+      v-else-if="!videos.length"
+      class="rounded-lg border border-white/10 bg-bg-secondary p-4 text-text-secondary"
+    >
       還沒有符合條件的影片。
     </p>
-    <div v-else class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <div
+      v-else
+      class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+    >
       <XVideoCard v-for="video in videos" :key="video.id" :video="video" />
     </div>
 

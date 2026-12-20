@@ -50,17 +50,38 @@ test('perception ratio represents subjective time divided by actual time', () =>
 })
 
 test('random duration remains inside the configured range', () => {
-  assert.equal(randomDurationSeconds(8, 20, () => 0), 480)
-  assert.equal(randomDurationSeconds(8, 20, () => 1), 1200)
-  assert.equal(randomDurationSeconds(20, 8, () => 0.5), 840)
+  assert.equal(
+    randomDurationSeconds(8, 20, () => 0),
+    480
+  )
+  assert.equal(
+    randomDurationSeconds(8, 20, () => 1),
+    1200
+  )
+  assert.equal(
+    randomDurationSeconds(20, 8, () => 0.5),
+    840
+  )
 })
 
 test('random perceived rate stays inside the sample range', () => {
   assert.deepEqual(perceivedRateSampleRange(0.55, 0.15), { min: 0.4, max: 0.7 })
-  assert.equal(randomPerceivedRate(0.55, 0.15, () => 0), 0.4)
-  assert.equal(randomPerceivedRate(0.55, 0.15, () => 1), 0.7)
-  assert.equal(randomPerceivedRate(0.3, 0.2, () => 0), 0.25)
-  assert.equal(randomPerceivedRate(0.95, 0.2, () => 1), 1)
+  assert.equal(
+    randomPerceivedRate(0.55, 0.15, () => 0),
+    0.4
+  )
+  assert.equal(
+    randomPerceivedRate(0.55, 0.15, () => 1),
+    0.7
+  )
+  assert.equal(
+    randomPerceivedRate(0.3, 0.2, () => 0),
+    0.25
+  )
+  assert.equal(
+    randomPerceivedRate(0.95, 0.2, () => 1),
+    1
+  )
 })
 
 test('summary includes completed sessions with measured durations', () => {

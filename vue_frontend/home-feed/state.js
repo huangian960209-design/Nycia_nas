@@ -27,16 +27,30 @@ export function createRandomFeed(api, random = Math.random) {
   let total = 0
   return async function next() {
     if (!pages) {
-      first = await api.getList({ page: 1, page_size: PAGE_SIZE, sort_by: 'metadata_create_time', order: 'desc' })
+      first = await api.getList({
+        page: 1,
+        page_size: PAGE_SIZE,
+        sort_by: 'metadata_create_time',
+        order: 'desc',
+      })
       total = Number(first.pagination?.total)
       if (!Number.isFinite(total) || total < 0) throw new Error('無法取得資源庫數量，請重試')
-      pages = shuffle(Array.from({ length: Math.ceil(total / PAGE_SIZE) }, (_, index) => index + 1), random)
+      pages = shuffle(
+        Array.from({ length: Math.ceil(total / PAGE_SIZE) }, (_, index) => index + 1),
+        random
+      )
     }
     if (!pages.length) return { items: [], more: false, total }
     const page = pages[0]
-    const response = page === 1 ? first : await api.getList({
-      page, page_size: PAGE_SIZE, sort_by: 'metadata_create_time', order: 'desc',
-    })
+    const response =
+      page === 1
+        ? first
+        : await api.getList({
+            page,
+            page_size: PAGE_SIZE,
+            sort_by: 'metadata_create_time',
+            order: 'desc',
+          })
     pages.shift() // A failed request remains available for retry.
     if (page === 1) first = null
     return { items: shuffle(response.data || [], random), more: pages.length > 0, total }
@@ -44,7 +58,7 @@ export function createRandomFeed(api, random = Math.random) {
 }
 
 export function mergeResources(existing, incoming) {
-  const map = new Map(existing.map(item => [item.avid, item]))
+  const map = new Map(existing.map((item) => [item.avid, item]))
   for (const item of incoming) {
     if (!item?.avid) continue
     if (map.has(item.avid)) Object.assign(map.get(item.avid), item)
@@ -56,7 +70,26 @@ export function mergeResources(existing, incoming) {
 export function unfinished(item) {
   const position = Number(item.playback_position_seconds) || 0
   const duration = Number(item.duration) || 0
-  return !!item.last_watched_at && position > 0 && !item.watched && (!duration || position < duration)
+  return (
+    !!item.last_watched_at && position > 0 && !item.watched && (!duration || position < duration)
+  )
+}
+
+export function normalizeX(item) {
+  return {
+    ...item,
+    avid: `x:${item.id}`,
+    feedType: 'x',
+    has_video: item.file_exists,
+  }
+}
+
+export function normalizePost(post) {
+  return {
+    ...post,
+    avid: post.id,
+    feedType: 'post',
+  }
 }
 
 export function hasNext(response, page) {
@@ -65,7 +98,7 @@ export function hasNext(response, page) {
   return (response.data || []).length === PAGE_SIZE
 }
 
-export async function fetchFeedPage(api, tab, page) {
+export async function fetchFeedPage(api, tab, page, xVideoApi) {
   const base = { page, page_size: PAGE_SIZE, order: 'desc' }
   if (tab === 'favorite') {
     // The existing API has no OR filter: union its two supported filters.
@@ -74,19 +107,46 @@ export async function fetchFeedPage(api, tab, page) {
       api.getList({ ...base, min_rating: 3, sort_by: 'rating' }),
     ])
     return {
-      items: mergeResources([], responses.flatMap(response => response.data || []))
-        .sort((a, b) => (b.rating || 0) - (a.rating || 0)),
-      more: responses.some(response => hasNext(response, page)),
+      items: mergeResources(
+        [],
+        responses.flatMap((response) => response.data || [])
+      ).sort((a, b) => (b.rating || 0) - (a.rating || 0)),
+      more: responses.some((response) => hasNext(response, page)),
     }
   }
   const response = await api.getList({
     ...base,
+    feed: tab,
     sort_by: tab === 'continue' ? 'last_watched_time' : 'metadata_create_time',
     ...(tab === 'continue' ? { watched: false } : {}),
   })
+  const items = response.data || []
+  const more = hasNext(response, page)
+  const total = response.pagination?.total
+  if (response.pagination?.feed === tab) {
+    // Keep the server's cross-source order, including sub-second differences.
+    return {
+      items: items.map((item) =>
+        item.media_kind === 'post'
+          ? normalizePost(item)
+          : item.media_kind === 'x'
+            ? normalizeX(item)
+            : item
+      ),
+      more,
+      total,
+    }
+  }
+  // Older backends page the sources separately and repeat their last page on overflow.
+  const x = await xVideoApi?.list({ page, page_size: PAGE_SIZE })
+  const xTotal = Number(x?.pagination?.total) || 0
+  const offset = (page - 1) * PAGE_SIZE
+  const avItems = total == null || offset < total ? items : []
+  const xItems = offset < xTotal ? (x.data || []).map(normalizeX) : []
+  const combined = [...avItems, ...xItems]
   return {
-    items: tab === 'continue' ? (response.data || []).filter(unfinished) : response.data || [],
-    more: hasNext(response, page),
-    total: response.pagination?.total,
+    items: tab === 'continue' ? combined.filter(unfinished) : combined,
+    more: more || page * PAGE_SIZE < xTotal,
+    total: tab === 'added' && total != null ? Number(total) + xTotal : total,
   }
 }

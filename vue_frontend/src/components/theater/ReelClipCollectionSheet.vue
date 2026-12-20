@@ -37,7 +37,9 @@ const clip = computed(() => ({
   clipEnd: Number(props.clipEnd) || 0,
 }))
 
-const rangeLabel = computed(() => `${formatClock(clip.value.clipStart)}–${formatClock(clip.value.clipEnd)}`)
+const rangeLabel = computed(
+  () => `${formatClock(clip.value.clipStart)}–${formatClock(clip.value.clipEnd)}`
+)
 
 function formatClock(seconds) {
   const total = Math.max(0, Math.floor(Number(seconds) || 0))
@@ -155,7 +157,13 @@ watch(
           aria-label="關閉收藏清單"
           @click="emit('close')"
         >
-          <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <svg
+            class="h-5 w-5"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
             <path
               stroke-linecap="round"
               stroke-linejoin="round"
@@ -182,7 +190,13 @@ watch(
                   : 'border-white/40 text-transparent'
               "
             >
-              <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <svg
+                class="h-3.5 w-3.5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
                 <path
                   stroke-linecap="round"
                   stroke-linejoin="round"
@@ -194,7 +208,9 @@ watch(
             <span class="truncate">{{ collection.name }}</span>
           </button>
         </li>
-        <li v-if="collections.length === 0" class="px-2 py-3 text-sm text-white/80">尚無收藏清單</li>
+        <li v-if="collections.length === 0" class="px-2 py-3 text-sm text-white/80">
+          尚無收藏清單
+        </li>
       </ul>
       <div class="mt-3 flex gap-2 border-t border-white/10 pt-3">
         <input

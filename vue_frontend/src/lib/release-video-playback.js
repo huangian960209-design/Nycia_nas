@@ -27,9 +27,7 @@ export function releaseVideoPlaybackForAvid(avid, { settleMs = 300 } = {}) {
   stopPreviewForAvid(id)
 
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(
-      new CustomEvent(RELEASE_VIDEO_PLAYBACK_EVENT, { detail: { avid: id } })
-    )
+    window.dispatchEvent(new CustomEvent(RELEASE_VIDEO_PLAYBACK_EVENT, { detail: { avid: id } }))
     for (const video of document.querySelectorAll('video')) {
       if (videoSrcReferencesAvid(video, id)) {
         detachPreviewSource(video)

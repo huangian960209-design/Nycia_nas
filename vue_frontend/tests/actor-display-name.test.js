@@ -11,5 +11,8 @@ test('japanese display uses the library name', () => {
 
 test('chinese display uses name_zh and falls back when it is empty', () => {
   assert.equal(displayActorName(actor, 'zh'), '庵姬花')
-  assert.equal(displayActorName({ name: '五日市芽依', profile: { name_zh: '' } }, 'zh'), '五日市芽依')
+  assert.equal(
+    displayActorName({ name: '五日市芽依', profile: { name_zh: '' } }, 'zh'),
+    '五日市芽依'
+  )
 })

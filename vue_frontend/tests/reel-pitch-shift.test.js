@@ -27,7 +27,12 @@ function render(rate, seconds, frequency) {
   const right = new Float32Array(block)
   for (let offset = 0; offset < total; offset += block) {
     const size = Math.min(block, total - offset)
-    shifter.process(input.subarray(offset, offset + size), right, output.subarray(offset, offset + size), right)
+    shifter.process(
+      input.subarray(offset, offset + size),
+      right,
+      output.subarray(offset, offset + size),
+      right
+    )
   }
   return { input, output, sampleRate }
 }

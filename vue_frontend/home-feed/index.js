@@ -3,12 +3,16 @@ import {
   createRandomFeed,
   fetchFeedPage,
   mergeResources,
+  normalizePost,
+  normalizeX,
   PAGE_SIZE,
   tabs,
 } from './state.js'
 import { animatePanel, cancelContentTransition } from '../src/lib/content-transition.js'
 import './style.css'
 import { coverPresentation, preloadImages } from './media.js'
+import { createMediaCarousel, mediaSlideUrl } from './carousel.js'
+import { photoApi } from '../photo-library/api.js'
 
 // Vue, Pinia stores and action components come from the running application.
 // A second Vue/Pinia instance would disconnect the sidebar and player state.
@@ -51,12 +55,6 @@ export function createHomeFeed(host) {
       ])
     )
   )
-  const normalizeX = (item) => ({
-    ...item,
-    avid: `x:${item.id}`,
-    feedType: 'x',
-    has_video: item.file_exists,
-  })
   function makeRandomFeed() {
     const av = createRandomFeed(resourceApi)
     const x = createRandomFeed({
@@ -65,19 +63,47 @@ export function createHomeFeed(host) {
         return { ...response, data: (response.data || []).map(normalizeX) }
       },
     })
+    const postSeed = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    let postPage = 1,
+      postMore = true,
+      postTotal = 0
+    const mixedXVideoIds = new Set()
     let avMore = true,
       xMore = true,
       avTotal = 0,
       xTotal = 0
     let heldAv = null,
-      heldX = null
+      heldX = null,
+      heldPosts = null
     return async () => {
       const results = await Promise.all([
         heldAv ? heldAv : avMore ? av().then((result) => (heldAv = result)) : null,
         heldX ? heldX : xMore ? x().then((result) => (heldX = result)) : null,
+        heldPosts
+          ? heldPosts
+          : postMore
+            ? photoApi
+                .listPosts({ sort: 'random', seed: postSeed, page: postPage, page_size: PAGE_SIZE })
+                .then((res) => {
+                  const data = (res.data || []).map(normalizePost)
+                  for (const post of data) {
+                    for (const item of post.media_items || []) {
+                      if (item.media_type === 'video' && item.id != null) {
+                        mixedXVideoIds.add(`x:${item.id}`)
+                      }
+                    }
+                  }
+                  const totalCount = Number(res.pagination?.total) || 0
+                  const more = postPage * PAGE_SIZE < totalCount
+                  postPage++
+                  return (heldPosts = { items: data, more, total: totalCount })
+                })
+                .catch(() => (heldPosts = { items: [], more: false, total: 0 }))
+            : null,
       ])
       heldAv = null
       heldX = null
+      heldPosts = null
       if (results[0]) {
         avMore = results[0].more
         avTotal = results[0].total
@@ -86,34 +112,61 @@ export function createHomeFeed(host) {
         xMore = results[1].more
         xTotal = results[1].total
       }
-      const a = results[0]?.items || [],
-        b = results[1]?.items || [],
-        mixed = []
-      const sources = Math.random() < 0.5 ? [a, b] : [b, a]
-      for (let i = 0; i < Math.max(a.length, b.length); i++)
+      if (results[2]) {
+        postMore = results[2].more
+        postTotal = results[2].total
+      }
+      const a = results[0]?.items || []
+      const b = (results[1]?.items || []).filter((item) => !mixedXVideoIds.has(item.avid))
+      const c = results[2]?.items || []
+      const mixed = []
+      const sources = [a, c, b]
+      for (let i = 0; i < Math.max(a.length, b.length, c.length); i++)
         for (const source of sources) if (source[i]) mixed.push(source[i])
-      return { items: mixed, more: avMore || xMore, total: avTotal + xTotal }
+      return {
+        items: mixed,
+        more: avMore || xMore || postMore,
+        total: avTotal + xTotal + postTotal,
+      }
     }
   }
   async function homePage(id, page) {
-    const [av, response] = await Promise.all([
+    if (id === 'added' || id === 'continue') return fetchFeedPage(resourceApi, id, page, xVideoApi)
+    const [av, response, postsResp] = await Promise.all([
       fetchFeedPage(resourceApi, id, page),
       xVideoApi.list({ page, page_size: PAGE_SIZE }),
+      id === 'favorite'
+        ? Promise.all([
+            photoApi.listPosts({ favorite: 'true', page, page_size: PAGE_SIZE }).catch(() => ({
+              data: [],
+              pagination: { total: 0 },
+            })),
+            photoApi.listPosts({ min_rating: 3, page, page_size: PAGE_SIZE }).catch(() => ({
+              data: [],
+              pagination: { total: 0 },
+            })),
+          ])
+        : Promise.resolve([]),
     ])
     const xTotal = Number(response.pagination?.total) || 0
     let items = page <= Math.ceil(xTotal / PAGE_SIZE) ? (response.data || []).map(normalizeX) : []
     if (id === 'favorite') items = items.filter((item) => item.is_favorite || item.rating >= 3)
-    if (id === 'continue')
-      items = items.filter(
-        (item) =>
-          item.last_watched_at &&
-          item.playback_position_seconds > 0 &&
-          !item.watched &&
-          (!item.duration || item.playback_position_seconds < item.duration)
+    const postItems = mergeResources(
+      [],
+      postsResp.flatMap((res) => (res.data || []).map(normalizePost))
+    )
+    const postMore = postsResp.some((res) => page * PAGE_SIZE < (Number(res.pagination?.total) || 0))
+    const mixedXIds = new Set(
+      postItems.flatMap((post) =>
+        (post.media_items || [])
+          .filter((media) => media.media_type === 'video' && media.id != null)
+          .map((media) => `x:${media.id}`)
       )
+    )
+    const filteredX = items.filter((item) => !mixedXIds.has(item.avid))
     return {
-      items: [...av.items, ...items],
-      more: av.more || page * PAGE_SIZE < xTotal,
+      items: [...av.items, ...postItems, ...filteredX],
+      more: av.more || page * PAGE_SIZE < xTotal || postMore,
       total: av.total == null ? undefined : av.total + xTotal,
     }
   }
@@ -160,6 +213,8 @@ export function createHomeFeed(host) {
     return castCache.get(item.avid)
   }
   const heights = new Map()
+  const slideIndices = new Map()
+  const viewerState = reactive({ open: false, items: [], index: 0, title: '', postId: '' })
   let generation = 0
   const patchResource = (avid, values) => {
     for (const state of Object.values(states)) {
@@ -184,6 +239,9 @@ export function createHomeFeed(host) {
       active.value = 'random'
       total.value = null
       heights.clear()
+      slideIndices.clear()
+      viewerState.open = false
+      viewerState.items = []
       actorCache.clear()
       castCache.clear()
       return
@@ -342,6 +400,337 @@ export function createHomeFeed(host) {
           [icon('m9 5 11 7-11 7z'), '播放']
         )
       : link(to, [icon('m9 5 11 7-11 7z'), '播放'])
+  }
+  const MediaCarousel = createMediaCarousel({
+    h,
+    ref,
+    computed,
+    onMounted,
+    onBeforeUnmount,
+    InlinePlayer,
+    xVideoApi,
+    icon,
+  })
+  function formatPostSummary(post) {
+    const parts = []
+    if (post.photo_count > 0) parts.push(`${post.photo_count} 張照片`)
+    if (post.video_count > 0) parts.push(`${post.video_count} 部影片`)
+    const prefix = post.source_account ? 'X' : '照片收藏'
+    return parts.length ? `${prefix} · ${parts.join('、')}` : prefix
+  }
+  const MediaFeedPost = {
+    name: 'MediaFeedPost',
+    props: { resource: Object },
+    setup(props) {
+      const root = ref(null)
+      const visible = ref(true)
+      const height = ref(heights.get(props.resource.avid) || 540)
+      const slideIndex = ref(slideIndices.get(props.resource.avid) || 0)
+      const inlinePlaying = ref(false)
+      const saving = ref(false)
+      const ratingOpen = ref(false)
+      const albumOpen = ref(false)
+      const newAlbum = ref('')
+      const toast = useToast()
+      let observer, resize
+
+      const currentSlide = computed(
+        () => (props.resource.media_items || [])[slideIndex.value] || null
+      )
+
+      function setSlideIndex(idx) {
+        slideIndex.value = idx
+        slideIndices.set(props.resource.avid, idx)
+      }
+
+      async function patchCurrentSlide(values) {
+        const slide = currentSlide.value
+        if (!slide || saving.value) return
+        saving.value = true
+        try {
+          if (slide.media_type === 'video') {
+            await xVideoApi.update(slide.id, values)
+          } else {
+            await photoApi.update(slide.id, values)
+          }
+          Object.assign(slide, values)
+          if ('is_favorite' in values) {
+            props.resource.is_favorite = (props.resource.media_items || []).some(
+              (m) => m.is_favorite
+            )
+          }
+          if ('rating' in values) {
+            props.resource.rating = Math.max(
+              0,
+              ...(props.resource.media_items || []).map((m) => Number(m.rating) || 0)
+            )
+          }
+        } catch (error) {
+          toast.error(error.message || '無法更新媒體')
+        } finally {
+          saving.value = false
+        }
+      }
+
+      async function addAlbum() {
+        const slide = currentSlide.value
+        const name = newAlbum.value.trim()
+        if (!slide || slide.media_type !== 'photo' || !name) return
+        const albums = [...new Set([...(slide.albums || []), name])]
+        await patchCurrentSlide({ albums })
+        newAlbum.value = ''
+      }
+
+      async function removeAlbum(name) {
+        const slide = currentSlide.value
+        if (!slide || slide.media_type !== 'photo') return
+        const albums = (slide.albums || []).filter((item) => item !== name)
+        await patchCurrentSlide({ albums })
+      }
+
+      function openViewer(index) {
+        const items = props.resource.media_items || []
+        viewerState.items = items
+        viewerState.index = index
+        viewerState.title = props.resource.title || props.resource.source_account || '照片檢視'
+        viewerState.postId = props.resource.avid
+        viewerState.open = true
+        const slide = items[index]
+        if (slide?.media_type === 'photo') void photoApi.viewed(slide.id).catch(() => {})
+      }
+
+      onMounted(() => {
+        observer = new IntersectionObserver(
+          (entries) => {
+            visible.value = entries[0].isIntersecting
+            if (!visible.value && inlinePlaying.value) inlinePlaying.value = false
+          },
+          { rootMargin: '900px' }
+        )
+        if (root.value) observer.observe(root.value)
+        resize = new ResizeObserver((entries) => {
+          if (visible.value && root.value) {
+            height.value =
+              entries[0].borderBoxSize?.[0]?.blockSize || root.value.getBoundingClientRect().height
+            heights.set(props.resource.avid, height.value)
+          }
+        })
+        if (root.value) resize.observe(root.value)
+      })
+      onBeforeUnmount(() => {
+        observer?.disconnect()
+        resize?.disconnect()
+      })
+
+      return () => {
+        const post = props.resource
+        const slide = currentSlide.value
+        const isVideo = slide?.media_type === 'video'
+        const displayName = post.source_account ? `@${post.source_account}` : '照片收藏'
+        const initial = Array.from(post.source_account || '照')[0] || '照'
+
+        return h(
+          'article',
+          {
+            ref: root,
+            class: 'home-feed-post',
+            style: visible.value ? undefined : { minHeight: `${height.value}px` },
+          },
+          visible.value
+            ? [
+                h('header', { class: 'home-feed-post-header' }, [
+                  h('div', { class: 'home-feed-identity' }, [
+                    h('div', { class: 'home-feed-cast-group' }, [
+                      h('div', { class: 'home-feed-stacked-avatars' }, [
+                        h(
+                          'span',
+                          { class: 'home-feed-stacked-avatar', 'aria-hidden': 'true' },
+                          [
+                            h(
+                              'span',
+                              { class: 'home-feed-actor-photo home-feed-actor-fallback' },
+                              initial
+                            ),
+                          ]
+                        ),
+                      ]),
+                      h('div', { class: 'home-feed-cast-copy' }, [
+                        h('div', { class: 'home-feed-cast-names' }, [
+                          post.source_url
+                            ? h(
+                                'a',
+                                {
+                                  href: post.source_url,
+                                  target: '_blank',
+                                  rel: 'noopener noreferrer',
+                                  class: 'home-feed-cast-name',
+                                },
+                                displayName
+                              )
+                            : displayName,
+                        ]),
+                        h('p', { class: 'home-feed-actor-meta' }, formatPostSummary(post)),
+                      ]),
+                    ]),
+                  ]),
+                  h(
+                    RouterLink,
+                    {
+                      to: '/photos',
+                      class: 'home-feed-link home-feed-more',
+                      'aria-label': '前往照片庫',
+                    },
+                    { default: () => [icon('M4 12h.01M12 12h.01M20 12h.01')] }
+                  ),
+                ]),
+                post.title
+                  ? h('h2', { class: 'home-feed-title' }, post.title)
+                  : null,
+                (post.tags || []).length
+                  ? h(
+                      'div',
+                      { class: 'home-feed-tags' },
+                      post.tags.slice(0, 4).map((tag) => h('span', {}, `#${tag}`))
+                    )
+                  : null,
+                h('div', { class: 'home-feed-cover home-feed-x-media' }, [
+                  h(MediaCarousel, {
+                    items: post.media_items || [],
+                    modelValue: slideIndex.value,
+                    playing: inlinePlaying.value,
+                    postTitle: post.title || displayName,
+                    'onUpdate:modelValue': (idx) => {
+                      albumOpen.value = false
+                      ratingOpen.value = false
+                      setSlideIndex(idx)
+                    },
+                    'onUpdate:playing': (val) => {
+                      inlinePlaying.value = val
+                    },
+                    'onOpen-viewer': openViewer,
+                  }),
+                ]),
+                h('footer', { class: 'home-feed-actions home-feed-x-actions' }, [
+                  isVideo
+                    ? inlinePlayButton(slide, { name: 'XVideoDetail', params: { videoId: String(slide.id) } }, inlinePlaying)
+                    : h(
+                        'button',
+                        {
+                          type: 'button',
+                          onClick: () => openViewer(slideIndex.value),
+                          'aria-label': '全螢幕檢視照片',
+                        },
+                        [
+                          icon('M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'),
+                          '檢視',
+                        ]
+                      ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      disabled: saving.value || !slide,
+                      'aria-pressed': !!slide?.is_favorite,
+                      onClick: () => patchCurrentSlide({ is_favorite: !slide?.is_favorite }),
+                    },
+                    [
+                      icon(
+                        'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8'
+                      ),
+                      slide?.is_favorite ? '已喜愛' : '喜愛',
+                    ]
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      'aria-expanded': ratingOpen.value,
+                      onClick: () => {
+                        albumOpen.value = false
+                        ratingOpen.value = !ratingOpen.value
+                      },
+                    },
+                    [
+                      icon('m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z'),
+                      `評分${slide?.rating ? ` ${slide.rating}/4` : ''}`,
+                    ]
+                  ),
+                  isVideo
+                    ? h(CollectionMenu, { avid: `x:${slide.id}`, compact: false })
+                    : h(
+                        'button',
+                        {
+                          type: 'button',
+                          'aria-expanded': albumOpen.value,
+                          onClick: () => {
+                            ratingOpen.value = false
+                            albumOpen.value = !albumOpen.value
+                          },
+                        },
+                        [
+                          icon('M4 6h16M4 12h16M4 18h10'),
+                          '清單',
+                        ]
+                      ),
+                ]),
+                ratingOpen.value && slide
+                  ? h('div', { class: 'home-feed-rating' }, [
+                      h(RatingInput, {
+                        modelValue: slide.rating || 0,
+                        disabled: saving.value,
+                        'onUpdate:modelValue': (value) => patchCurrentSlide({ rating: value }),
+                      }),
+                    ])
+                  : null,
+                albumOpen.value && slide && slide.media_type === 'photo'
+                  ? h('div', { class: 'home-feed-album-menu' }, [
+                      h('div', { class: 'home-feed-album-chips' }, [
+                        ...(slide.albums || []).map((album) =>
+                          h('span', { key: album, class: 'home-feed-album-chip' }, [
+                            album,
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                'aria-label': `從 ${album} 移除`,
+                                onClick: () => removeAlbum(album),
+                              },
+                              '×'
+                            ),
+                          ])
+                        ),
+                        !(slide.albums || []).length
+                          ? h('span', { class: 'home-feed-muted' }, '尚未加入任何相簿')
+                          : null,
+                      ]),
+                      h(
+                        'form',
+                        {
+                          class: 'home-feed-album-form',
+                          onSubmit: (event) => {
+                            event.preventDefault()
+                            void addAlbum()
+                          },
+                        },
+                        [
+                          h('input', {
+                            type: 'text',
+                            value: newAlbum.value,
+                            placeholder: '輸入相簿名稱…',
+                            onInput: (event) => {
+                              newAlbum.value = event.target.value
+                            },
+                          }),
+                          h('button', { type: 'submit', disabled: saving.value }, '加入'),
+                        ]
+                      ),
+                    ])
+                  : null,
+              ]
+            : []
+        )
+      }
+    },
   }
   const XVideoFeedPost = {
     name: 'XVideoFeedPost',
@@ -1025,9 +1414,11 @@ export function createHomeFeed(host) {
             const result = await (id === 'random' ? randomFeed() : homePage(id, state.page))
             if (generation !== requestGeneration || states[id] !== state) return
             state.page++
-            state.pending = mergeResources(state.pending, result.items).filter(
-              (item) => !state.items.some((existing) => existing.avid === item.avid)
-            )
+            const pending = mergeResources(state.pending, result.items)
+            if (pending.length) {
+              const displayedIds = new Set(state.items.map((item) => item.avid))
+              state.pending = pending.filter((item) => !displayedIds.has(item.avid))
+            }
             state.sourceDone = !result.more
             if ((id === 'added' || id === 'random') && result.total != null)
               total.value = result.total
@@ -1100,16 +1491,22 @@ export function createHomeFeed(host) {
           await Promise.all(
             visible.map(async (item) => {
               const urls =
-                item.feedType === 'x'
-                  ? item.has_cover
-                    ? [xVideoApi.coverUrl(item.id)]
-                    : []
-                  : [
-                      resourceApi.getCoverUrl(item.avid, 'large'),
-                      resourceApi.getCoverUrl(item.avid, 'small'),
-                    ]
+                item.feedType === 'post'
+                  ? (() => {
+                      const first = (item.media_items || [])[0]
+                      const url = mediaSlideUrl(first, xVideoApi)
+                      return url ? [url] : []
+                    })()
+                  : item.feedType === 'x'
+                    ? item.has_cover
+                      ? [xVideoApi.coverUrl(item.id)]
+                      : []
+                    : [
+                        resourceApi.getCoverUrl(item.avid, 'large'),
+                        resourceApi.getCoverUrl(item.avid, 'small'),
+                      ]
               const cast =
-                item.feedType === 'x'
+                item.feedType === 'x' || item.feedType === 'post'
                   ? []
                   : await Promise.race([
                       loadCast(item),
@@ -1261,10 +1658,17 @@ export function createHomeFeed(host) {
                 key: active.value,
               },
               current.value.items.map((item) =>
-                h(item.feedType === 'x' ? XVideoFeedPost : VideoFeedPost, {
-                  key: item.avid,
-                  resource: item,
-                })
+                h(
+                  item.feedType === 'post'
+                    ? MediaFeedPost
+                    : item.feedType === 'x'
+                      ? XVideoFeedPost
+                      : VideoFeedPost,
+                  {
+                    key: item.avid,
+                    resource: item,
+                  }
+                )
               )
             ),
             h('div', { ref: sentinel, class: 'home-feed-end', role: 'status' }, [
@@ -1367,6 +1771,95 @@ export function createHomeFeed(host) {
               ),
             ]),
           ]),
+          viewerState.open
+            ? h(
+                'dialog',
+                {
+                  class: 'home-feed-lightbox',
+                  open: true,
+                  'aria-label': viewerState.title || '照片預覽',
+                  onClick: (event) => {
+                    if (event.target === event.currentTarget) viewerState.open = false
+                  },
+                  onKeydown: (event) => {
+                    if (event.key === 'Escape') viewerState.open = false
+                    if (event.key === 'ArrowLeft' && viewerState.index > 0) {
+                      viewerState.index--
+                      const slide = viewerState.items[viewerState.index]
+                      if (slide?.media_type === 'photo') void photoApi.viewed(slide.id).catch(() => {})
+                    }
+                    if (event.key === 'ArrowRight' && viewerState.index < viewerState.items.length - 1) {
+                      viewerState.index++
+                      const slide = viewerState.items[viewerState.index]
+                      if (slide?.media_type === 'photo') void photoApi.viewed(slide.id).catch(() => {})
+                    }
+                  },
+                },
+                (() => {
+                  const slide = viewerState.items[viewerState.index]
+                  const totalItems = viewerState.items.length
+                  return [
+                    h('div', { class: 'home-feed-lightbox-bar' }, [
+                      h('span', { class: 'home-feed-lightbox-counter' }, `${viewerState.index + 1} / ${totalItems}`),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          'aria-label': '關閉檢視器',
+                          onClick: () => {
+                            viewerState.open = false
+                          },
+                        },
+                        [icon('M6 6l12 12M18 6L6 18')]
+                      ),
+                    ]),
+                    h('div', { class: 'home-feed-lightbox-stage' }, [
+                      viewerState.index > 0
+                        ? h(
+                            'button',
+                            {
+                              type: 'button',
+                              class: 'home-feed-carousel-arrow is-prev is-visible',
+                              'aria-label': '上一張',
+                              onClick: () => {
+                                viewerState.index--
+                              },
+                            },
+                            [icon('M15 18l-6-6 6-6')]
+                          )
+                        : null,
+                      slide?.media_type === 'video'
+                        ? h('video', {
+                            src: xVideoApi.streamUrl(slide.id),
+                            controls: true,
+                            playsinline: true,
+                            autoplay: true,
+                          })
+                        : slide
+                          ? h('img', {
+                              src: slide.url || mediaSlideUrl(slide, xVideoApi),
+                              alt: slide.title || viewerState.title,
+                            })
+                          : null,
+                      viewerState.index < totalItems - 1
+                        ? h(
+                            'button',
+                            {
+                              type: 'button',
+                              class: 'home-feed-carousel-arrow is-next is-visible',
+                              'aria-label': '下一張',
+                              onClick: () => {
+                                viewerState.index++
+                              },
+                            },
+                            [icon('M9 18l6-6-6-6')]
+                          )
+                        : null,
+                    ]),
+                  ]
+                })()
+              )
+            : null,
         ])
     },
   }

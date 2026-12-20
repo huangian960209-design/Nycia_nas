@@ -81,7 +81,9 @@
   padding: 0;
   cursor: pointer;
   color: var(--text-secondary);
-  transition: transform 180ms ease, color 180ms ease;
+  transition:
+    transform 180ms ease,
+    color 180ms ease;
 }
 
 .nyxia-profile-item:hover,
@@ -102,7 +104,9 @@
   justify-content: center;
   border: 3px solid transparent;
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
-  transition: border-color 180ms ease, box-shadow 180ms ease;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
 }
 
 .nyxia-profile-item:hover .nyxia-profile-tile,
@@ -226,7 +230,9 @@ body.light-mode .nyxia-profile-tile--add {
   font-weight: 600;
   cursor: pointer;
   box-shadow: 0 6px 18px rgba(240, 138, 116, 0.35);
-  transition: opacity 150ms ease, transform 150ms ease;
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease;
 }
 
 .nyxia-btn-primary:hover:not(:disabled) {
@@ -253,7 +259,9 @@ body.light-mode .nyxia-profile-tile--add {
   font-weight: 600;
   letter-spacing: 0.04em;
   cursor: pointer;
-  transition: border-color 150ms ease, background-color 150ms ease;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
 }
 
 body.light-mode .nyxia-btn-outline {
@@ -283,7 +291,9 @@ body.light-mode .nyxia-btn-outline:hover:not(:disabled) {
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
 }
 
 .nyxia-btn-danger:hover:not(:disabled) {
@@ -357,7 +367,9 @@ body.light-mode .nyxia-auth-card {
   color: var(--text-primary);
   font-size: 0.95rem;
   outline: none;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
 }
 
 body.light-mode .nyxia-auth-input {
@@ -399,7 +411,9 @@ body.light-mode .nyxia-auth-input {
   border: 2px solid transparent;
   cursor: pointer;
   padding: 0;
-  transition: transform 120ms ease, box-shadow 120ms ease;
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease;
 }
 
 .nyxia-color-swatch:hover {
@@ -408,7 +422,9 @@ body.light-mode .nyxia-auth-input {
 
 .nyxia-color-swatch--active {
   border-color: var(--text-primary);
-  box-shadow: 0 0 0 2px var(--bg-secondary), 0 0 0 4px var(--accent-primary);
+  box-shadow:
+    0 0 0 2px var(--bg-secondary),
+    0 0 0 4px var(--accent-primary);
 }
 
 .nyxia-auth-card-actions {
@@ -634,4 +650,3 @@ body.light-mode .nyxia-auth-pill {
 .nyxia-account-form .nyxia-color-row {
   margin-bottom: 6px;
 }
-

@@ -290,7 +290,7 @@ const SETTLE = { after: 120, apart: 50 }
 const GROW = 24
 const GROW_WIDE = 128
 const DEFAULT_LOCAL_BACKDROP_SELECTOR =
-  '.home-feed-post, .home-feed-top, .home-feed-right, .card-body, .resource-card, .sidebar, .app-sidebar, .mobile-bottom-nav, .settings-content, .settings-sidebar, .modal-body, .confirm-dialog-box'
+  '.home-feed-post, .home-feed-top, .home-feed-right, .card-body, .resource-card, .sidebar, .app-sidebar, .mobile-bottom-nav, .settings-content, .settings-sidebar, .modal-body, .confirm-dialog-box, .theater-overlay, .quad-theater-overlay, .saved-queue-editor, [role="dialog"]'
 const DEFAULT_MAIN_BACKDROP_SELECTOR = 'main, .main-content, .page-container'
 
 const lightOf = new WeakMap<Element, () => void>()
@@ -960,13 +960,12 @@ export function attachGlassSurface(
                 }
                 diagnostics.reflectionPaints += 1
                 drawAround(around, resolveBackdropRoot(), box, reachPx, {
-                    skip: (el) =>
-                      el === host ||
-                      el.hasAttribute('data-glass-skip') ||
-                      (!!except && el.matches(except)),
-                    onStale: dirty,
-                  }
-                )
+                  skip: (el) =>
+                    el === host ||
+                    el.hasAttribute('data-glass-skip') ||
+                    (!!except && el.matches(except)),
+                  onStale: dirty,
+                })
               },
             },
         refraction: clear
@@ -1301,7 +1300,7 @@ export function attachGlassSurface(
     },
   }
 
-    registerSharedSurface(sharedEntry)
+  registerSharedSurface(sharedEntry)
   // Controls that are already on screen must draw their first glass frame in the same
   // frame they are attached; waiting for the async IntersectionObserver shows the old look.
   {

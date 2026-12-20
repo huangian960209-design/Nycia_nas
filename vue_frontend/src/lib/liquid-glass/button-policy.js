@@ -25,10 +25,13 @@ export const SITE_INTERACTIVE_SELECTOR = [
 export const REPRESENTATIVE_BUTTON_SELECTOR = SITE_INTERACTIVE_SELECTOR
 
 export const EXCLUDED_ANCESTOR_SELECTOR = [
+  '.universe-stage',
   '.desktop-titlebar',
   'video',
   '.progress-bar',
   '.quad-theater-cell-bar',
+  '.nyxia-unified-player-mount',
+  '.nyxia-player-controls',
   '.theater-seek-overlay',
   '.video-progress',
   '.timestamp-marker-bar',
@@ -38,6 +41,8 @@ export const EXCLUDED_ANCESTOR_SELECTOR = [
   '.home-feed-menu',
   '.custom-select-menu',
   '.dropdown-menu',
+  '.reel-root',
+  'section[aria-label="播放設定"]',
 ].join(', ')
 
 export const EXCLUDED_SELF_SELECTOR = [
@@ -113,6 +118,7 @@ export const SELECTED_GLASS_SELECTOR = [
   '[aria-selected="true"]',
   '[aria-current="page"]',
   '[aria-checked="true"][role="switch"]',
+  '[role="radio"][aria-checked="true"]',
   '.nav-item.active',
   '.nav-item.router-link-exact-active',
   '.mobile-nav-item.active',
@@ -199,6 +205,9 @@ function isUnselectedTabOrNav(el) {
     return true
   }
   if (el.matches('button.border-b-2.border-transparent')) {
+    return true
+  }
+  if (el.matches('[role="radio"]') && !el.matches('[aria-checked="true"]')) {
     return true
   }
   return false

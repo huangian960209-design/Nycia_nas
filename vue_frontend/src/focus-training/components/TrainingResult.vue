@@ -20,7 +20,10 @@ const revealed = ref(!props.delayedFeedback)
 let revealHandle: number | null = null
 
 const difference = computed(() => {
-  if (props.session.actualDuration === undefined || props.session.subjectiveEstimate === undefined) {
+  if (
+    props.session.actualDuration === undefined ||
+    props.session.subjectiveEstimate === undefined
+  ) {
     return null
   }
   return props.session.actualDuration - props.session.subjectiveEstimate
@@ -89,7 +92,9 @@ onUnmounted(() => {
         <div class="rounded-xl bg-primary p-4">
           <p class="text-xs text-muted">Compression</p>
           <p class="mt-1 text-xl tabular-nums text-primary">
-            {{ session.perceptionRatio === undefined ? '—' : `${session.perceptionRatio.toFixed(2)}×` }}
+            {{
+              session.perceptionRatio === undefined ? '—' : `${session.perceptionRatio.toFixed(2)}×`
+            }}
           </p>
         </div>
       </div>
@@ -105,7 +110,11 @@ onUnmounted(() => {
         Session 已依真實時間完成；此模式不產生主觀時間倍率。
       </p>
 
-      <button type="button" class="tw-btn-primary mt-6 w-full justify-center" @click="emit('dismiss')">
+      <button
+        type="button"
+        class="tw-btn-primary mt-6 w-full justify-center"
+        @click="emit('dismiss')"
+      >
         返回設定
       </button>
     </template>

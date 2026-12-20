@@ -28,8 +28,12 @@ const items = ref([])
 const showDeleteConfirm = ref(false)
 const deleting = ref(false)
 
-const workEntries = computed(() => items.value.filter((entry) => entry.resource && !isClipEntry(entry)))
-const clipEntries = computed(() => items.value.filter((entry) => entry.resource && isClipEntry(entry)))
+const workEntries = computed(() =>
+  items.value.filter((entry) => entry.resource && !isClipEntry(entry))
+)
+const clipEntries = computed(() =>
+  items.value.filter((entry) => entry.resource && isClipEntry(entry))
+)
 const summaryLabel = computed(() => {
   const parts = []
   if (workEntries.value.length) parts.push(`整部 ${workEntries.value.length}`)
@@ -220,14 +224,18 @@ onMounted(loadDetail)
             <p class="mt-3 text-sm text-muted">{{ summaryLabel }}</p>
           </div>
           <div class="flex w-full flex-col gap-2 sm:w-auto sm:items-end">
-            <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-end">
+            <div
+              class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-end"
+            >
               <button
                 type="button"
                 class="tw-btn-primary w-full justify-center px-6 sm:min-w-36 sm:w-auto"
                 @click="playInOrder"
               >
                 <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14z" />
+                  <path
+                    d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14z"
+                  />
                 </svg>
                 依序播放
               </button>
@@ -236,7 +244,13 @@ onMounted(loadDetail)
                 class="tw-btn-muted w-full justify-center px-6 sm:min-w-36 sm:w-auto"
                 @click="enqueueAll"
               >
-                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <svg
+                  class="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
                   <path
                     stroke-linecap="round"
                     stroke-linejoin="round"
@@ -247,13 +261,21 @@ onMounted(loadDetail)
                 追加到佇列
               </button>
             </div>
-            <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-end">
+            <div
+              class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-end"
+            >
               <button
                 type="button"
                 class="tw-btn-muted w-full justify-center px-6 sm:min-w-36 sm:w-auto"
                 @click="enqueueDownloadedOnly"
               >
-                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <svg
+                  class="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
                   <path
                     stroke-linecap="round"
                     stroke-linejoin="round"
@@ -268,7 +290,13 @@ onMounted(loadDetail)
                 class="tw-btn-muted w-full justify-center px-6 sm:min-w-36 sm:w-auto"
                 @click="saveCollectionAsQueuePreset"
               >
-                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <svg
+                  class="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
                   <path
                     stroke-linecap="round"
                     stroke-linejoin="round"
@@ -283,7 +311,13 @@ onMounted(loadDetail)
                 class="tw-btn-settings-danger-soft w-full justify-center px-6 sm:min-w-36 sm:w-auto"
                 @click="showDeleteConfirm = true"
               >
-                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <svg
+                  class="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
                   <path
                     stroke-linecap="round"
                     stroke-linejoin="round"
@@ -318,11 +352,17 @@ onMounted(loadDetail)
       <section v-if="clipEntries.length">
         <h2 class="mb-4 text-base font-semibold text-primary">精華片段</h2>
         <div class="resource-card-grid">
-          <div v-for="entry in clipEntries" :key="entry.id || clipRangeLabel(entry)" class="min-w-0">
+          <div
+            v-for="entry in clipEntries"
+            :key="entry.id || clipRangeLabel(entry)"
+            class="min-w-0"
+          >
             <XVideoCard v-if="isXResource(entry.resource)" :video="xCardVideo(entry.resource)" />
             <ResourceCard v-else :resource="entry.resource" cover-size="medium" />
             <p class="mt-2 flex items-center gap-2 text-xs text-muted">
-              <span class="rounded-md border border-white/10 bg-secondary px-1.5 py-0.5 text-secondary">
+              <span
+                class="rounded-md border border-white/10 bg-secondary px-1.5 py-0.5 text-secondary"
+              >
                 精華
               </span>
               <span>{{ clipRangeLabel(entry) }}</span>

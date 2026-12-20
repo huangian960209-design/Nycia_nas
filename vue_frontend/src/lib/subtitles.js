@@ -106,7 +106,7 @@ export function selectSubtitle(video, selected) {
 }
 
 export function activeSubtitleJob(job) {
-  return ['queued', 'running', 'cancelling'].includes(job?.state)
+  return ['queued', 'running', 'pausing', 'cancelling'].includes(job?.state)
 }
 
 export async function subtitleRequest(target, method = 'GET', body, signal, playbackOnly = false) {

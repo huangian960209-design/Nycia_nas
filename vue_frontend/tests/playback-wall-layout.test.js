@@ -90,9 +90,7 @@ describe('playback wall layout', () => {
     const moved = first.some((tile, index) => {
       const other = second[index]
       return (
-        tile &&
-        other &&
-        (tile.x !== other.x || tile.y !== other.y || tile.width !== other.width)
+        tile && other && (tile.x !== other.x || tile.y !== other.y || tile.width !== other.width)
       )
     })
     assert.equal(moved, true)

@@ -143,9 +143,14 @@ async function fixture({
           ? { ...body, revision: body.revision + 1 }
           : { revision: 0, characters: [] }
     else {
-      if (init.method === 'POST')
-        job = { ...body, attempt: String(++attempt), state, stage: 'done' }
-      if (init.method === 'DELETE') job = { ...job, state: 'cancelled' }
+      if (init.method === 'POST') {
+        if (body.operation === 'pause') job = { ...job, state: 'pausing' }
+        else if (body.operation === 'resume')
+          job = { ...job, attempt: String(++attempt), state: 'queued', stage: 'queued' }
+        else if (body.operation === 'cancel') job = { ...job, state: 'cancelled' }
+        else if (body.operation === 'prioritize') job = { ...job, priority: 'immediate' }
+        else job = { ...body, attempt: String(++attempt), state, stage: 'done' }
+      }
       data = {
         tracks,
         job,
@@ -454,6 +459,54 @@ test('combined formatting chains only after success and retains original languag
     f.close()
   }
 })
+test('resuming a paused first formatting pass binds the next pass to the new attempt', async () => {
+  const f = await fixture({ state: 'running' })
+  try {
+    f.ui.chosenLanguages = ['en']
+    f.ui.formatting = 'both'
+    await f.ui.runFormatting()
+    await f.ui.act('POST', { operation: 'pause', attempt: '1' })
+    assert.equal(f.ui.job.state, 'pausing')
+    await f.complete('paused')
+    await f.ui.act('POST', { operation: 'resume', attempt: '1' })
+    await settle()
+    assert.equal(f.ui.pendingFormatting.attempt, '2')
+    await f.complete('done')
+    assert.deepEqual(
+      f.calls.filter((c) => c.method === 'POST').map((c) => c.body.operation),
+      ['punctuate', 'pause', 'resume', 'reflow']
+    )
+  } finally {
+    f.close()
+  }
+})
+
+test('an old poll cannot replace the accepted job status after priority changes', async () => {
+  const f = await fixture({
+    previousJob: { attempt: '1', state: 'queued', priority: 'normal', mode: 'all' },
+  })
+  try {
+    const fetch = globalThis.fetch
+    let release
+    const latch = new Promise((resolve) => {
+      release = resolve
+    })
+    globalThis.fetch = async (...args) => {
+      const response = await fetch(...args)
+      await latch
+      return response
+    }
+    const polling = f.ui.refresh()
+    globalThis.fetch = fetch
+    await f.ui.act('POST', { operation: 'prioritize', attempt: '1' })
+    release()
+    await polling
+    assert.equal(f.ui.job.priority, 'immediate')
+  } finally {
+    f.close()
+  }
+})
+
 test('failure, cancellation, target changes and request errors stop chained formatting', async () => {
   for (const stop of ['failed', 'cancelled', 'cancel', 'target', 'request', 'replacement']) {
     const f = await fixture({ state: 'running' })
@@ -462,12 +515,16 @@ test('failure, cancellation, target changes and request errors stop chained form
       if (stop === 'request') f.fail()
       await f.ui.runFormatting()
       await settle()
-      if (stop === 'cancel') await f.ui.act('DELETE')
+      if (stop === 'cancel') await f.ui.act('POST', { operation: 'cancel', attempt: '1' })
       else if (stop === 'target') await f.switchTarget()
       else if (stop === 'replacement') await f.complete('done', true)
       else if (stop !== 'request') await f.complete(stop)
       await settle()
-      assert.equal(f.calls.filter((c) => c.method === 'POST').length, 1, stop)
+      assert.deepEqual(
+        f.calls.filter((c) => c.method === 'POST').map((c) => c.body.operation),
+        stop === 'cancel' ? ['punctuate', 'cancel'] : ['punctuate'],
+        stop
+      )
       assert.equal(f.ui.pendingFormatting, null, stop)
     } finally {
       f.close()
@@ -494,6 +551,58 @@ test('failed import keeps the dialog and chosen file; successful import preserve
     f.close()
   }
 })
+test('paused work blocks overwriting tracks, new tasks and subtitle imports', async () => {
+  const f = await fixture({
+    previousJob: { state: 'paused', attempt: 'old', mode: 'ja', operation: 'generate' },
+  })
+  try {
+    assert.equal(f.ui.postDisabled, true)
+    await f.ui.generateSubtitles()
+    await f.ui.postprocess('segment_only')
+    f.ui.chooseImport(new File(['test'], 'manual.srt'))
+    await f.ui.submitImport()
+    assert.ok(f.calls.every((call) => call.method === 'GET'))
+  } finally {
+    f.close()
+  }
+})
+
+test('task status offers only the controls allowed by the current state', async () => {
+  for (const [status, controls] of [
+    [{ state: 'queued' }, ['prioritize', 'pause', 'cancel']],
+    [{ state: 'queued', priority: 'immediate' }, ['pause', 'cancel']],
+    [{ state: 'running' }, ['pause', 'cancel']],
+    [{ state: 'pausing' }, ['cancel']],
+    [{ state: 'paused' }, ['resume', 'cancel']],
+    [{ state: 'failed', stage: 'interrupted' }, ['resume']],
+    [{ state: 'cancelling' }, []],
+    [{ state: 'done' }, []],
+  ]) {
+    const events = []
+    const root = node('root')
+    const app = renderer.createApp({
+      render: () =>
+        h(Task, {
+          job: { ...status, attempt: '1', operation: 'generate' },
+          onPause: () => events.push('pause'),
+          onResume: () => events.push('resume'),
+          onPrioritize: () => events.push('prioritize'),
+          onCancel: () => events.push('cancel'),
+          onRetry: () => events.push('retry'),
+        }),
+    })
+    app.mount(root)
+    try {
+      await settle()
+      for (const el of walk(root).filter((e) => e.tag === 'button' && !e.props.disabled))
+        el.props.onClick()
+      assert.deepEqual(events.sort(), controls.sort(), status.state)
+    } finally {
+      app.unmount()
+    }
+  }
+})
+
 test('one task status hides idle progress, collapses completion and emits cancel/retry', async () => {
   for (const state of ['idle', 'running', 'done', 'failed', 'cancelled']) {
     const events = []
@@ -514,8 +623,10 @@ test('one task status hides idle progress, collapses completion and emits cancel
       state === 'running' ? 1 : 0
     )
     assert.ok(elements.filter((el) => el.tag === 'details').every((el) => !el.props.open))
-    const button = elements.find((el) => el.tag === 'button')
-    if (button) {
+    const expected = state === 'running' ? '取消工作' : '重試此任務'
+    const button = elements.find((el) => el.tag === 'button' && el.text?.trim() === expected)
+    if (['running', 'failed', 'cancelled'].includes(state)) {
+      assert.ok(button)
       button.props.onClick()
       assert.equal(events[0], state === 'running' ? 'cancel' : 'retry')
     }

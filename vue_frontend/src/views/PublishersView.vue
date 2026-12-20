@@ -11,7 +11,9 @@
       </p>
     </div>
 
-    <div class="mobile-stack-selects mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+    <div
+      class="mobile-stack-selects mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center"
+    >
       <div class="relative min-w-0 w-full flex-1 sm:w-auto">
         <svg
           class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5"

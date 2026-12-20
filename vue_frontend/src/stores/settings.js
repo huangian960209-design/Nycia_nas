@@ -101,7 +101,8 @@ export const useSettingsStore = defineStore('settings', () => {
           reelFeedSource.value = data.reel_feed_source
         }
         if (data.reel_auto_advance !== undefined) {
-          reelAutoAdvance.value = data.reel_auto_advance === 'true' || data.reel_auto_advance === true
+          reelAutoAdvance.value =
+            data.reel_auto_advance === 'true' || data.reel_auto_advance === true
         }
         loaded.value = true
         return { success: true }

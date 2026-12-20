@@ -102,8 +102,7 @@ export function collectPageImportContext(location, document) {
   const pageTitle = ogTitle || document?.title || ''
   if (!avid) avid = extractAvidFromText(pageTitle)
 
-  const canonical =
-    document?.querySelector?.('link[rel="canonical"]')?.getAttribute?.('href') || ''
+  const canonical = document?.querySelector?.('link[rel="canonical"]')?.getAttribute?.('href') || ''
   let pageUrl = String(location?.href || '').trim()
   if (canonical) {
     try {
@@ -180,7 +179,9 @@ export function parseBookmarkletImportQuery(rawQuery) {
   let title = String(params.get('title') || '').trim()
   if (title.length > MAX_TITLE_LEN) title = title.slice(0, MAX_TITLE_LEN)
 
-  let source = String(params.get('source') || 'any').trim().toLowerCase()
+  let source = String(params.get('source') || 'any')
+    .trim()
+    .toLowerCase()
   if (!KNOWN_SOURCES.has(source)) source = 'any'
 
   return { avid, pageUrl, title, source }
@@ -265,7 +266,9 @@ export function collectJavrateActorImport(location, documentNode) {
     name: name.slice(0, 200),
     name_en: String(nameEn).trim().slice(0, 80),
     birthday: /^\d{4}-\d{2}-\d{2}$/.test(person.birthDate || '') ? person.birthDate : '',
-    height_cm: firstNumber(props['身長'] || labeledFieldText(documentNode, '身長') || person.height),
+    height_cm: firstNumber(
+      props['身長'] || labeledFieldText(documentNode, '身長') || person.height
+    ),
     bust_cm: measurementNumber(measurements, '胸') || firstNumber(props['胸圍']),
     waist_cm: measurementNumber(measurements, '腰') || firstNumber(props['腰圍']),
     hip_cm: measurementNumber(measurements, '臀') || firstNumber(props['臀圍']),

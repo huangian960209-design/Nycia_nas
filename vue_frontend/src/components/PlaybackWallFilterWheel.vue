@@ -100,8 +100,7 @@ const castStatusLabel = computed(
   () => castChoices.value.find((item) => item.value === (props.castFilter || ''))?.label || '全部'
 )
 const downloadLabel = computed(
-  () =>
-    downloadChoices.value.find((item) => item.value === props.downloadFilter)?.label || '已下載'
+  () => downloadChoices.value.find((item) => item.value === props.downloadFilter)?.label || '已下載'
 )
 const regionChoices = computed(() => {
   const seen = new Set([''])
@@ -220,7 +219,9 @@ const openFan = computed(() => {
   if (!slot) return null
   if (slot.kind === 'cast') return castFan(slot)
   const locks = fanLocks.value[slot.kind] || blankLocks()
-  const visible = (fanValues.value[slot.kind] || blankFan()).map((value) => fanOption(slot.kind, value))
+  const visible = (fanValues.value[slot.kind] || blankFan()).map((value) =>
+    fanOption(slot.kind, value)
+  )
   const petals = fanPetals(slot.center, visible.length || 1)
   return {
     id: slot.id,
@@ -603,7 +604,10 @@ function onHubClick() {
       <svg
         class="wheel-svg"
         :viewBox="`${-FAN_BLEED} ${-FAN_BLEED} ${FAN_VIEW} ${FAN_VIEW}`"
-        :style="{ width: `${(FAN_VIEW / WHEEL_VIEW) * 100}%`, height: `${(FAN_VIEW / WHEEL_VIEW) * 100}%` }"
+        :style="{
+          width: `${(FAN_VIEW / WHEEL_VIEW) * 100}%`,
+          height: `${(FAN_VIEW / WHEEL_VIEW) * 100}%`,
+        }"
         role="group"
         aria-label="篩選輪盤"
       >
@@ -698,69 +702,66 @@ function onHubClick() {
           </span>
         </span>
       </div>
-      <template
-        v-for="cell in paintedFan"
-        :key="`${openFan?.id}-fan-label-${cell.index}`"
-      >
-      <button
-        v-if="cell.option"
-        type="button"
-        class="wheel-fan-label"
-        :class="{
-          'is-current': cell.current,
-          'is-locked': cell.locked,
-          'is-raised': hoveredFan === cell.index,
-          'is-wide': cell.wide,
-        }"
-        :data-kind="openFan.kind"
-        :data-slot="openFan.id"
-        :data-fan-index="cell.index"
-        :style="fanLabelStyle(cell)"
-        :aria-pressed="cell.selects ? cell.current : cell.locked"
-        :aria-label="
-          cell.selects
-            ? cell.current
-              ? `已選擇 ${cell.option.label}。右鍵回到全部`
-              : `選擇 ${cell.option.label}。右鍵回到全部`
-            : cell.locked
-              ? `已鎖定 ${cell.option.label}。右鍵清除未鎖定的格子`
-              : `鎖定 ${cell.option.label}。右鍵回到初始`
-        "
-        :title="
-          cell.selects
-            ? '按一下選擇，右鍵回到全部'
-            : cell.locked
-              ? '已鎖定，右鍵清除未鎖定的格子'
-              : '按一下鎖定，右鍵回到初始'
-        "
-        @pointerenter="onFanEnter(openFan.id, cell.index)"
-        @pointerleave="onFanLeave($event, openFan.id, cell.index)"
-        @pointerdown.stop
-        @click.stop="onFanClick(openFan.kind, cell.index)"
-        @contextmenu.prevent.stop="onResetFan(openFan.kind)"
-      >
-        <svg
-          v-if="cell.locked"
-          class="h-3.5 w-3.5"
-          viewBox="0 0 20 20"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.8"
-          aria-hidden="true"
+      <template v-for="cell in paintedFan" :key="`${openFan?.id}-fan-label-${cell.index}`">
+        <button
+          v-if="cell.option"
+          type="button"
+          class="wheel-fan-label"
+          :class="{
+            'is-current': cell.current,
+            'is-locked': cell.locked,
+            'is-raised': hoveredFan === cell.index,
+            'is-wide': cell.wide,
+          }"
+          :data-kind="openFan.kind"
+          :data-slot="openFan.id"
+          :data-fan-index="cell.index"
+          :style="fanLabelStyle(cell)"
+          :aria-pressed="cell.selects ? cell.current : cell.locked"
+          :aria-label="
+            cell.selects
+              ? cell.current
+                ? `已選擇 ${cell.option.label}。右鍵回到全部`
+                : `選擇 ${cell.option.label}。右鍵回到全部`
+              : cell.locked
+                ? `已鎖定 ${cell.option.label}。右鍵清除未鎖定的格子`
+                : `鎖定 ${cell.option.label}。右鍵回到初始`
+          "
+          :title="
+            cell.selects
+              ? '按一下選擇，右鍵回到全部'
+              : cell.locked
+                ? '已鎖定，右鍵清除未鎖定的格子'
+                : '按一下鎖定，右鍵回到初始'
+          "
+          @pointerenter="onFanEnter(openFan.id, cell.index)"
+          @pointerleave="onFanLeave($event, openFan.id, cell.index)"
+          @pointerdown.stop
+          @click.stop="onFanClick(openFan.kind, cell.index)"
+          @contextmenu.prevent.stop="onResetFan(openFan.kind)"
         >
-          <rect x="4.5" y="9" width="11" height="7.2" rx="1.4" />
-          <path stroke-linecap="round" d="M7 9V6.7a3 3 0 0 1 6 0V9" />
-        </svg>
-        <span class="wheel-fan-slide">
-          <span
-            :key="cell.option.value"
-            class="wheel-label-text"
-            :class="fanSlideClass(openFan.kind, cell.index)"
+          <svg
+            v-if="cell.locked"
+            class="h-3.5 w-3.5"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            aria-hidden="true"
           >
-            {{ cell.option.label }}
+            <rect x="4.5" y="9" width="11" height="7.2" rx="1.4" />
+            <path stroke-linecap="round" d="M7 9V6.7a3 3 0 0 1 6 0V9" />
+          </svg>
+          <span class="wheel-fan-slide">
+            <span
+              :key="cell.option.value"
+              class="wheel-label-text"
+              :class="fanSlideClass(openFan.kind, cell.index)"
+            >
+              {{ cell.option.label }}
+            </span>
           </span>
-        </span>
-      </button>
+        </button>
       </template>
     </div>
     <button
@@ -799,7 +800,8 @@ function onHubClick() {
   z-index: 20;
   width: 21.25rem;
   height: 21.25rem;
-  transform: translate(var(--wheel-x, 0px), calc(-50% + var(--wheel-y, 0px))) scale(var(--wheel-scale, 1));
+  transform: translate(var(--wheel-x, 0px), calc(-50% + var(--wheel-y, 0px)))
+    scale(var(--wheel-scale, 1));
   pointer-events: none;
   touch-action: none;
 }
@@ -1027,8 +1029,7 @@ function onHubClick() {
       color-mix(in srgb, var(--accent-primary) 46%, transparent),
       transparent 62%
     ),
-    linear-gradient(180deg, var(--glass-sheen), transparent 48%),
-    var(--glass-bg-strong);
+    linear-gradient(180deg, var(--glass-sheen), transparent 48%), var(--glass-bg-strong);
   color: var(--text-secondary);
   font-size: 0.95rem;
   line-height: 1.2;

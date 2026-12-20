@@ -19,8 +19,7 @@ import {
 import CustomSelect from '../CustomSelect.vue'
 import QuadVolumeMixer from './QuadVolumeMixer.vue'
 import TheaterCenterPlayOverlay from './TheaterCenterPlayOverlay.vue'
-import VideoTimestampMarkerBar from '../VideoTimestampMarkerBar.vue'
-import ProgressScrubPreviewOverlay from '../ProgressScrubPreviewOverlay.vue'
+import UnifiedPlayerControls from '../UnifiedPlayerControls.vue'
 import { usePlaybackQueueStore } from '../../stores/playbackQueue.js'
 import { useToastStore } from '../../stores/toast.js'
 import { storeToRefs } from 'pinia'
@@ -851,7 +850,6 @@ function handleVideoError(slot) {
                     'pointer-events-none': slotPaused[slot - 1] && streamUrlForSlot(slot - 1),
                   }"
                   :src="streamUrlForSlot(slot - 1)"
-                  controls
                   playsinline
                   preload="metadata"
                   @play="onSlotPlay(slot - 1)"
@@ -873,23 +871,15 @@ function handleVideoError(slot) {
                   @seek-forward="seekSlotByDelta(slot - 1, 10)"
                   @center-click="focusSlot(slot - 1)"
                 />
-                <VideoTimestampMarkerBar
-                  v-if="slotHasMarkerBar(slot - 1)"
-                  :markers="slotNoteMarkers[slot - 1]"
-                  hide-on-pointer-leave
-                  :marker-bar-bottom="20"
-                  :duration="slotVideoDuration[slot - 1]"
-                  :current-time="slotVideoCurrentTime[slot - 1]"
+                <UnifiedPlayerControls
+                  v-if="streamUrlForSlot(slot - 1)"
                   :video-ref="videoRefs[slot - 1]"
                   :host-ref="videoHostRefs[slot - 1]"
-                  @seek="(seconds) => seekSlotVideo(slot - 1, seconds)"
-                />
-                <ProgressScrubPreviewOverlay
-                  v-if="streamUrlForSlot(slot - 1)"
                   :stream-url="streamUrlForSlot(slot - 1)"
                   :duration="slotVideoDuration[slot - 1]"
-                  :video-ref="videoRefs[slot - 1]"
-                  :host-ref="videoHostRefs[slot - 1]"
+                  :current-time="slotVideoCurrentTime[slot - 1]"
+                  :markers="slotHasMarkerBar(slot - 1) ? slotNoteMarkers[slot - 1] : []"
+                  @seek="(seconds) => seekSlotVideo(slot - 1, seconds)"
                 />
               </div>
               <div
@@ -957,64 +947,64 @@ function handleVideoError(slot) {
             class="quad-queue-sidebar flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] shadow-md"
             :aria-hidden="!queueSidebarOpen"
           >
-          <div class="flex items-start gap-2 border-b border-[var(--border-color)] p-3">
-            <div class="min-w-0 flex-1">
-              <p class="m-0 text-xs font-semibold uppercase tracking-wider text-text-muted">
-                播放佇列
-              </p>
-              <p class="m-0 mt-1 text-xs text-text-muted">
-                可播放 {{ queue.playableQueueCount }} 部 · 點項目指定到
-                {{ slotLabels[assignTargetSlot] }}（先點該格上方選單列）
-              </p>
-            </div>
-            <button
-              type="button"
-              class="shrink-0 rounded-lg border border-white/10 p-1.5 text-text-muted transition-colors duration-200 hover:bg-white/10 hover:text-text-primary"
-              aria-label="收合播放佇列"
-              title="向右收合"
-              @click="toggleQueueSidebar"
-            >
-              <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M9 5l7 7-7 7"
-                />
-              </svg>
-            </button>
-          </div>
-          <ol class="m-0 min-h-0 flex-1 list-none overflow-y-auto p-2">
-            <li
-              v-for="(item, index) in queue.items"
-              :key="item.id"
-              class="mb-1 rounded-lg border border-transparent p-2 transition-colors duration-200 hover:bg-secondary/80"
-              :class="{ 'opacity-50': !item.hasVideo }"
-            >
+            <div class="flex items-start gap-2 border-b border-[var(--border-color)] p-3">
+              <div class="min-w-0 flex-1">
+                <p class="m-0 text-xs font-semibold uppercase tracking-wider text-text-muted">
+                  播放佇列
+                </p>
+                <p class="m-0 mt-1 text-xs text-text-muted">
+                  可播放 {{ queue.playableQueueCount }} 部 · 點項目指定到
+                  {{ slotLabels[assignTargetSlot] }}（先點該格上方選單列）
+                </p>
+              </div>
               <button
                 type="button"
-                class="w-full text-left"
-                :disabled="!item.hasVideo"
-                @click="
-                  () => {
-                    if (queue.setQuadSlot(assignTargetSlot, index)) {
-                      toastStore.info(`已指定到${slotLabels[assignTargetSlot]}`)
-                    }
-                  }
-                "
+                class="shrink-0 rounded-lg border border-white/10 p-1.5 text-text-muted transition-colors duration-200 hover:bg-white/10 hover:text-text-primary"
+                aria-label="收合播放佇列"
+                title="向右收合"
+                @click="toggleQueueSidebar"
               >
-                <span class="block text-xs font-medium text-accent-primary">{{ item.avid }}</span>
-                <span class="block truncate text-sm text-text-secondary">{{ item.title }}</span>
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M9 5l7 7-7 7"
+                  />
+                </svg>
               </button>
-              <RouterLink
-                :to="{ name: 'ResourceDetail', params: { avid: item.avid } }"
-                class="mt-1 inline-block text-xs text-text-muted transition-colors duration-200 hover:text-accent-primary"
-                @click="closeQuadTheater"
+            </div>
+            <ol class="m-0 min-h-0 flex-1 list-none overflow-y-auto p-2">
+              <li
+                v-for="(item, index) in queue.items"
+                :key="item.id"
+                class="mb-1 rounded-lg border border-transparent p-2 transition-colors duration-200 hover:bg-secondary/80"
+                :class="{ 'opacity-50': !item.hasVideo }"
               >
-                資源詳情
-              </RouterLink>
-            </li>
-          </ol>
+                <button
+                  type="button"
+                  class="w-full text-left"
+                  :disabled="!item.hasVideo"
+                  @click="
+                    () => {
+                      if (queue.setQuadSlot(assignTargetSlot, index)) {
+                        toastStore.info(`已指定到${slotLabels[assignTargetSlot]}`)
+                      }
+                    }
+                  "
+                >
+                  <span class="block text-xs font-medium text-accent-primary">{{ item.avid }}</span>
+                  <span class="block truncate text-sm text-text-secondary">{{ item.title }}</span>
+                </button>
+                <RouterLink
+                  :to="{ name: 'ResourceDetail', params: { avid: item.avid } }"
+                  class="mt-1 inline-block text-xs text-text-muted transition-colors duration-200 hover:text-accent-primary"
+                  @click="closeQuadTheater"
+                >
+                  資源詳情
+                </RouterLink>
+              </li>
+            </ol>
           </aside>
           <QuadVolumeMixer
             :open="volumePanelOpen"

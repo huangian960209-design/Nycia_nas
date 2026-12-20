@@ -31,6 +31,12 @@ export default defineConfig({
         settingsStyle: fileURLToPath(
           new URL('./insights-addon/settings-style.js', import.meta.url)
         ),
+        unifiedPlayer: fileURLToPath(
+          new URL('./insights-addon/unified-player.js', import.meta.url)
+        ),
+        savedQueueEditor: fileURLToPath(
+          new URL('./insights-addon/saved-queue-editor.js', import.meta.url)
+        ),
       },
       output: { entryFileNames: '[name]-[hash].js', chunkFileNames: 'assets/[name]-[hash].js' },
     },

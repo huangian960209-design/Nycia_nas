@@ -110,7 +110,10 @@ function createFakeElement(tag) {
   return el
 }
 
-function createEnvironment({ withDesktop = true, historyState = { back: null, forward: null } } = {}) {
+function createEnvironment({
+  withDesktop = true,
+  historyState = { back: null, forward: null },
+} = {}) {
   const docListeners = new Map()
   const winListeners = new Map()
   const storage = new Map()
@@ -340,15 +343,15 @@ test('mounts desktop titlebar, syncs theme, handles controls, fullscreen hiding,
 
   // More menu action triggers IPC
   const moreMenu = header.querySelector('[data-tb-menu="more"]')
-  header.querySelector('[data-tb="more-menu"]').dispatchEvent({ type: 'click', stopPropagation() {} })
+  header
+    .querySelector('[data-tb="more-menu"]')
+    .dispatchEvent({ type: 'click', stopPropagation() {} })
   assert.equal(moreMenu.hidden, false)
   moreMenu.dispatchEvent({
     type: 'click',
     target: {
       closest(sel) {
-        return sel === '[data-more-action]'
-          ? { getAttribute: () => 'fullscreen' }
-          : null
+        return sel === '[data-more-action]' ? { getAttribute: () => 'fullscreen' } : null
       },
     },
   })

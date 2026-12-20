@@ -53,7 +53,11 @@ export function useCardHoverPreview({
   /** @type {Array<() => void>} */
   let viewWaiters = []
 
-  const previewId = computed(() => String(unref(avid) || '').trim().toUpperCase())
+  const previewId = computed(() =>
+    String(unref(avid) || '')
+      .trim()
+      .toUpperCase()
+  )
 
   const canUsePreview = computed(() => {
     if (isMobilePreviewDisabled()) return false
@@ -249,13 +253,7 @@ export function useCardHoverPreview({
       return
     }
 
-    armSegmentTimer(
-      video,
-      starts,
-      generation,
-      index + 1,
-      HOVER_PREVIEW_SEGMENT_SECONDS * 1000
-    )
+    armSegmentTimer(video, starts, generation, index + 1, HOVER_PREVIEW_SEGMENT_SECONDS * 1000)
   }
 
   async function startPreview() {

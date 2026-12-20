@@ -14,8 +14,8 @@ export function placeSubtitlePanel(video, holder) {
     const theater =
       video.closest('.theater-video-host, .quad-theater-video-host, .theater-video-stage') ||
       overlay
-    holder.className =
-      'absolute right-3 top-3 z-40 w-56 max-w-[calc(100%-1.5rem)] rounded-lg border border-white/10 bg-secondary p-3 text-primary shadow-md'
+    holder.className = 'hidden'
+    holder.hidden = true
     theater.append(holder)
     return true
   }

@@ -24,7 +24,7 @@ export const TIMELINE_RANGE_COLOR_TOKENS = [
  */
 export function getTimelineRangeColorStyles(colorIndex) {
   const len = TIMELINE_RANGE_COLOR_TOKENS.length
-  const idx = ((Number(colorIndex) || 0) % len + len) % len
+  const idx = (((Number(colorIndex) || 0) % len) + len) % len
   const token = TIMELINE_RANGE_COLOR_TOKENS[idx]
   const cssVar = `var(--${token})`
   return {
@@ -190,11 +190,7 @@ export function removeNoteTimestampByRaw(text, raw) {
   let removed = false
   const kept = []
   for (const seg of segments) {
-    if (
-      !removed &&
-      (seg.type === 'timestamp' || seg.type === 'range') &&
-      seg.value === raw
-    ) {
+    if (!removed && (seg.type === 'timestamp' || seg.type === 'range') && seg.value === raw) {
       removed = true
       continue
     }

@@ -45,7 +45,10 @@ test('findNextPlayableIndex skips undownloaded entries', () => {
 test('reorderQueueItems moves entries', () => {
   const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
   const next = reorderQueueItems(items, 2, 0)
-  assert.deepEqual(next.map((item) => item.id), ['c', 'a', 'b'])
+  assert.deepEqual(
+    next.map((item) => item.id),
+    ['c', 'a', 'b']
+  )
 })
 
 test('resolveIndexAfterReorder tracks current playback index', () => {

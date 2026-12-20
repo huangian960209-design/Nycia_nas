@@ -59,7 +59,9 @@ export function createStorageLocations({ h, ref, onMounted, api, useToast }) {
             className: 'storage-locations-panel',
           },
           [
-            error.value ? h('p', { role: 'alert', class: 'nyxia-storage-error' }, error.value) : null,
+            error.value
+              ? h('p', { role: 'alert', class: 'nyxia-storage-error' }, error.value)
+              : null,
             ...rows.value.map((row) =>
               renderSettingsPathRow(h, {
                 key: row.key,

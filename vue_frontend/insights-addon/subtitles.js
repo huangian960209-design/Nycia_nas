@@ -8,32 +8,34 @@ export function mountSubtitles(video, target) {
   holder.dataset.nassavSubtitlePanel = target
   const controlsOnly = placeSubtitlePanel(video, holder)
   const reel = video.closest('.reel-root')
+  const headless = Boolean(controlsOnly && !reel)
   const syncVisibility = () => {
     if (reel) {
       syncReelSubtitlePanel(video, holder, reel)
       return
     }
-    holder.hidden = controlsOnly && video.classList.contains('theater-video--inactive')
+    holder.hidden = headless
   }
   syncVisibility()
-  const observer = new MutationObserver(syncVisibility)
-  if (reel)
+  const observer = reel ? new MutationObserver(syncVisibility) : null
+  if (reel && observer) {
     observer.observe(reel, {
       childList: true,
       subtree: true,
       attributes: true,
       attributeFilter: ['data-reel-current'],
     })
-  else if (controlsOnly) observer.observe(video, { attributes: true, attributeFilter: ['class'] })
+  }
   const app = createApp(SubtitlePanel, {
     video,
     target,
     controlsOnly,
+    headless,
     horizontalTracks: Boolean(reel),
   })
   app.mount(holder)
   return () => {
-    observer.disconnect()
+    observer?.disconnect()
     app.unmount()
     holder.remove()
   }

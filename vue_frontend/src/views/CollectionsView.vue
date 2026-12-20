@@ -94,9 +94,7 @@ onMounted(() => {
   <div class="animate-[fadeIn_0.5s_ease]">
     <div class="mb-8">
       <h1 class="text-[2rem] font-bold text-primary">收藏清單</h1>
-      <p class="mt-2 text-base text-muted">
-        作品與精華放在作品清單；播放順序與區段放在本機佇列。
-      </p>
+      <p class="mt-2 text-base text-muted">作品與精華放在作品清單；播放順序與區段放在本機佇列。</p>
     </div>
 
     <section v-if="createOpen" class="mb-8 rounded-2xl border border-white/10 bg-secondary p-5">
@@ -138,7 +136,11 @@ onMounted(() => {
               <h2 class="text-base font-semibold text-primary">作品清單</h2>
               <span class="text-sm text-muted">{{ displayCollections.length }}</span>
             </div>
-            <button type="button" class="tw-card-action-neutral shrink-0 gap-1.5" @click="toggleCreate">
+            <button
+              type="button"
+              class="tw-card-action-neutral shrink-0 gap-1.5"
+              @click="toggleCreate"
+            >
               <svg
                 v-if="!createOpen"
                 class="h-4 w-4"
@@ -172,7 +174,9 @@ onMounted(() => {
               {{ createOpen ? '收合' : '建立清單' }}
             </button>
           </div>
-          <p class="mt-1 text-sm text-muted">同步保存。可放入整部作品，也可放入劇院裡收藏的精華。</p>
+          <p class="mt-1 text-sm text-muted">
+            同步保存。可放入整部作品，也可放入劇院裡收藏的精華。
+          </p>
         </div>
         <div v-if="displayCollections.length" class="collection-list-grid">
           <CollectionGroupCard
@@ -185,7 +189,9 @@ onMounted(() => {
             @click="openCollection(item)"
           />
         </div>
-        <p v-else class="text-sm text-muted">還沒有作品清單。建立之後，從資源卡片或劇院精華加入。</p>
+        <p v-else class="text-sm text-muted">
+          還沒有作品清單。建立之後，從資源卡片或劇院精華加入。
+        </p>
       </section>
 
       <section>

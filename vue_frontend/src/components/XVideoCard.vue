@@ -11,14 +11,15 @@ const props = defineProps({
   },
 })
 
-const coverUrl = computed(() =>
-  props.video.has_cover ? xVideoApi.coverUrl(props.video.id) : ''
-)
+const coverUrl = computed(() => (props.video.has_cover ? xVideoApi.coverUrl(props.video.id) : ''))
 
 const heading = computed(() => {
   const caption = String(props.video.title || '').trim()
   if (caption) return caption
-  const file = String(props.video.relative_path || '').split('/').pop() || ''
+  const file =
+    String(props.video.relative_path || '')
+      .split('/')
+      .pop() || ''
   return file.replace(/\.[^.]+$/, '') || file
 })
 

@@ -4,14 +4,14 @@
       <h1 class="text-[2rem] font-bold text-[var(--text-primary)] mb-2">系列庫</h1>
       <p class="text-[var(--text-muted)] text-base">
         {{
-          store.pagination.total
-            ? '共有' + store.pagination.total + '個系列'
-            : '檢視所有系列資訊'
+          store.pagination.total ? '共有' + store.pagination.total + '個系列' : '檢視所有系列資訊'
         }}
       </p>
     </div>
 
-    <div class="mobile-stack-selects mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+    <div
+      class="mobile-stack-selects mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center"
+    >
       <div class="relative min-w-0 w-full flex-1 sm:w-auto">
         <svg
           class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5"

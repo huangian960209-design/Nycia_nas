@@ -296,7 +296,7 @@ onBeforeUnmount(() => {
     <div class="x-detail-grid">
       <section class="x-detail-media flex min-w-0 flex-col gap-4">
         <div
-          class="x-detail-player flex justify-center overflow-hidden rounded-2xl bg-bg-primary shadow-lg"
+          class="x-detail-player relative flex justify-center overflow-hidden rounded-2xl bg-bg-primary shadow-lg"
         >
           <video
             v-if="video.file_exists"

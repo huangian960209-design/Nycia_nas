@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { resourceApi } from '../../api/index.js'
 import {
   extractNoteTimelineMarkers,
@@ -7,13 +7,13 @@ import {
   formatTimestampForCopy,
 } from '../../lib/timestamps.js'
 import {
-  formatPresetSegmentDisplay,
   extractPresetSegmentsFromItem,
   normalizeSavedQueueSettings,
   presetSegmentFromLabels,
 } from '../../lib/saved-playback-queues.js'
 import { usePlaybackQueueStore } from '../../stores/playbackQueue.js'
 import { useToastStore } from '../../stores/toast.js'
+import '../../styles/saved-queue-editor.css'
 
 const props = defineProps({
   show: {
@@ -40,11 +40,39 @@ const draftSettings = ref({
 })
 const draftItems = ref([])
 const draftMeta = ref({ id: '', createdAt: '' })
+const expandedIds = ref(new Set())
 const saving = ref(false)
 const importingAvid = ref('')
 
+const SETTING_OPTIONS = [
+  { key: 'playSegmentsOnly', label: '只播放區段', desc: '無區段時改用備註或整部' },
+  { key: 'autoPlayNext', label: '自動連播', desc: '播完接續下一部' },
+  { key: 'skipOnFailure', label: '自動跳過', desc: '失敗時繼續佇列' },
+  { key: 'randomSegmentPlayback', label: '隨機區間', desc: '滿 3 段時跨片隨機跳轉' },
+]
+
+const totalSegmentCount = computed(() =>
+  draftItems.value.reduce((sum, item) => sum + item.segmentRows.length, 0)
+)
+
+const allExpanded = computed(
+  () =>
+    draftItems.value.length > 0 &&
+    draftItems.value.every((item) => expandedIds.value.has(item.id))
+)
+
 function secondsToInputLabel(seconds) {
   return formatTimestampForCopy(formatSecondsToBracketTimestamp(Number(seconds) || 0))
+}
+
+function formatDurationBadge(row) {
+  const seg = presetSegmentFromLabels(row.startLabel, row.endLabel)
+  if (!seg) return { text: '無效', valid: false }
+  const dur = Math.max(0, Math.round(seg.endSeconds - seg.startSeconds))
+  if (dur < 60) return { text: `${dur} 秒`, valid: true }
+  const mins = Math.floor(dur / 60)
+  const secs = dur % 60
+  return { text: secs ? `${mins}分${secs}秒` : `${mins} 分`, valid: true }
 }
 
 function close() {
@@ -70,6 +98,7 @@ function loadDraft() {
       endLabel: secondsToInputLabel(seg.endSeconds),
     })),
   }))
+  expandedIds.value = new Set()
 }
 
 watch(
@@ -78,6 +107,28 @@ watch(
     if (visible && props.presetId) loadDraft()
   }
 )
+
+function toggleSetting(key) {
+  draftSettings.value = {
+    ...draftSettings.value,
+    [key]: !draftSettings.value[key],
+  }
+}
+
+function toggleExpand(id) {
+  const next = new Set(expandedIds.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  expandedIds.value = next
+}
+
+function toggleExpandAll() {
+  if (allExpanded.value) {
+    expandedIds.value = new Set()
+  } else {
+    expandedIds.value = new Set(draftItems.value.map((item) => item.id))
+  }
+}
 
 function moveItem(index, delta) {
   const next = index + delta
@@ -93,19 +144,36 @@ function removeItem(index) {
     toastStore.warning('至少保留一部作品')
     return
   }
+  const removed = draftItems.value[index]
   draftItems.value = draftItems.value.filter((_, i) => i !== index)
+  if (removed && expandedIds.value.has(removed.id)) {
+    const next = new Set(expandedIds.value)
+    next.delete(removed.id)
+    expandedIds.value = next
+  }
 }
 
 function addSegmentRow(itemIndex) {
   const item = draftItems.value[itemIndex]
   if (!item) return
   item.segmentRows.push({ startLabel: '0:00', endLabel: '0:30' })
+  if (!expandedIds.value.has(item.id)) {
+    const next = new Set(expandedIds.value)
+    next.add(item.id)
+    expandedIds.value = next
+  }
 }
 
 function removeSegmentRow(itemIndex, rowIndex) {
   const item = draftItems.value[itemIndex]
   if (!item) return
   item.segmentRows = item.segmentRows.filter((_, i) => i !== rowIndex)
+}
+
+function clearSegmentRows(itemIndex) {
+  const item = draftItems.value[itemIndex]
+  if (!item) return
+  item.segmentRows = []
 }
 
 async function importSegmentsFromNote(itemIndex) {
@@ -125,7 +193,12 @@ async function importSegmentsFromNote(itemIndex) {
       startLabel: secondsToInputLabel(m.startSeconds),
       endLabel: secondsToInputLabel(m.endSeconds),
     }))
-    toastStore.success(`已從備註匯入 ${markers.length} 個區段（可再修改）`)
+    if (!expandedIds.value.has(item.id)) {
+      const next = new Set(expandedIds.value)
+      next.add(item.id)
+      expandedIds.value = next
+    }
+    toastStore.success(`已從備註匯入 ${markers.length} 個區段`)
   } catch {
     toastStore.error('無法讀取備註')
   } finally {
@@ -148,16 +221,13 @@ async function saveDraft() {
     toastStore.warning('請輸入名稱')
     return
   }
-  const items = draftItems.value.map((item) => {
-    const segments = buildSegmentsFromRows(item.segmentRows)
-    return {
-      id: item.id,
-      avid: item.avid,
-      title: item.title,
-      hasVideo: item.hasVideo,
-      segments,
-    }
-  })
+  const items = draftItems.value.map((item) => ({
+    id: item.id,
+    avid: item.avid,
+    title: item.title,
+    hasVideo: item.hasVideo,
+    segments: buildSegmentsFromRows(item.segmentRows),
+  }))
   if (!items.length) {
     toastStore.warning('佇列不能為空')
     return
@@ -183,43 +253,34 @@ async function saveDraft() {
     saving.value = false
   }
 }
-
-function segmentPreview(row) {
-  const seg = presetSegmentFromLabels(row.startLabel, row.endLabel)
-  return seg ? formatPresetSegmentDisplay(seg.startSeconds, seg.endSeconds) : '時間無效'
-}
 </script>
 
 <template>
   <Teleport to="body">
     <div
       v-if="show"
-      class="fixed inset-0 z-[10200] flex items-stretch justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-6"
+      class="sqe-backdrop"
       role="dialog"
       aria-modal="true"
       aria-labelledby="saved-queue-editor-title"
       @click.self="close"
     >
-      <div
-        class="saved-queue-editor flex h-full w-full max-w-4xl flex-col border-white/10 sm:max-h-[90vh] sm:rounded-2xl sm:border"
-        @click.stop
-      >
-        <header
-          class="flex shrink-0 items-center justify-between gap-4 border-b border-white/10 px-5 py-4 sm:px-6"
-        >
-          <div class="min-w-0">
-            <h2 id="saved-queue-editor-title" class="m-0 text-lg font-semibold text-text-primary">
-              編輯收藏佇列
-            </h2>
-            <p class="m-0 mt-1 text-xs text-text-muted">調整播放設定、作品順序與各作品的自訂區段</p>
+      <div class="saved-queue-editor" @click.stop>
+        <header class="sqe-header">
+          <div class="sqe-header-text">
+            <h2 id="saved-queue-editor-title" class="sqe-title">編輯收藏佇列</h2>
+            <p class="sqe-subtitle">
+              共 {{ draftItems.length }} 部作品 · {{ totalSegmentCount }} 個區段
+            </p>
           </div>
           <button
             type="button"
-            class="shrink-0 rounded-lg border border-white/10 bg-primary p-2 text-text-primary transition-colors duration-200 hover:bg-white/5"
+            class="sqe-icon-btn sqe-icon-btn--close"
+            data-liquid-glass="off"
             aria-label="關閉"
             @click="close"
           >
-            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
                 stroke-linecap="round"
                 stroke-linejoin="round"
@@ -230,120 +291,85 @@ function segmentPreview(row) {
           </button>
         </header>
 
-        <div class="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
-          <label class="block max-w-xl">
-            <span class="mb-1.5 block text-xs font-medium uppercase tracking-wider text-text-muted"
-              >名稱</span
-            >
-            <input
-              v-model="draftName"
-              type="text"
-              maxlength="80"
-              class="w-full rounded-lg border border-white/10 bg-secondary px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent-primary/40"
-            />
+        <div class="sqe-body">
+          <label class="sqe-field">
+            <span class="sqe-label">名稱</span>
+            <input v-model="draftName" type="text" maxlength="80" class="sqe-input" />
           </label>
 
-          <fieldset class="mt-6">
-            <legend class="mb-2 text-xs font-medium uppercase tracking-wider text-text-muted">
-              播放設定
-            </legend>
-            <div class="grid gap-2 sm:grid-cols-3">
-              <label
-                class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/10 bg-primary p-3 transition-colors duration-200 hover:border-white/20"
-              >
-                <span class="min-w-0">
-                  <span class="block text-sm font-medium text-text-primary">只播放區段</span>
-                  <span class="mt-0.5 block text-xs text-text-muted"
-                    >無自訂區段時用備註；皆無則播整部</span
-                  >
-                </span>
-                <input v-model="draftSettings.playSegmentsOnly" type="checkbox" class="shrink-0" />
-              </label>
-              <label
-                class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/10 bg-primary p-3 transition-colors duration-200 hover:border-white/20"
-              >
-                <span class="min-w-0">
-                  <span class="block text-sm font-medium text-text-primary">自動連播</span>
-                  <span class="mt-0.5 block text-xs text-text-muted">完成後播放下一部</span>
-                </span>
-                <input v-model="draftSettings.autoPlayNext" type="checkbox" class="shrink-0" />
-              </label>
-              <label
-                class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/10 bg-primary p-3 transition-colors duration-200 hover:border-white/20"
-              >
-                <span class="min-w-0">
-                  <span class="block text-sm font-medium text-text-primary">自動跳過</span>
-                  <span class="mt-0.5 block text-xs text-text-muted">播放失敗時繼續佇列</span>
-                </span>
-                <input v-model="draftSettings.skipOnFailure" type="checkbox" class="shrink-0" />
-              </label>
-              <label
-                class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/10 bg-primary p-3 transition-colors duration-200 hover:border-white/20 sm:col-span-3"
-              >
-                <span class="min-w-0">
-                  <span class="block text-sm font-medium text-text-primary">隨機區間</span>
-                  <span class="mt-0.5 block text-xs text-text-muted"
-                    >至少 3 個區段時跨片隨機跳轉（單格劇院）</span
-                  >
-                </span>
-                <input
-                  v-model="draftSettings.randomSegmentPlayback"
-                  type="checkbox"
-                  class="shrink-0"
-                />
-              </label>
+          <section aria-label="播放設定">
+            <div class="sqe-section-head">
+              <h3 class="sqe-section-title">播放設定</h3>
             </div>
-          </fieldset>
-
-          <p
-            class="mt-6 mb-3 rounded-lg border border-white/10 bg-primary px-3 py-2.5 text-xs leading-relaxed text-text-muted"
-          >
-            建議在播放器按「收藏的佇列」旁鉛筆圖示，<strong class="font-medium text-text-secondary"
-              >邊看邊用區段起點／終點</strong
-            >新增（與備註無關）。此處可調整排序、名稱，或手動輸入時間。
-          </p>
-
-          <ol class="m-0 list-none space-y-4 p-0">
-            <li
-              v-for="(item, itemIndex) in draftItems"
-              :key="item.id"
-              class="rounded-xl border border-white/10 bg-primary p-4"
-            >
-              <div class="flex items-start gap-3">
-                <span
-                  class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-secondary text-xs font-semibold text-text-muted"
-                >
-                  {{ itemIndex + 1 }}
-                </span>
-                <div class="min-w-0 flex-1">
-                  <span class="block text-xs font-medium text-accent-primary">{{ item.avid }}</span>
-                  <span class="block truncate text-sm text-text-secondary">{{ item.title }}</span>
+            <div class="sqe-settings-grid">
+              <div
+                v-for="opt in SETTING_OPTIONS"
+                :key="opt.key"
+                class="sqe-setting-row"
+                @click="toggleSetting(opt.key)"
+              >
+                <div class="sqe-setting-copy">
+                  <span class="sqe-setting-title">{{ opt.label }}</span>
+                  <span class="sqe-setting-desc">{{ opt.desc }}</span>
                 </div>
-                <div class="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  role="switch"
+                  class="sqe-switch"
+                  data-liquid-glass="off"
+                  :aria-checked="String(Boolean(draftSettings[opt.key]))"
+                  :aria-label="opt.label"
+                  @click.stop="toggleSetting(opt.key)"
+                />
+              </div>
+            </div>
+          </section>
+
+          <section aria-label="作品順序與區段">
+            <div class="sqe-section-head">
+              <h3 class="sqe-section-title">作品順序與區段</h3>
+              <button
+                v-if="draftItems.length > 0"
+                type="button"
+                class="sqe-text-btn"
+                data-liquid-glass="off"
+                @click="toggleExpandAll"
+              >
+                {{ allExpanded ? '全部收合' : '全部展開' }}
+              </button>
+            </div>
+
+            <ol class="sqe-list">
+              <li
+                v-for="(item, itemIndex) in draftItems"
+                :key="item.id"
+                class="sqe-item"
+                :class="{ 'sqe-item--expanded': expandedIds.has(item.id) }"
+              >
+                <div class="sqe-item-row">
+                  <span class="sqe-index">{{ itemIndex + 1 }}</span>
+                  <div class="sqe-item-info">
+                    <span class="sqe-item-avid">{{ item.avid }}</span>
+                    <span class="sqe-item-title">{{ item.title }}</span>
+                  </div>
                   <button
                     type="button"
-                    class="rounded-lg p-1.5 text-text-muted hover:bg-white/10 disabled:opacity-30"
-                    :disabled="itemIndex === 0"
-                    aria-label="上移"
-                    @click="moveItem(itemIndex, -1)"
+                    class="sqe-count-btn"
+                    :class="{ 'sqe-count-btn--has': item.segmentRows.length > 0 }"
+                    data-liquid-glass="off"
+                    :aria-expanded="String(expandedIds.has(item.id))"
+                    @click="toggleExpand(item.id)"
                   >
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M5 15l7-7 7 7"
-                      />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    class="rounded-lg p-1.5 text-text-muted hover:bg-white/10 disabled:opacity-30"
-                    :disabled="itemIndex >= draftItems.length - 1"
-                    aria-label="下移"
-                    @click="moveItem(itemIndex, 1)"
-                  >
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <span>{{
+                      item.segmentRows.length > 0 ? `${item.segmentRows.length} 段` : '整部'
+                    }}</span>
+                    <svg
+                      class="sqe-chevron"
+                      :class="{ 'sqe-chevron--open': expandedIds.has(item.id) }"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
                       <path
                         stroke-linecap="round"
                         stroke-linejoin="round"
@@ -352,76 +378,144 @@ function segmentPreview(row) {
                       />
                     </svg>
                   </button>
-                  <button
-                    type="button"
-                    class="rounded-lg p-1.5 text-text-muted hover:bg-white/10 hover:text-accent-danger"
-                    aria-label="移除"
-                    @click="removeItem(itemIndex)"
-                  >
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M6 18L18 6M6 6l12 12"
-                      />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-
-              <div class="mt-4 border-t border-white/10 pt-4">
-                <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <span class="text-xs font-semibold uppercase tracking-wider text-text-muted"
-                    >自訂區段</span
-                  >
-                  <div class="flex flex-wrap gap-2">
+                  <div class="sqe-item-actions">
                     <button
                       type="button"
-                      class="rounded-lg border border-white/10 px-2 py-1 text-xs text-text-primary hover:bg-white/5 disabled:opacity-50"
-                      :disabled="importingAvid === item.avid"
-                      @click="importSegmentsFromNote(itemIndex)"
+                      class="sqe-icon-btn"
+                      data-liquid-glass="off"
+                      :disabled="itemIndex === 0"
+                      aria-label="上移"
+                      @click="moveItem(itemIndex, -1)"
                     >
-                      從備註匯入
+                      <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M5 15l7-7 7 7"
+                        />
+                      </svg>
                     </button>
                     <button
                       type="button"
-                      class="rounded-lg border border-white/10 px-2 py-1 text-xs text-text-primary hover:bg-white/5"
-                      @click="addSegmentRow(itemIndex)"
+                      class="sqe-icon-btn"
+                      data-liquid-glass="off"
+                      :disabled="itemIndex >= draftItems.length - 1"
+                      aria-label="下移"
+                      @click="moveItem(itemIndex, 1)"
                     >
-                      新增區段
+                      <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M19 9l-7 7-7-7"
+                        />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      class="sqe-icon-btn sqe-icon-btn--danger"
+                      data-liquid-glass="off"
+                      aria-label="移除"
+                      @click="removeItem(itemIndex)"
+                    >
+                      <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M6 18L18 6M6 6l12 12"
+                        />
+                      </svg>
                     </button>
                   </div>
                 </div>
-                <p v-if="!item.segmentRows.length" class="m-0 text-xs text-text-muted">尚未設定</p>
-                <ul v-else class="m-0 list-none space-y-2 p-0">
-                  <li
-                    v-for="(row, rowIndex) in item.segmentRows"
-                    :key="rowIndex"
-                    class="rounded-lg border border-white/10 bg-primary/50 p-2"
-                  >
-                    <div class="flex flex-wrap items-end gap-2">
-                      <label class="min-w-[5.5rem] flex-1">
-                        <span class="mb-1 block text-[0.65rem] text-text-muted">起點</span>
-                        <input
-                          v-model="row.startLabel"
-                          type="text"
-                          placeholder="12:34"
-                          class="w-full rounded-md border border-white/10 bg-secondary px-2 py-1 text-xs text-text-primary"
-                        />
-                      </label>
-                      <label class="min-w-[5.5rem] flex-1">
-                        <span class="mb-1 block text-[0.65rem] text-text-muted">終點</span>
-                        <input
-                          v-model="row.endLabel"
-                          type="text"
-                          placeholder="15:00"
-                          class="w-full rounded-md border border-white/10 bg-secondary px-2 py-1 text-xs text-text-primary"
-                        />
-                      </label>
+
+                <div v-if="expandedIds.has(item.id)" class="sqe-segments">
+                  <div class="sqe-seg-toolbar">
+                    <div class="sqe-seg-toolbar-left">
                       <button
                         type="button"
-                        class="rounded p-1 text-text-muted hover:text-accent-danger"
+                        class="sqe-seg-chip-btn"
+                        data-liquid-glass="off"
+                        @click="addSegmentRow(itemIndex)"
+                      >
+                        <svg
+                          class="h-3.5 w-3.5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M12 4v16m8-8H4"
+                          />
+                        </svg>
+                        新增區段
+                      </button>
+                      <button
+                        type="button"
+                        class="sqe-seg-chip-btn"
+                        data-liquid-glass="off"
+                        :disabled="importingAvid === item.avid"
+                        @click="importSegmentsFromNote(itemIndex)"
+                      >
+                        從備註匯入
+                      </button>
+                    </div>
+                    <div class="sqe-seg-toolbar-right">
+                      <button
+                        v-if="item.segmentRows.length > 0"
+                        type="button"
+                        class="sqe-text-btn sqe-text-btn--muted"
+                        data-liquid-glass="off"
+                        @click="clearSegmentRows(itemIndex)"
+                      >
+                        清空
+                      </button>
+                    </div>
+                  </div>
+
+                  <p v-if="!item.segmentRows.length" class="sqe-seg-empty">
+                    未設定區段（將播放整部或使用備註區段）
+                  </p>
+                  <ul v-else class="sqe-seg-list">
+                    <li
+                      v-for="(row, rowIndex) in item.segmentRows"
+                      :key="rowIndex"
+                      class="sqe-seg-row"
+                    >
+                      <span class="sqe-seg-num">#{{ rowIndex + 1 }}</span>
+                      <input
+                        v-model="row.startLabel"
+                        type="text"
+                        placeholder="0:00"
+                        aria-label="起點"
+                        class="sqe-input sqe-input--time"
+                        :class="{ 'sqe-input--invalid': !formatDurationBadge(row).valid }"
+                      />
+                      <span class="sqe-seg-dash" aria-hidden="true">—</span>
+                      <input
+                        v-model="row.endLabel"
+                        type="text"
+                        placeholder="0:30"
+                        aria-label="終點"
+                        class="sqe-input sqe-input--time"
+                        :class="{ 'sqe-input--invalid': !formatDurationBadge(row).valid }"
+                      />
+                      <span
+                        class="sqe-seg-dur"
+                        :class="{ 'sqe-seg-dur--invalid': !formatDurationBadge(row).valid }"
+                      >
+                        {{ formatDurationBadge(row).text }}
+                      </span>
+                      <button
+                        type="button"
+                        class="sqe-icon-btn sqe-icon-btn--danger"
+                        data-liquid-glass="off"
                         aria-label="刪除區段"
                         @click="removeSegmentRow(itemIndex, rowIndex)"
                       >
@@ -434,30 +528,23 @@ function segmentPreview(row) {
                           />
                         </svg>
                       </button>
-                    </div>
-                    <p class="m-0 mt-1 text-[0.65rem] text-text-muted">{{ segmentPreview(row) }}</p>
-                  </li>
-                </ul>
-              </div>
-            </li>
-          </ol>
+                    </li>
+                  </ul>
+                </div>
+              </li>
+            </ol>
+          </section>
         </div>
 
-        <footer
-          class="flex shrink-0 items-center justify-between gap-4 border-t border-white/10 px-5 py-4 sm:px-6"
-        >
-          <span class="text-xs text-text-muted">共 {{ draftItems.length }} 部作品</span>
-          <div class="flex items-center gap-2">
+        <footer class="sqe-footer">
+          <span class="sqe-footer-meta">
+            共 {{ draftItems.length }} 部作品 · {{ totalSegmentCount }} 個區段
+          </span>
+          <div class="sqe-footer-actions">
+            <button type="button" class="sqe-btn sqe-btn--secondary" @click="close">取消</button>
             <button
               type="button"
-              class="rounded-lg border border-white/10 px-4 py-2 text-sm text-text-primary hover:bg-white/5"
-              @click="close"
-            >
-              取消
-            </button>
-            <button
-              type="button"
-              class="rounded-lg bg-accent-primary px-4 py-2 text-sm text-white hover:bg-opacity-80 disabled:opacity-50"
+              class="sqe-btn sqe-btn--primary"
               :disabled="saving"
               @click="saveDraft"
             >
@@ -469,10 +556,3 @@ function segmentPreview(row) {
     </div>
   </Teleport>
 </template>
-
-<style scoped>
-.saved-queue-editor {
-  background: var(--bg-secondary);
-  box-shadow: var(--shadow-2xl);
-}
-</style>

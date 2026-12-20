@@ -33,7 +33,9 @@ export function buildTheaterRandomSegmentPool(items, noteMarkersByAvid, playSegm
   for (let queueIndex = 0; queueIndex < items.length; queueIndex += 1) {
     const item = items[queueIndex]
     if (!item?.hasVideo) continue
-    const avid = String(item.avid || '').trim().toUpperCase()
+    const avid = String(item.avid || '')
+      .trim()
+      .toUpperCase()
     const noteMarkers = avid ? lookup(avid) : []
     const ranges = resolveTheaterSegmentRanges({
       presetSegments: item.presetSegments,
@@ -59,10 +61,7 @@ export function pickRandomTheaterSegment(pool, exclude) {
   if (pool.length === 1) return pool[0]
 
   const sameEntry = (a, b) =>
-    a &&
-    b &&
-    a.queueIndex === b.queueIndex &&
-    a.segmentIndex === b.segmentIndex
+    a && b && a.queueIndex === b.queueIndex && a.segmentIndex === b.segmentIndex
 
   let candidates = pool
 
@@ -95,10 +94,5 @@ export function canUseTheaterRandomSegments(pool) {
  * @param {TheaterRandomSegmentEntry | null | undefined} b
  */
 export function theaterRandomSegmentEntriesMatch(a, b) {
-  return Boolean(
-    a &&
-      b &&
-      a.queueIndex === b.queueIndex &&
-      a.segmentIndex === b.segmentIndex
-  )
+  return Boolean(a && b && a.queueIndex === b.queueIndex && a.segmentIndex === b.segmentIndex)
 }

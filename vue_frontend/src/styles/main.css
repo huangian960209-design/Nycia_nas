@@ -69,6 +69,17 @@ html[data-standalone] .app {
   --btn-primary: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
   --btn-primary-hover: linear-gradient(115deg, var(--accent-primary), var(--accent-secondary));
   --btn-primary-active: var(--accent-primary);
+  --universe-bg-center: #141229;
+  --universe-bg-edge: #070812;
+  --universe-core-star: #ffcb6b;
+  --universe-star: #ec6fe8;
+  --universe-planet: #7c8cff;
+  --universe-satellite: #e2e8ff;
+  --universe-nebula-a: #d946ef;
+  --universe-nebula-b: #6366f1;
+  --universe-text: #f8fafc;
+  --universe-text-muted: #94a3b8;
+  --universe-orbit: #94a3b8;
 }
 
 body.light-mode {

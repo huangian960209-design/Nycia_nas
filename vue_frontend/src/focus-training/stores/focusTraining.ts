@@ -37,11 +37,7 @@ export const useFocusTrainingStore = defineStore('focusTraining', () => {
   const todaySummary = computed(() => calculateSummary(history.value, startOfToday()))
   const allTimeSummary = computed(() => calculateSummary(history.value))
 
-  watch(
-    settings,
-    (value) => saveFocusTrainingSettings({ ...value }),
-    { deep: true }
-  )
+  watch(settings, (value) => saveFocusTrainingSettings({ ...value }), { deep: true })
   watch(history, (value) => saveFocusTrainingHistory(value), { deep: true })
 
   function updateSettings(patch: Partial<FocusTrainingSettings>): void {

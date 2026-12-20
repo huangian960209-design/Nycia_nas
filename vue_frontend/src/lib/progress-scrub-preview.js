@@ -17,9 +17,7 @@ export const NATIVE_TIMELINE_LARGE_PADDING_EXTRA_PX = 16
  */
 export function scrubTrackInsetsForWidth(width) {
   const extra =
-    Number(width) >= NATIVE_TIMELINE_LARGE_MIN_WIDTH_PX
-      ? NATIVE_TIMELINE_LARGE_PADDING_EXTRA_PX
-      : 0
+    Number(width) >= NATIVE_TIMELINE_LARGE_MIN_WIDTH_PX ? NATIVE_TIMELINE_LARGE_PADDING_EXTRA_PX : 0
   return {
     left: SCRUB_TRACK_LEFT_INSET_PX + extra,
     right: SCRUB_TRACK_RIGHT_INSET_PX + extra,

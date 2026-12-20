@@ -11,8 +11,11 @@ export function requestedRange(header, size) {
   return { start, end, partial: true }
 }
 
-function bodyBytes(value) {
-  return Uint8Array.from(atob(value), (c) => c.charCodeAt(0))
+export function bodyBytes(value) {
+  const binary = atob(value)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes
 }
 
 async function requestBytes(request) {

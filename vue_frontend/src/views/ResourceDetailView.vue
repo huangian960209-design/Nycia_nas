@@ -733,7 +733,9 @@ async function navigateToGenre(genreName) {
             <StarRatingInput :model-value="userRating" @update:model-value="updateRating" />
           </div>
           <div class="flex flex-col gap-2">
-            <label class="text-sm text-[var(--text-muted)]">備註（支援時間戳如 [12:34] 或區段 [12:34-15:00]）</label>
+            <label class="text-sm text-[var(--text-muted)]"
+              >備註（支援時間戳如 [12:34] 或區段 [12:34-15:00]）</label
+            >
             <textarea
               v-model="userNote"
               rows="3"

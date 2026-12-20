@@ -1,7 +1,14 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { actorApi, downloadApi, genreApi, publisherApi, resourceApi, seriesApi } from '../api/index.js'
+import {
+  actorApi,
+  downloadApi,
+  genreApi,
+  publisherApi,
+  resourceApi,
+  seriesApi,
+} from '../api/index.js'
 import PlaybackWallCover from '../components/PlaybackWallCover.vue'
 import PlaybackWallFilterWheel from '../components/PlaybackWallFilterWheel.vue'
 import { usePlaybackProgress } from '../composables/usePlaybackProgress.js'
@@ -543,9 +550,20 @@ function onEnded() {
 
 watch([camera, () => resources.value.length, viewport], maybeLoadMore)
 watch(searchDraft, onSearchInput)
-watch([downloadFilter, regionFilter, actorFilter, genreFilter, genreMatch, publisherFilter, seriesFilter], () => {
-  void reload()
-})
+watch(
+  [
+    downloadFilter,
+    regionFilter,
+    actorFilter,
+    genreFilter,
+    genreMatch,
+    publisherFilter,
+    seriesFilter,
+  ],
+  () => {
+    void reload()
+  }
+)
 
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
@@ -637,7 +655,11 @@ onUnmounted(() => {
             stroke="currentColor"
             stroke-width="1.8"
           >
-            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10a6.5 6.5 0 1 1-1.6-4.2" />
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M16.5 10a6.5 6.5 0 1 1-1.6-4.2"
+            />
             <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 3.5V6.7H13.3" />
           </svg>
           重排
@@ -686,198 +708,198 @@ onUnmounted(() => {
       @pointercancel="cancelPointer"
       @wheel.prevent="onWheel"
     >
-    <PlaybackWallFilterWheel
-      v-show="wheelVisible"
-      v-model:open="filtersOpen"
-      v-model:download-filter="downloadFilter"
-      v-model:region-filter="regionFilter"
-      v-model:actor-filter="actorFilter"
-      v-model:genre-filter="genreFilter"
-      v-model:publisher-filter="publisherFilter"
-      v-model:series-filter="seriesFilter"
-      v-model:genre-match="genreMatch"
-      :regions="availableRegions"
-      :actor-options="actorOptions"
-      :genre-options="genreOptions"
-      :publisher-options="publisherOptions"
-      :series-options="seriesOptions"
-    />
-    <div class="absolute top-0 left-0 origin-top-left will-change-transform" :style="worldStyle">
-      <article
-        v-for="tile in tiles"
-        :key="tile.key"
-        class="wall-tile absolute overflow-hidden bg-secondary"
-        :class="
-          selectedKey === tile.key
-            ? 'z-10'
-            : selectedKey
-              ? 'opacity-50'
-              : 'wall-tile-resting hover:shadow-lg'
-        "
-        :style="tileStyle(tile)"
-        :role="selectedKey === tile.key ? 'group' : 'button'"
-        :tabindex="selectedKey === tile.key ? -1 : 0"
-        :aria-label="
-          selectedKey === tile.key
-            ? itemTitle(resources[tile.index])
-            : `展開 ${resources[tile.index]?.avid || ''}`
-        "
-        @click="onTileClick(tile)"
-        @keydown.enter.prevent="selectIndex(tile.index)"
-      >
-        <PlaybackWallCover
-          :avid="resources[tile.index]?.avid || ''"
-          :src="coverSrc(resources[tile.index])"
-          :alt="itemTitle(resources[tile.index])"
-          :enabled="selectedKey !== tile.key && resources[tile.index]?.has_video !== false"
-          :dimmed="selectedKey === tile.key && Boolean(streamUrl)"
-          @active-change="onPreviewActive(tile.key, $event)"
-        />
-        <div
-          v-if="selectedKey !== tile.key"
-          class="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-3"
+      <PlaybackWallFilterWheel
+        v-show="wheelVisible"
+        v-model:open="filtersOpen"
+        v-model:download-filter="downloadFilter"
+        v-model:region-filter="regionFilter"
+        v-model:actor-filter="actorFilter"
+        v-model:genre-filter="genreFilter"
+        v-model:publisher-filter="publisherFilter"
+        v-model:series-filter="seriesFilter"
+        v-model:genre-match="genreMatch"
+        :regions="availableRegions"
+        :actor-options="actorOptions"
+        :genre-options="genreOptions"
+        :publisher-options="publisherOptions"
+        :series-options="seriesOptions"
+      />
+      <div class="absolute top-0 left-0 origin-top-left will-change-transform" :style="worldStyle">
+        <article
+          v-for="tile in tiles"
+          :key="tile.key"
+          class="wall-tile absolute overflow-hidden bg-secondary"
+          :class="
+            selectedKey === tile.key
+              ? 'z-10'
+              : selectedKey
+                ? 'opacity-50'
+                : 'wall-tile-resting hover:shadow-lg'
+          "
+          :style="tileStyle(tile)"
+          :role="selectedKey === tile.key ? 'group' : 'button'"
+          :tabindex="selectedKey === tile.key ? -1 : 0"
+          :aria-label="
+            selectedKey === tile.key
+              ? itemTitle(resources[tile.index])
+              : `展開 ${resources[tile.index]?.avid || ''}`
+          "
+          @click="onTileClick(tile)"
+          @keydown.enter.prevent="selectIndex(tile.index)"
         >
-          <p class="truncate text-sm font-medium text-white">{{ resources[tile.index]?.avid }}</p>
-          <p class="truncate text-xs text-white/80">{{ itemTitle(resources[tile.index]) }}</p>
-        </div>
-        <div v-else class="absolute inset-0 flex flex-col" @click.stop @pointerdown.stop>
-          <video
-            v-if="streamUrl"
-            :ref="bindVideo"
-            class="min-h-0 flex-1 bg-black object-contain"
-            :src="streamUrl"
-            playsinline
-            @loadedmetadata="onLoadedMetadata"
-            @play="syncPlayback"
-            @pause="syncPlayback"
-            @timeupdate="syncPlayback"
-            @ended="onEnded"
-            @error="playError = '這部影片無法播放'"
+          <PlaybackWallCover
+            :avid="resources[tile.index]?.avid || ''"
+            :src="coverSrc(resources[tile.index])"
+            :alt="itemTitle(resources[tile.index])"
+            :enabled="selectedKey !== tile.key && resources[tile.index]?.has_video !== false"
+            :dimmed="selectedKey === tile.key && Boolean(streamUrl)"
+            @active-change="onPreviewActive(tile.key, $event)"
           />
           <div
-            v-else
-            class="flex flex-1 items-center justify-center px-6 text-center text-sm text-secondary"
+            v-if="selectedKey !== tile.key"
+            class="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-3"
           >
-            這部還沒有可播放的影片
+            <p class="truncate text-sm font-medium text-white">{{ resources[tile.index]?.avid }}</p>
+            <p class="truncate text-xs text-white/80">{{ itemTitle(resources[tile.index]) }}</p>
           </div>
-          <div class="absolute left-3 top-3 right-3 flex items-start justify-between gap-3">
-            <div class="min-w-0 rounded-lg bg-black/55 px-3 py-2 text-white">
-              <p class="truncate text-sm font-medium">{{ selectedItem?.avid }}</p>
-              <p class="truncate text-xs text-white/80">{{ itemTitle(selectedItem) }}</p>
-            </div>
-            <button
-              type="button"
-              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-black/55 text-white transition-colors duration-200 hover:bg-black/70"
-              aria-label="收合"
-              @click="closeSelection"
+          <div v-else class="absolute inset-0 flex flex-col" @click.stop @pointerdown.stop>
+            <video
+              v-if="streamUrl"
+              :ref="bindVideo"
+              class="min-h-0 flex-1 bg-black object-contain"
+              :src="streamUrl"
+              playsinline
+              @loadedmetadata="onLoadedMetadata"
+              @play="syncPlayback"
+              @pause="syncPlayback"
+              @timeupdate="syncPlayback"
+              @ended="onEnded"
+              @error="playError = '這部影片無法播放'"
+            />
+            <div
+              v-else
+              class="flex flex-1 items-center justify-center px-6 text-center text-sm text-secondary"
             >
-              <svg
-                class="h-4 w-4"
-                viewBox="0 0 20 20"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-              >
-                <path stroke-linecap="round" d="M5 5l10 10M15 5L5 15" />
-              </svg>
-            </button>
-          </div>
-          <div
-            class="absolute inset-x-3 bottom-3 rounded-lg border border-white/10 bg-secondary/95 p-3 shadow-lg"
-          >
-            <p v-if="playError" class="mb-2 text-xs text-accent-danger">{{ playError }}</p>
-            <div class="flex items-center gap-2">
-              <button
-                type="button"
-                class="flex h-9 w-9 items-center justify-center rounded-lg bg-accent-primary text-white transition-colors duration-200 hover:bg-opacity-80 disabled:opacity-40"
-                :disabled="selectedIndex <= 0"
-                aria-label="上一部"
-                @click="selectIndex(selectedIndex - 1)"
-              >
-                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                  <path d="M4 4h2v12H4zM16.5 4.8 8 10l8.5 5.2z" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                class="flex h-9 w-9 items-center justify-center rounded-lg bg-accent-primary text-white transition-colors duration-200 hover:bg-opacity-80"
-                :aria-label="paused ? '播放' : '暫停'"
-                @click="togglePlay"
-              >
-                <svg v-if="paused" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                  <path d="M6 4.5v11l10-5.5z" />
-                </svg>
-                <svg v-else class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                  <path d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5z" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                class="flex h-9 w-9 items-center justify-center rounded-lg bg-accent-primary text-white transition-colors duration-200 hover:bg-opacity-80 disabled:opacity-40"
-                :disabled="selectedIndex < 0 || selectedIndex >= resources.length - 1"
-                aria-label="下一部"
-                @click="selectIndex(selectedIndex + 1)"
-              >
-                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                  <path d="M3.5 4.8 12 10 3.5 15.2zM14 4h2v12h-2z" />
-                </svg>
-              </button>
-              <RouterLink
-                v-if="selectedItem"
-                class="ml-auto rounded-lg px-3 py-2 text-sm text-accent-primary transition-colors duration-200 hover:bg-white/5"
-                :to="`/resource/${selectedItem.avid}`"
-              >
-                詳情
-              </RouterLink>
+              這部還沒有可播放的影片
             </div>
-            <div class="mt-2 flex items-center gap-2 text-xs text-secondary">
-              <span class="w-12 shrink-0 tabular-nums">{{ fmtDur(currentTime) }}</span>
-              <input
-                class="h-1 flex-1 accent-[var(--accent-primary)]"
-                type="range"
-                min="0"
-                :max="mediaDuration || selectedItem?.duration || 0"
-                step="0.1"
-                :value="currentTime"
-                aria-label="播放進度"
-                @input="seek"
-              />
-              <span class="w-12 shrink-0 text-right tabular-nums">{{
-                fmtDur(mediaDuration || selectedItem?.duration)
-              }}</span>
+            <div class="absolute left-3 top-3 right-3 flex items-start justify-between gap-3">
+              <div class="min-w-0 rounded-lg bg-black/55 px-3 py-2 text-white">
+                <p class="truncate text-sm font-medium">{{ selectedItem?.avid }}</p>
+                <p class="truncate text-xs text-white/80">{{ itemTitle(selectedItem) }}</p>
+              </div>
+              <button
+                type="button"
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-black/55 text-white transition-colors duration-200 hover:bg-black/70"
+                aria-label="收合"
+                @click="closeSelection"
+              >
+                <svg
+                  class="h-4 w-4"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                >
+                  <path stroke-linecap="round" d="M5 5l10 10M15 5L5 15" />
+                </svg>
+              </button>
+            </div>
+            <div
+              class="absolute inset-x-3 bottom-3 rounded-lg border border-white/10 bg-secondary/95 p-3 shadow-lg"
+            >
+              <p v-if="playError" class="mb-2 text-xs text-accent-danger">{{ playError }}</p>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  class="flex h-9 w-9 items-center justify-center rounded-lg bg-accent-primary text-white transition-colors duration-200 hover:bg-opacity-80 disabled:opacity-40"
+                  :disabled="selectedIndex <= 0"
+                  aria-label="上一部"
+                  @click="selectIndex(selectedIndex - 1)"
+                >
+                  <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                    <path d="M4 4h2v12H4zM16.5 4.8 8 10l8.5 5.2z" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="flex h-9 w-9 items-center justify-center rounded-lg bg-accent-primary text-white transition-colors duration-200 hover:bg-opacity-80"
+                  :aria-label="paused ? '播放' : '暫停'"
+                  @click="togglePlay"
+                >
+                  <svg v-if="paused" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                    <path d="M6 4.5v11l10-5.5z" />
+                  </svg>
+                  <svg v-else class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                    <path d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5z" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="flex h-9 w-9 items-center justify-center rounded-lg bg-accent-primary text-white transition-colors duration-200 hover:bg-opacity-80 disabled:opacity-40"
+                  :disabled="selectedIndex < 0 || selectedIndex >= resources.length - 1"
+                  aria-label="下一部"
+                  @click="selectIndex(selectedIndex + 1)"
+                >
+                  <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                    <path d="M3.5 4.8 12 10 3.5 15.2zM14 4h2v12h-2z" />
+                  </svg>
+                </button>
+                <RouterLink
+                  v-if="selectedItem"
+                  class="ml-auto rounded-lg px-3 py-2 text-sm text-accent-primary transition-colors duration-200 hover:bg-white/5"
+                  :to="`/resource/${selectedItem.avid}`"
+                >
+                  詳情
+                </RouterLink>
+              </div>
+              <div class="mt-2 flex items-center gap-2 text-xs text-secondary">
+                <span class="w-12 shrink-0 tabular-nums">{{ fmtDur(currentTime) }}</span>
+                <input
+                  class="h-1 flex-1 accent-[var(--accent-primary)]"
+                  type="range"
+                  min="0"
+                  :max="mediaDuration || selectedItem?.duration || 0"
+                  step="0.1"
+                  :value="currentTime"
+                  aria-label="播放進度"
+                  @input="seek"
+                />
+                <span class="w-12 shrink-0 text-right tabular-nums">{{
+                  fmtDur(mediaDuration || selectedItem?.duration)
+                }}</span>
+              </div>
             </div>
           </div>
-        </div>
-      </article>
-    </div>
+        </article>
+      </div>
 
-    <div
-      class="pointer-events-none absolute bottom-4 left-4 right-4 flex items-end justify-between gap-3"
-    >
-      <p class="rounded-lg bg-secondary/90 px-3 py-2 text-xs text-muted shadow-md">
-        拖動瀏覽 · Shift + 滾輪橫移 · Esc 返回
-      </p>
-      <button
-        v-if="error"
-        type="button"
-        class="pointer-events-auto rounded-lg bg-accent-danger px-3 py-2 text-sm text-white transition-colors duration-200 hover:bg-opacity-80"
-        @click="loadNext"
+      <div
+        class="pointer-events-none absolute bottom-4 left-4 right-4 flex items-end justify-between gap-3"
       >
-        {{ error }}，重試
-      </button>
-      <p
-        v-else-if="loading"
-        class="rounded-lg bg-secondary/90 px-3 py-2 text-xs text-secondary shadow-md"
-      >
-        載入中
-      </p>
-      <p
-        v-else-if="!resources.length"
-        class="rounded-lg bg-secondary/90 px-3 py-2 text-xs text-secondary shadow-md"
-      >
-        沒有符合的影片
-      </p>
-    </div>
+        <p class="rounded-lg bg-secondary/90 px-3 py-2 text-xs text-muted shadow-md">
+          拖動瀏覽 · Shift + 滾輪橫移 · Esc 返回
+        </p>
+        <button
+          v-if="error"
+          type="button"
+          class="pointer-events-auto rounded-lg bg-accent-danger px-3 py-2 text-sm text-white transition-colors duration-200 hover:bg-opacity-80"
+          @click="loadNext"
+        >
+          {{ error }}，重試
+        </button>
+        <p
+          v-else-if="loading"
+          class="rounded-lg bg-secondary/90 px-3 py-2 text-xs text-secondary shadow-md"
+        >
+          載入中
+        </p>
+        <p
+          v-else-if="!resources.length"
+          class="rounded-lg bg-secondary/90 px-3 py-2 text-xs text-secondary shadow-md"
+        >
+          沒有符合的影片
+        </p>
+      </div>
     </div>
   </div>
 </template>

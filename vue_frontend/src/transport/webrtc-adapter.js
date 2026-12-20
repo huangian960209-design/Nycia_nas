@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { bodyBytes } from '../../pwa/remote-worker.js'
 
 export function createWebRtcAdapter(getPeer) {
   return {
@@ -47,7 +48,7 @@ export function createWebRtcAdapter(getPeer) {
           },
           { signal: controller.signal, timeout }
         )
-        const bytes = Uint8Array.from(atob(result.body), (c) => c.charCodeAt(0))
+        const bytes = bodyBytes(result.body)
         let data
         if (config.responseType === 'blob')
           data = new Blob([bytes], { type: result.headers['content-type'] || '' })

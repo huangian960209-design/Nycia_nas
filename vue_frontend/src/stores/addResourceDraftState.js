@@ -60,18 +60,12 @@ export function restoreRecentAddResultEnvelope(storage = window.localStorage, no
   }
 }
 
-export function shouldShowRecentAddResultToast(
-  savedAt,
-  sessionStorage = window.sessionStorage
-) {
+export function shouldShowRecentAddResultToast(savedAt, sessionStorage = window.sessionStorage) {
   if (typeof savedAt !== 'number') return false
   return sessionStorage.getItem(RECENT_RESULT_TOAST_KEY) !== String(savedAt)
 }
 
-export function markRecentAddResultToastShown(
-  savedAt,
-  sessionStorage = window.sessionStorage
-) {
+export function markRecentAddResultToastShown(savedAt, sessionStorage = window.sessionStorage) {
   if (typeof savedAt !== 'number') return
   sessionStorage.setItem(RECENT_RESULT_TOAST_KEY, String(savedAt))
 }

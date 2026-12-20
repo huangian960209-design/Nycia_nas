@@ -56,9 +56,6 @@ describe('progress scrub preview', () => {
     assert.equal(wide.right - narrow.right, 16)
     const wideHost = { top: 0, left: 0, width: 1600, height: 900 }
     assert.equal(scrubRatioFromClientX(wide.left, wideHost, wide.left, wide.right), 0)
-    assert.equal(
-      scrubRatioFromClientX(1600 - wide.right, wideHost, wide.left, wide.right),
-      1
-    )
+    assert.equal(scrubRatioFromClientX(1600 - wide.right, wideHost, wide.left, wide.right), 1)
   })
 })

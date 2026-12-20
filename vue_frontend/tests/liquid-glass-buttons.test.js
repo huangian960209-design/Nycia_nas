@@ -188,6 +188,8 @@ test('isEligibleGlassButton excludes unselected tabs/navs, task rows, titlebar, 
     'video',
     '.progress-bar',
     '.quad-theater-cell-bar',
+    '.nyxia-unified-player-mount',
+    '.nyxia-player-controls',
     '.theater-seek-overlay',
     '.video-progress',
     '.timestamp-marker-bar',
@@ -197,6 +199,8 @@ test('isEligibleGlassButton excludes unselected tabs/navs, task rows, titlebar, 
     '.home-feed-menu',
     '.custom-select-menu',
     '.dropdown-menu',
+    '.reel-root',
+    'section[aria-label="播放設定"]',
   ]) {
     assert.equal(
       isEligibleGlassButton(
@@ -342,6 +346,40 @@ test('isEligibleGlassButton excludes unselected tabs/navs, task rows, titlebar, 
           'button',
           '.nyxia-segmented-btn',
           '.nyxia-segmented-btn[aria-pressed="true"]',
+        ],
+      })
+    ),
+    'selectedGlass'
+  )
+  assert.equal(
+    isEligibleGlassButton(
+      mockElement({ matchedSelectors: ['button', '[role="radio"]'] }),
+      validMetrics
+    ),
+    false
+  )
+  assert.equal(
+    isEligibleGlassButton(
+      mockElement({
+        matchedSelectors: [
+          'button',
+          '[role="radio"]',
+          '[aria-checked="true"]',
+          '[role="radio"][aria-checked="true"]',
+        ],
+      }),
+      validMetrics
+    ),
+    true
+  )
+  assert.equal(
+    classifyGlassSurfaceRole(
+      mockElement({
+        matchedSelectors: [
+          'button',
+          '[role="radio"]',
+          '[aria-checked="true"]',
+          '[role="radio"][aria-checked="true"]',
         ],
       })
     ),

@@ -165,16 +165,16 @@ onMounted(() => {
     <div class="mb-6">
       <h2 class="text-xl font-semibold text-[var(--text-primary)] mb-2">儲存資料</h2>
       <p class="text-sm text-[var(--text-muted)]">
-        設定影片下載位置。X 影片的資料夾沿用 Nyxia : X 下載器，這裡只指定和「本機下載資料夾」相同的影片路徑。
+        設定影片下載位置。X 影片的資料夾沿用 Nyxia : X
+        下載器，這裡只指定和「本機下載資料夾」相同的影片路徑。
       </p>
     </div>
 
-    <div
-      class="mb-8 rounded-xl border border-white/10 bg-[var(--bg-black-40)] p-4 sm:p-5"
-    >
+    <div class="mb-8 rounded-xl border border-white/10 bg-[var(--bg-black-40)] p-4 sm:p-5">
       <h3 class="text-base font-semibold text-[var(--text-primary)] mb-1">影片下載目錄</h3>
       <p class="text-sm text-[var(--text-muted)] mb-4">
-        請填寫本機絕對路徑（例如 <code class="text-[var(--text-secondary)]">E:/Nyxia/video</code>）。
+        請填寫本機絕對路徑（例如
+        <code class="text-[var(--text-secondary)]">E:/Nyxia/video</code>）。
         儲存後會寫入環境設定；請重啟 API 與下載 worker 後新路徑才會完全生效。
       </p>
 
@@ -198,25 +198,19 @@ onMounted(() => {
         </button>
       </div>
 
-      <p
-        v-if="restartHint"
-        class="mt-3 text-sm text-[var(--accent-tertiary)]"
-      >
+      <p v-if="restartHint" class="mt-3 text-sm text-[var(--accent-tertiary)]">
         設定已寫入 .env。請執行
         <code class="text-[var(--text-secondary)]">.\scripts\dev-local.ps1 -Stop</code>
         後再重新啟動，或重啟 Docker Compose 中的 api / download-worker。
       </p>
     </div>
 
-    <div
-      class="mb-8 rounded-xl border border-white/10 bg-[var(--bg-black-40)] p-4 sm:p-5"
-    >
+    <div class="mb-8 rounded-xl border border-white/10 bg-[var(--bg-black-40)] p-4 sm:p-5">
       <h3 class="text-base font-semibold text-[var(--text-primary)] mb-1">X 影片資料夾</h3>
       <p class="text-sm text-[var(--text-muted)] mb-4">
         填寫和擴充功能「本機下載資料夾」相同的路徑（例如
-        <code class="text-[var(--text-secondary)]">E:/Nyxia/x</code>）。
-        縮圖與推文 HTML 用擴充功能的「影片縮圖儲存資料夾」，不必在這裡再設一次。
-        下載完成後會自動掃描入庫。
+        <code class="text-[var(--text-secondary)]">E:/Nyxia/x</code>）。 縮圖與推文 HTML
+        用擴充功能的「影片縮圖儲存資料夾」，不必在這裡再設一次。 下載完成後會自動掃描入庫。
       </p>
 
       <div v-if="pathsLoading" class="text-sm text-[var(--text-muted)]">載入目錄設定…</div>
@@ -392,8 +386,10 @@ onMounted(() => {
             <code class="text-[var(--text-secondary)]">VIDEO_HOST_DIR</code>
             （與下載目錄相同），方便複製到本機播放器。
           </li>
-          <li>Docker 部署時請同步設定根目錄 <code class="text-[var(--text-secondary)]">.env</code> 的
-            <code class="text-[var(--text-secondary)]">NYXIA_VIDEO_DIR</code>（或舊版 <code class="text-[var(--text-secondary)]">NASSAV_VIDEO_DIR</code>）掛載。
+          <li>
+            Docker 部署時請同步設定根目錄 <code class="text-[var(--text-secondary)]">.env</code> 的
+            <code class="text-[var(--text-secondary)]">NYXIA_VIDEO_DIR</code>（或舊版
+            <code class="text-[var(--text-secondary)]">NASSAV_VIDEO_DIR</code>）掛載。
           </li>
           <li>容量以實際磁碟上的檔案為準，與資料庫紀錄可能略有差異。</li>
         </ul>

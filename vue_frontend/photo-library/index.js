@@ -27,14 +27,14 @@ export function createPhotoLibrary(host) {
       return createVNode(type, null, props?.__v_isVNode ? [props] : props)
     return createVNode(type, props, children?.__v_isVNode ? [children] : children)
   }
-  const savedViews = new Map()
+  const densityByPath = new Map()
   return {
     name: 'PhotoLibrary',
     setup() {
       const route = useRoute(),
         router = useRouter()
       let viewPath = route.path
-      const saved = savedViews.get(route.path)
+      const savedDensity = densityByPath.get(viewPath)
       let shuffleSeed = crypto.randomUUID()
       const items = ref([]),
         tags = ref([]),
@@ -55,6 +55,7 @@ export function createPhotoLibrary(host) {
       const selection = ref([]),
         selecting = ref(false),
         batchAlbum = ref('')
+      const selectedIds = computed(() => new Set(selection.value))
       const selected = ref(null),
         draftTitle = ref(''),
         draftTags = ref(''),
@@ -270,7 +271,7 @@ export function createPhotoLibrary(host) {
         }
       }
       async function update(item, values) {
-        savedViews.clear()
+        densityByPath.clear()
         const result = await photoApi.update(item.id, values)
         Object.assign(item, result.data)
       }
@@ -311,7 +312,7 @@ export function createPhotoLibrary(host) {
         if (saving.value) return
         saving.value = true
         try {
-          for (const item of items.value.filter((item) => selection.value.includes(item.id))) {
+          for (const item of items.value.filter((item) => selectedIds.value.has(item.id))) {
             await update(item, typeof values === 'function' ? values(item) : values)
           }
           await load()
@@ -403,13 +404,13 @@ export function createPhotoLibrary(host) {
       )
       function clearPrivateCache(event) {
         if (event.detail?.config?.url === '/auth/logout') {
-          savedViews.clear()
+          densityByPath.clear()
           disposed = true
         }
       }
       onMounted(async () => {
         window.addEventListener('nassav:insights:api', clearPrivateCache)
-        if (saved) density.value = saved.density
+        if (savedDensity !== undefined) density.value = savedDensity
         load()
         if (disposed) return
         intersection = new IntersectionObserver(
@@ -428,22 +429,7 @@ export function createPhotoLibrary(host) {
         }, 60000)
       })
       onBeforeUnmount(() => {
-        if (!disposed)
-          savedViews.set(viewPath, {
-            items: items.value,
-            tags: tags.value,
-            albums: albums.value,
-            total: total.value,
-            page: page.value,
-            more: more.value,
-            query: query.value,
-            tag: tag.value,
-            album: album.value,
-            sort: sort.value,
-            density: density.value,
-            scroll: window.scrollY,
-            seed: shuffleSeed,
-          })
+        if (!disposed) densityByPath.set(viewPath, density.value)
         disposed = true
         intersection?.disconnect()
         clearTimeout(pump)
@@ -694,9 +680,7 @@ export function createPhotoLibrary(host) {
                     {
                       class: 'photo-image-button',
                       'aria-label': `開啟 ${item.title}`,
-                      'aria-pressed': selecting.value
-                        ? selection.value.includes(item.id)
-                        : undefined,
+                      'aria-pressed': selecting.value ? selectedIds.value.has(item.id) : undefined,
                       onClick: () => open(item),
                       onContextmenu: (event) => {
                         event.preventDefault()
@@ -730,7 +714,7 @@ export function createPhotoLibrary(host) {
                         h(
                           'span',
                           { class: 'photo-selected' },
-                          selection.value.includes(item.id) ? '已選取' : '選取'
+                          selectedIds.value.has(item.id) ? '已選取' : '選取'
                         ),
                     ]
                   ),

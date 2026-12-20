@@ -11,8 +11,13 @@
 #app .sidebar .sidebar-foot {
   flex-shrink: 0;
 }
-#app .sidebar .sidebar-body::-webkit-scrollbar { display: block; width: 5px; }
-#app .sidebar .sidebar-body::-webkit-scrollbar-track { background: transparent; }
+#app .sidebar .sidebar-body::-webkit-scrollbar {
+  display: block;
+  width: 5px;
+}
+#app .sidebar .sidebar-body::-webkit-scrollbar-track {
+  background: transparent;
+}
 #app .sidebar .sidebar-body::-webkit-scrollbar-thumb {
   background: var(--border-color);
   border-radius: 999px;

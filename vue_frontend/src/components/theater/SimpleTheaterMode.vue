@@ -34,8 +34,7 @@ import ConfirmDialog from '../ConfirmDialog.vue'
 import SavedQueuePresetEditor from './SavedQueuePresetEditor.vue'
 import DownloadedReelTheater from './DownloadedReelTheater.vue'
 import TheaterCenterPlayOverlay from './TheaterCenterPlayOverlay.vue'
-import VideoTimestampMarkerBar from '../VideoTimestampMarkerBar.vue'
-import ProgressScrubPreviewOverlay from '../ProgressScrubPreviewOverlay.vue'
+import UnifiedPlayerControls from '../UnifiedPlayerControls.vue'
 import {
   presetSegmentsToRangeMarkers,
   savedQueuePresetSummary,
@@ -1428,7 +1427,7 @@ async function seekTheaterVideo(seconds) {
           </div>
           <div
             v-if="queue.isEditingSavedPreset && queue.presetEditDraft"
-            class="rounded-xl border border-accent-primary/30 bg-accent-primary/10 px-4 py-3"
+            class="theater-preset-edit-bar rounded-xl border border-accent-primary/30 bg-accent-primary/10 px-4 py-3"
           >
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div class="min-w-0">
@@ -1586,7 +1585,6 @@ async function seekTheaterVideo(seconds) {
                     'pointer-events-none':
                       theaterVideoPaused && streamUrl && isVideoSlotActive(slot),
                   }"
-                  controls
                   playsinline
                   :preload="theaterVideoPreload"
                   @play="handleTheaterPlay"
@@ -1611,26 +1609,19 @@ async function seekTheaterVideo(seconds) {
                   @seek-back="seekTheaterByDelta(-10)"
                   @seek-forward="seekTheaterByDelta(10)"
                 />
-                <VideoTimestampMarkerBar
+                <UnifiedPlayerControls
+                  :video-ref="videoRef"
+                  :host-ref="videoHostRef"
+                  :stream-url="streamUrl"
+                  :duration="videoDuration"
+                  :current-time="videoCurrentTime"
                   :markers="noteTimestampMarkers"
                   :pending-range="presetEditPendingRangeForBar"
                   :pin-visible="queue.isEditingSavedPreset"
                   :range-adjustable="queue.isEditingSavedPreset"
-                  hide-on-pointer-leave
-                  :marker-bar-bottom="20"
-                  :duration="videoDuration"
-                  :current-time="videoCurrentTime"
-                  :video-ref="videoRef"
-                  :host-ref="videoHostRef"
                   @seek="seekTheaterVideo"
                   @adjust-range="onAdjustPresetRange"
                   @adjust-pending-start="onAdjustPresetPendingStart"
-                />
-                <ProgressScrubPreviewOverlay
-                  :stream-url="streamUrl"
-                  :duration="videoDuration"
-                  :video-ref="videoRef"
-                  :host-ref="videoHostRef"
                 />
               </div>
             </div>

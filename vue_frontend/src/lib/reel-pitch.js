@@ -57,7 +57,10 @@ function waitUntilRunning(ctx) {
       resolve(Boolean(ok) && ctx.state === 'running')
     }
     const timer = window.setTimeout(() => finish(false), 200)
-    void ctx.resume().then(() => finish(true)).catch(() => finish(false))
+    void ctx
+      .resume()
+      .then(() => finish(true))
+      .catch(() => finish(false))
   })
 }
 

@@ -5,9 +5,14 @@ import { subtitleProgress, subtitleTimingEvidence } from '../../lib/subtitle-pro
 import { subtitleOperationLabel } from '../../lib/subtitle-dictionary.js'
 import { recognizers, sourceOptions } from '../../lib/subtitle-presets.js'
 const props = defineProps({ job: { type: Object, default: null }, busy: Boolean })
-defineEmits(['cancel', 'retry'])
+defineEmits(['cancel', 'retry', 'prioritize', 'pause', 'resume'])
 const progressView = computed(() => subtitleProgress(props.job))
 const active = computed(() => activeSubtitleJob(props.job))
+const canResume = computed(
+  () =>
+    props.job?.state === 'paused' ||
+    (props.job?.state === 'failed' && props.job.stage === 'interrupted')
+)
 const detected = computed(
   () =>
     sourceOptions.find((item) => item.value === props.job?.quality_report?.detected_language)?.label
@@ -61,9 +66,43 @@ const recognizer = computed(
         }"
       />
     </div>
-    <div v-if="active || ['failed', 'cancelled'].includes(job.state)" class="subtitle-actions">
+    <p v-if="job.state === 'pausing'" class="subtitle-help">
+      正在等待安全暫停點，已完成的片段會保留。
+    </p>
+    <p v-else-if="canResume" class="subtitle-help">恢復時沿用原設定，從已驗證的進度繼續。</p>
+    <div
+      v-if="active || canResume || ['failed', 'cancelled'].includes(job.state)"
+      class="subtitle-actions"
+    >
       <button
-        v-if="active"
+        v-if="job.state === 'queued' && job.priority !== 'immediate'"
+        type="button"
+        class="subtitle-button"
+        :disabled="busy"
+        @click="$emit('prioritize')"
+      >
+        優先處理
+      </button>
+      <button
+        v-if="['queued', 'running'].includes(job.state)"
+        type="button"
+        class="subtitle-button"
+        :disabled="busy"
+        @click="$emit('pause')"
+      >
+        暫停工作
+      </button>
+      <button
+        v-else-if="canResume"
+        type="button"
+        class="subtitle-button"
+        :disabled="busy"
+        @click="$emit('resume')"
+      >
+        恢復工作
+      </button>
+      <button
+        v-if="active || job.state === 'paused'"
         type="button"
         class="subtitle-button"
         :disabled="busy || job.state === 'cancelling'"
@@ -72,7 +111,7 @@ const recognizer = computed(
         取消工作
       </button>
       <button
-        v-if="['failed', 'cancelled'].includes(job.state)"
+        v-if="!canResume && ['failed', 'cancelled'].includes(job.state)"
         type="button"
         class="subtitle-button"
         :disabled="busy"

@@ -48,10 +48,7 @@ function renderEditSvg(h) {
       'stroke-linejoin': 'round',
       'aria-hidden': 'true',
     },
-    [
-      h('path', { d: 'M12 20h9' }),
-      h('path', { d: 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z' }),
-    ]
+    [h('path', { d: 'M12 20h9' }), h('path', { d: 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z' })]
   )
 }
 
@@ -408,84 +405,76 @@ export function createAuthSetupView({
 
     function renderFirstSetupCard() {
       return h('div', { class: 'nyxia-auth-center' }, [
-        h(
-          'form',
-          { class: 'nyxia-auth-card', onSubmit: handleFirstSetup },
-          [
-            h('div', { class: 'nyxia-auth-card-head' }, [
-              h('div', { class: `nyxia-profile-tile--sm nyxia-avatar-${avatarColor.value}` }, [
-                renderSmileSvg(h, 40),
-              ]),
-              h('div', {}, [
-                h('h1', { class: 'nyxia-auth-card-title' }, '建立第一位使用者'),
-                h(
-                  'p',
-                  { class: 'nyxia-auth-card-subtitle' },
-                  '首次啟動設定：可自由命名與選擇頭像顏色'
-                ),
-              ]),
+        h('form', { class: 'nyxia-auth-card', onSubmit: handleFirstSetup }, [
+          h('div', { class: 'nyxia-auth-card-head' }, [
+            h('div', { class: `nyxia-profile-tile--sm nyxia-avatar-${avatarColor.value}` }, [
+              renderSmileSvg(h, 40),
             ]),
-            h('span', { class: 'nyxia-auth-label' }, '頭像顏色'),
-            renderColorSwatches(),
-            h('label', { for: 'setup-username', class: 'nyxia-auth-label' }, '使用者名稱'),
-            h('input', {
-              id: 'setup-username',
-              name: 'username',
-              autocomplete: 'username',
-              required: true,
-              placeholder: '自由輸入名稱，例如 Alex',
-              value: username.value,
-              onInput: (e) => {
-                username.value = e.target.value
-              },
-              class: 'nyxia-auth-input',
-            }),
-            h('label', { for: 'setup-password', class: 'nyxia-auth-label' }, '密碼'),
-            h('input', {
-              id: 'setup-password',
-              name: 'password',
-              type: 'password',
-              autocomplete: 'new-password',
-              minlength: 8,
-              required: true,
-              placeholder: '至少 8 個字元',
-              value: password.value,
-              onInput: (e) => {
-                password.value = e.target.value
-              },
-              class: 'nyxia-auth-input',
-            }),
-            h(
-              'label',
-              { for: 'setup-password-confirm', class: 'nyxia-auth-label' },
-              '確認密碼'
-            ),
-            h('input', {
-              id: 'setup-password-confirm',
-              name: 'confirmPassword',
-              type: 'password',
-              autocomplete: 'new-password',
-              minlength: 8,
-              required: true,
-              placeholder: '再次輸入密碼',
-              value: confirmPassword.value,
-              onInput: (e) => {
-                confirmPassword.value = e.target.value
-              },
-              class: 'nyxia-auth-input',
-            }),
-            errorMessage.value
-              ? h('p', { role: 'alert', class: 'nyxia-auth-error' }, errorMessage.value)
-              : null,
-            h('div', { class: 'nyxia-auth-card-actions' }, [
+            h('div', {}, [
+              h('h1', { class: 'nyxia-auth-card-title' }, '建立第一位使用者'),
               h(
-                'button',
-                { type: 'submit', disabled: submitting.value, class: 'nyxia-btn-primary' },
-                submitting.value ? '正在建立…' : '建立並開始使用'
+                'p',
+                { class: 'nyxia-auth-card-subtitle' },
+                '首次啟動設定：可自由命名與選擇頭像顏色'
               ),
             ]),
-          ]
-        ),
+          ]),
+          h('span', { class: 'nyxia-auth-label' }, '頭像顏色'),
+          renderColorSwatches(),
+          h('label', { for: 'setup-username', class: 'nyxia-auth-label' }, '使用者名稱'),
+          h('input', {
+            id: 'setup-username',
+            name: 'username',
+            autocomplete: 'username',
+            required: true,
+            placeholder: '自由輸入名稱，例如 Alex',
+            value: username.value,
+            onInput: (e) => {
+              username.value = e.target.value
+            },
+            class: 'nyxia-auth-input',
+          }),
+          h('label', { for: 'setup-password', class: 'nyxia-auth-label' }, '密碼'),
+          h('input', {
+            id: 'setup-password',
+            name: 'password',
+            type: 'password',
+            autocomplete: 'new-password',
+            minlength: 8,
+            required: true,
+            placeholder: '至少 8 個字元',
+            value: password.value,
+            onInput: (e) => {
+              password.value = e.target.value
+            },
+            class: 'nyxia-auth-input',
+          }),
+          h('label', { for: 'setup-password-confirm', class: 'nyxia-auth-label' }, '確認密碼'),
+          h('input', {
+            id: 'setup-password-confirm',
+            name: 'confirmPassword',
+            type: 'password',
+            autocomplete: 'new-password',
+            minlength: 8,
+            required: true,
+            placeholder: '再次輸入密碼',
+            value: confirmPassword.value,
+            onInput: (e) => {
+              confirmPassword.value = e.target.value
+            },
+            class: 'nyxia-auth-input',
+          }),
+          errorMessage.value
+            ? h('p', { role: 'alert', class: 'nyxia-auth-error' }, errorMessage.value)
+            : null,
+          h('div', { class: 'nyxia-auth-card-actions' }, [
+            h(
+              'button',
+              { type: 'submit', disabled: submitting.value, class: 'nyxia-btn-primary' },
+              submitting.value ? '正在建立…' : '建立並開始使用'
+            ),
+          ]),
+        ]),
       ])
     }
 

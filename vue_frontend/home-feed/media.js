@@ -8,13 +8,23 @@ export function coverPresentation(width, height, preserveContent = false) {
 }
 
 export async function preloadImages(urls, { ImageClass = Image, timeout = 3500 } = {}) {
-  await Promise.all([...new Set(urls)].filter(Boolean).map(url => new Promise(resolve => {
-    const image = new ImageClass()
-    let timer
-    const finish = () => { clearTimeout(timer); image.onload = null; image.onerror = null; resolve() }
-    timer = setTimeout(finish, timeout)
-    image.onload = finish
-    image.onerror = finish
-    image.src = url
-  })))
+  await Promise.all(
+    [...new Set(urls)].filter(Boolean).map(
+      (url) =>
+        new Promise((resolve) => {
+          const image = new ImageClass()
+          let timer
+          const finish = () => {
+            clearTimeout(timer)
+            image.onload = null
+            image.onerror = null
+            resolve()
+          }
+          timer = setTimeout(finish, timeout)
+          image.onload = finish
+          image.onerror = finish
+          image.src = url
+        })
+    )
+  )
 }

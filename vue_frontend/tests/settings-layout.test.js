@@ -73,9 +73,7 @@ test('patchSettingsLayout updates shell classes, frameless general panel, and al
   assert.ok(patched.includes('{class:"nyxia-settings-sidebar"}'))
   assert.ok(patched.includes('{class:"nyxia-settings-main"}'))
   assert.ok(patched.includes('"管理系統偏好與使用者資料"'))
-  assert.ok(
-    patched.includes('class:"nyxia-settings-panel-frameless"')
-  )
+  assert.ok(patched.includes('class:"nyxia-settings-panel-frameless"'))
   assert.ok(patched.includes('SettingsSidebarMenu.setup = __createSettingsSidebarMenu'))
   assert.ok(patched.includes('GeneralSettingsPanel.setup = __createGeneralSettingsPanel'))
   assert.ok(patched.includes('DesktopWindowSettingsPanel.setup = __createDesktopWindowPanel'))
@@ -270,7 +268,11 @@ test('createBookmarkletPanel renders draggable bookmarklet pill and 3 install st
   const setupBookmarklet = createBookmarkletPanel({
     h,
     ref: (initial) => ({ value: initial }),
-    computed: (fn) => ({ get value() { return fn() } }),
+    computed: (fn) => ({
+      get value() {
+        return fn()
+      },
+    }),
     buildBookmarkletHref: (origin) => `javascript:void('${origin}')`,
     brandIcon: '/brand.png',
   })
@@ -287,7 +289,11 @@ test('createStorageDataPanel computes capacity dynamically and StorageLocations 
   const setupStorage = createStorageDataPanel({
     h,
     ref: (initial) => ({ value: initial }),
-    computed: (fn) => ({ get value() { return fn() } }),
+    computed: (fn) => ({
+      get value() {
+        return fn()
+      },
+    }),
     watch: () => {},
     onMounted: (fn) => {
       mountedFn = fn

@@ -140,7 +140,9 @@ onMounted(loadDetail)
         <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div class="min-w-0">
             <p class="text-xs font-medium text-muted">本機佇列</p>
-            <h1 class="mt-1 break-words text-xl font-bold text-primary sm:text-2xl">{{ preset.name }}</h1>
+            <h1 class="mt-1 break-words text-xl font-bold text-primary sm:text-2xl">
+              {{ preset.name }}
+            </h1>
             <p class="mt-3 text-sm text-muted">
               共 {{ preset.items.length }} 部
               <span v-if="summary"> · {{ summary }}</span>
@@ -154,7 +156,9 @@ onMounted(loadDetail)
               @click="playPreset"
             >
               <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14z" />
+                <path
+                  d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14z"
+                />
               </svg>
               依序播放
             </button>
@@ -163,7 +167,13 @@ onMounted(loadDetail)
               class="tw-btn-settings-danger-soft w-full justify-center px-6 sm:min-w-36 sm:w-auto"
               @click="showDeleteConfirm = true"
             >
-              <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <svg
+                class="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
                 <path
                   stroke-linecap="round"
                   stroke-linejoin="round"
@@ -180,14 +190,12 @@ onMounted(loadDetail)
       <section>
         <h2 class="mb-4 text-base font-semibold text-primary">播放順序</h2>
         <div class="resource-card-grid">
-          <div
-            v-for="(entry, index) in entries"
-            :key="`${entry.avid}-${index}`"
-            class="min-w-0"
-          >
+          <div v-for="(entry, index) in entries" :key="`${entry.avid}-${index}`" class="min-w-0">
             <ResourceCard :resource="entry.resource" cover-size="medium" />
             <p class="mt-2 flex items-center gap-2 text-xs text-muted">
-              <span class="rounded-md border border-white/10 bg-secondary px-1.5 py-0.5 text-secondary">
+              <span
+                class="rounded-md border border-white/10 bg-secondary px-1.5 py-0.5 text-secondary"
+              >
                 {{ index + 1 }}
               </span>
               <span>{{ entry.segmentCount ? `自訂區段 ${entry.segmentCount} 段` : '整部' }}</span>

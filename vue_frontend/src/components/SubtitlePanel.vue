@@ -21,6 +21,7 @@ import {
   supportsLegacyTranslation,
   supportsRepair,
 } from '../lib/subtitle-presets.js'
+import { clearSubtitleControl, publishSubtitleControl } from '../lib/subtitle-controls-bridge.js'
 import {
   activeSubtitleJob,
   installSubtitleTracks,
@@ -35,6 +36,7 @@ const props = defineProps({
   target: { type: String, required: true },
   video: { type: Object, required: true },
   controlsOnly: { type: Boolean, default: false },
+  headless: { type: Boolean, default: false },
   horizontalTracks: { type: Boolean, default: false },
 })
 const entityBook = ref({ revision: 0, characters: [], excluded: [] })
@@ -411,6 +413,10 @@ function restoreLast() {
 function retryJob() {
   return act('POST', { ...job.value })
 }
+function controlJob(operation) {
+  if (!job.value?.attempt) return false
+  return act('POST', { operation, attempt: job.value.attempt })
+}
 
 const segmentation = ref({
   enabled: true,
@@ -445,9 +451,11 @@ const error = ref('')
 const input = ref(null)
 let timer
 let generation = 0
+let latestRefresh = 0
 let controller
 let stopped = false
-const active = computed(() => activeSubtitleJob(job.value))
+// Paused jobs stop advancing but keep their settings and the right to resume.
+const active = computed(() => activeSubtitleJob(job.value) || job.value?.state === 'paused')
 
 const options = computed(() => [
   { value: '', label: '關閉字幕' },
@@ -485,6 +493,29 @@ watch(
 function showTrack() {
   selectSubtitle(props.video, selected.value)
 }
+
+function publishControl() {
+  publishSubtitleControl(props.video, {
+    options: options.value,
+    selected: selected.value,
+    select(value) {
+      selected.value = value
+      showTrack()
+    },
+  })
+}
+
+watch(
+  () => [props.video, options.value, selected.value],
+  ([video], previous) => {
+    const prevVideo = previous?.[0]
+    if (prevVideo && prevVideo !== video) {
+      clearSubtitleControl(prevVideo)
+    }
+    publishControl()
+  },
+  { immediate: true }
+)
 
 function applyPreset() {
   if (!subtitlePresets[preset.value]) return
@@ -573,6 +604,7 @@ const modelStateLabels = {
 
 async function refresh(epoch = generation) {
   clearTimeout(timer)
+  const request = ++latestRefresh
   try {
     const data = await subtitleRequest(
       props.target,
@@ -581,7 +613,7 @@ async function refresh(epoch = generation) {
       controller?.signal,
       props.controlsOnly
     )
-    if (stopped || epoch !== generation) return
+    if (stopped || epoch !== generation || request !== latestRefresh) return
     job.value = data.job
     void refreshEntities()
     management.value = data.management || {}
@@ -636,23 +668,45 @@ async function refresh(epoch = generation) {
     }
     error.value = ''
   } catch (failure) {
-    if (stopped || epoch !== generation || failure.name === 'AbortError') return
+    if (
+      stopped ||
+      epoch !== generation ||
+      request !== latestRefresh ||
+      failure.name === 'AbortError'
+    )
+      return
     error.value = failure.message
   }
   if (!stopped && epoch === generation) timer = setTimeout(() => void refresh(epoch), 3000)
 }
 
 async function act(method, body) {
-  if (method === 'DELETE') pendingFormatting.value = null
+  const control =
+    method === 'POST' && ['pause', 'resume', 'cancel', 'prioritize'].includes(body.operation)
+  if (busy.value || (active.value && !control)) return false
+  if (control && (!body.attempt || body.attempt !== job.value?.attempt)) return false
   busy.value = true
   const epoch = generation
   try {
     const accepted = await subtitleRequest(props.target, method, body, controller?.signal)
     if (stopped || epoch !== generation) return
-    if (method === 'POST' && accepted?.attempt && accepted.state) job.value = accepted
+    if (method === 'POST' && accepted?.attempt && accepted.state) {
+      const pending = pendingFormatting.value
+      if (control && body.operation === 'cancel') pendingFormatting.value = null
+      if (
+        control &&
+        body.operation === 'resume' &&
+        pending?.attempt === body.attempt &&
+        accepted.operation === 'punctuate'
+      )
+        pending.attempt = accepted.attempt
+      job.value = accepted
+    }
     await refresh(epoch)
     return true
   } catch (failure) {
+    if (control && !stopped && epoch === generation && failure.name !== 'AbortError')
+      await refresh(epoch)
     if (!stopped && epoch === generation && failure.name !== 'AbortError')
       error.value = failure.message
     return false
@@ -722,6 +776,7 @@ watch(
   { immediate: true }
 )
 onBeforeUnmount(() => {
+  clearSubtitleControl(props.video)
   releaseSubtitleRendering(props.video)
   stopped = true
   controller?.abort()
@@ -732,7 +787,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="controlsOnly" class="flex flex-col gap-2" aria-label="劇院字幕">
+  <template v-if="headless" />
+  <div v-else-if="controlsOnly" class="flex flex-col gap-2" aria-label="劇院字幕">
     <div class="flex min-w-0 flex-col gap-2 text-sm">
       <span>字幕</span>
       <SubtitleCarouselSelector v-model="selected" :options="options" @change="showTrack" />
@@ -802,7 +858,12 @@ onBeforeUnmount(() => {
               <div class="subtitle-actions">
                 <button type="button" :class="buttonClass" @click="tab = 'generate'">
                   生成字幕</button
-                ><button type="button" :class="buttonClass" @click="importOpen = true">
+                ><button
+                  type="button"
+                  :class="buttonClass"
+                  :disabled="active || busy"
+                  @click="importOpen = true"
+                >
                   匯入 SRT
                 </button>
               </div>
@@ -1392,7 +1453,15 @@ onBeforeUnmount(() => {
               <SubtitleIcon name="refresh" />重新整理
             </button>
           </div>
-          <SubtitleTaskStatus :job="job" :busy="busy" @cancel="act('DELETE')" @retry="retryJob" />
+          <SubtitleTaskStatus
+            :job="job"
+            :busy="busy"
+            @pause="controlJob('pause')"
+            @resume="controlJob('resume')"
+            @prioritize="controlJob('prioritize')"
+            @cancel="controlJob('cancel')"
+            @retry="retryJob"
+          />
           <p v-if="error" class="text-sm text-accent-danger" role="alert">{{ error }}</p>
         </aside>
       </div>

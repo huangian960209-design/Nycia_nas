@@ -172,7 +172,9 @@ export const actorApi = {
   getFilterFacets: () => api.get('/actors/facets'),
   // 依中英文名比对演员
   matchNames: ({ name, name_en } = {}) =>
-    api.get('/actors/match', { params: { name: name || undefined, name_en: name_en || undefined } }),
+    api.get('/actors/match', {
+      params: { name: name || undefined, name_en: name_en || undefined },
+    }),
   // 获取演员详情（包括外部搜索）
   getDetail: (actorId, params = {}) =>
     api.get(`/actors/${actorId}/detail`, { params, timeout: RECOMMENDATION_REQUEST_TIMEOUT }),

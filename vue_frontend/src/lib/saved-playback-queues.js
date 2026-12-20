@@ -1,7 +1,11 @@
 /** @typedef {{ id: string, avid: string, title: string, hasVideo: boolean, segments?: PresetSegment[] }} SavedQueueItemSnapshot */
 /** @typedef {{ startSeconds: number, endSeconds: number, display?: string }} PresetSegment */
 
-import { formatSecondsToBracketRangeTimestamp, formatTimestampForCopy, parseTimestampToSeconds } from './timestamps.js'
+import {
+  formatSecondsToBracketRangeTimestamp,
+  formatTimestampForCopy,
+  parseTimestampToSeconds,
+} from './timestamps.js'
 import { normalizeQueueItem } from './theater-mode.js'
 
 export const SAVED_PLAYBACK_QUEUES_STORAGE_KEY = 'nassav:saved-playback-queues:v1'
@@ -55,9 +59,7 @@ export function normalizePresetSegments(list) {
  * @returns {PresetSegment[]}
  */
 export function extractPresetSegmentsFromItem(entry) {
-  return normalizePresetSegments(
-    entry?.segments ?? entry?.presetSegments ?? entry?.preset_segments
-  )
+  return normalizePresetSegments(entry?.segments ?? entry?.presetSegments ?? entry?.preset_segments)
 }
 
 /**
@@ -73,8 +75,7 @@ export function migrateSavedPlaybackQueuesRaw(raw) {
     const items = preset.items.map((item) => {
       if (!item || typeof item !== 'object') return item
       const segments = extractPresetSegmentsFromItem(item)
-      const hadOnlyLegacy =
-        !Array.isArray(item.segments) || !item.segments.length
+      const hadOnlyLegacy = !Array.isArray(item.segments) || !item.segments.length
       if (segments.length && hadOnlyLegacy) migrated = true
       return { ...item, segments }
     })
@@ -84,9 +85,7 @@ export function migrateSavedPlaybackQueuesRaw(raw) {
 }
 
 export function formatPresetSegmentDisplay(startSeconds, endSeconds) {
-  return formatTimestampForCopy(
-    formatSecondsToBracketRangeTimestamp(startSeconds, endSeconds)
-  )
+  return formatTimestampForCopy(formatSecondsToBracketRangeTimestamp(startSeconds, endSeconds))
 }
 
 /**
@@ -265,7 +264,9 @@ export function normalizeSavedPlaybackQueue(entry) {
   if (!items.length) return null
   const settings = normalizeSavedQueueSettings(entry.settings)
   const createdAt =
-    typeof entry.createdAt === 'string' && entry.createdAt ? entry.createdAt : new Date().toISOString()
+    typeof entry.createdAt === 'string' && entry.createdAt
+      ? entry.createdAt
+      : new Date().toISOString()
   const updatedAt =
     typeof entry.updatedAt === 'string' && entry.updatedAt ? entry.updatedAt : createdAt
   return { id, name, createdAt, updatedAt, items, settings }
@@ -279,8 +280,7 @@ export function normalizeSavedQueueSettings(settings) {
   return {
     autoPlayNext: typeof src.autoPlayNext === 'boolean' ? src.autoPlayNext : true,
     skipOnFailure: typeof src.skipOnFailure === 'boolean' ? src.skipOnFailure : true,
-    playSegmentsOnly:
-      typeof src.playSegmentsOnly === 'boolean' ? src.playSegmentsOnly : false,
+    playSegmentsOnly: typeof src.playSegmentsOnly === 'boolean' ? src.playSegmentsOnly : false,
     randomSegmentPlayback:
       typeof src.randomSegmentPlayback === 'boolean' ? src.randomSegmentPlayback : false,
   }

@@ -73,10 +73,7 @@ test('merge keeps incomplete jobs when submitting another batch', () => {
     { task_id: 'old', avid: 'OLD-001', action: 'add', state: 'queued' },
   ])
   assert.equal(merged.jobs.length, 2)
-  assert.deepEqual(
-    merged.jobs.map((job) => job.task_id).sort(),
-    ['new', 'old']
-  )
+  assert.deepEqual(merged.jobs.map((job) => job.task_id).sort(), ['new', 'old'])
 })
 
 test('merge drops succeeded jobs from previous.success even without live scrape state', () => {

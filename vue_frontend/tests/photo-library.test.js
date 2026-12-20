@@ -1,12 +1,109 @@
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import { test } from 'node:test'
 import { readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { computed, h, nextTick, ref, watch } from 'vue'
+import { photoApi } from '../photo-library/api.js'
 import { masonry, columnCount, visibleTiles } from '../photo-library/layout.js'
 import { mergePhotos } from '../photo-library/paging.js'
 import { buildPhotoBridge, patchPhotoEntry } from '../../desktop/scripts/photo-library-adapter.mjs'
+
+test('leaving photos keeps density by route without collecting loaded rows, tags or albums', async (t) => {
+  // Load the component without a CSS loader or browser-only globals on Node 18.
+  const file = new URL('../photo-library/index.js', import.meta.url)
+  const source = readFileSync(file, 'utf8')
+    .replace("import './style.css'", '')
+    .replace(
+      /from ['"](\.\/[^'"]+\.js)['"]/g,
+      (_, target) => `from '${new URL(target, file).href}'`
+    )
+  const { createPhotoLibrary } = await import(
+    'data:text/javascript;base64,' +
+      Buffer.from("import { webcrypto as crypto } from 'node:crypto'\n" + source).toString('base64')
+  )
+  // Node's EventTarget needs an options object to remove a capturing listener.
+  globalThis.window = new (class extends EventTarget {
+    removeEventListener(type, listener, options) {
+      super.removeEventListener(type, listener, options === true ? { capture: true } : options)
+    }
+  })()
+  globalThis.IntersectionObserver = globalThis.ResizeObserver = class {
+    observe() {}
+    disconnect() {}
+  }
+  t.after(() => {
+    delete globalThis.window
+    delete globalThis.IntersectionObserver
+    delete globalThis.ResizeObserver
+  })
+  let requests = 0
+  t.mock.method(photoApi, 'list', async () => ({
+    data: { items: [{ id: ++requests, width: 10, height: 10 }], tags: ['tag'], albums: ['album'] },
+    pagination: { total: 1 },
+  }))
+  const route = { path: '/photos', query: {} }
+  let mount, unmount, density, leaving
+  const reads = []
+  const gallery = createPhotoLibrary({
+    computed,
+    nextTick,
+    watch,
+    ref(initial) {
+      const state = ref(initial)
+      if (!Array.isArray(initial)) return state
+      return {
+        get value() {
+          if (leaving) reads.push(state.value)
+          return state.value
+        },
+        set value(next) {
+          state.value = next
+        },
+      }
+    },
+    h(type, props, children) {
+      if (props?.['aria-label'] === '縮圖密度') density = props
+      return h(type, props, children)
+    },
+    useRoute: () => route,
+    useRouter: () => ({}),
+    onMounted: (fn) => (mount = fn),
+    onBeforeUnmount: (fn) => (unmount = fn),
+    SearchBar: 'search-bar',
+    CustomSelect: 'custom-select',
+    ConfirmDialog: 'confirm-dialog',
+  })
+  async function visit(path, expected, change, logout = false) {
+    route.path = path
+    const render = gallery.setup()
+    try {
+      await mount()
+      await nextTick()
+      render()
+      assert.equal(density.modelValue, expected)
+      if (change) density['onUpdate:modelValue'](change)
+      if (logout) {
+        const detail = { config: { url: '/auth/logout' } }
+        window.dispatchEvent(Object.assign(new Event('nassav:insights:api'), { detail }))
+      }
+    } finally {
+      leaving = true
+      unmount()
+      leaving = false
+    }
+  }
+  await visit('/photos', 'normal', 'compact')
+  await visit('/photos/favorites', 'normal', 'large')
+  await visit('/photos', 'compact', undefined, true)
+  await visit('/photos/favorites', 'normal')
+  await visit('/photos', 'normal')
+  assert.equal(requests, 5)
+  assert.deepEqual(reads, [])
+  assert.equal(getEventListeners(window, 'scroll').length, 0)
+})
 
 test('photo masonry preserves aspect ratio and packs the shortest column', () => {
   assert.deepEqual(

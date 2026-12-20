@@ -1118,7 +1118,9 @@
 
 /* Cookie panel framing inside frameless settings main */
 .nyxia-settings-main > div > .tw-surface-overlay,
-.nyxia-settings-main .nyxia-settings-panel-frameless > div:not(.nyxia-settings-stack):not(.nyxia-general-settings):not(.extension-download-panel) {
+.nyxia-settings-main
+  .nyxia-settings-panel-frameless
+  > div:not(.nyxia-settings-stack):not(.nyxia-general-settings):not(.extension-download-panel) {
   border-radius: 14px;
   padding: 20px;
   background: color-mix(in srgb, var(--bg-secondary) 78%, transparent);

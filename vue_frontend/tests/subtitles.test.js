@@ -55,8 +55,10 @@ test('tracks preserve the video and can switch language or turn off', () => {
 })
 
 test('poll only active subtitle jobs', () => {
-  for (const state of ['queued', 'running', 'cancelling']) assert.ok(activeSubtitleJob({ state }))
-  for (const state of ['done', 'failed', 'cancelled']) assert.ok(!activeSubtitleJob({ state }))
+  for (const state of ['queued', 'running', 'pausing', 'cancelling'])
+    assert.ok(activeSubtitleJob({ state }))
+  for (const state of ['paused', 'done', 'failed', 'cancelled'])
+    assert.ok(!activeSubtitleJob({ state }))
   assert.ok(!activeSubtitleJob(null))
 })
 

@@ -28,7 +28,10 @@ function windowWidth(): number {
 
 function clampPosition(): void {
   position.x = Math.max(8, Math.min(window.innerWidth - windowWidth() - 8, position.x))
-  position.y = Math.max(8, Math.min(window.innerHeight - (compact.value ? 48 : 120) - 8, position.y))
+  position.y = Math.max(
+    8,
+    Math.min(window.innerHeight - (compact.value ? 48 : 120) - 8, position.y)
+  )
 }
 
 function beginDrag(event: PointerEvent): void {

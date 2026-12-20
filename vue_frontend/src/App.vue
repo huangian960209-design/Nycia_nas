@@ -93,7 +93,11 @@ watch(
       role="status"
     >
       <div class="flex flex-col items-center gap-3">
-        <img :src="BRAND.assets.logo" :alt="BRAND.name" class="w-16 h-16 rounded-2xl object-contain" />
+        <img
+          :src="BRAND.assets.logo"
+          :alt="BRAND.name"
+          class="w-16 h-16 rounded-2xl object-contain"
+        />
         <span class="text-primary font-semibold">{{ BRAND.name }}</span>
         <span>正在連線影片庫…</span>
       </div>

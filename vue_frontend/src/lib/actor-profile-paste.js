@@ -125,9 +125,7 @@ function inchesToCm(value) {
 
 function parseMeasurements(value) {
   const result = {}
-  const bust = value.match(
-    /胸\s*(\d{2,3})\s*(?:([A-Za-z]{1,4})|[（(]\s*([A-Za-z]{1,4})\s*[）)])?/
-  )
+  const bust = value.match(/胸\s*(\d{2,3})\s*(?:([A-Za-z]{1,4})|[（(]\s*([A-Za-z]{1,4})\s*[）)])?/)
   const waist = value.match(/腰\s*(\d{2,3})/)
   const hip = value.match(/臀\s*(\d{2,3})/)
   if (bust) {

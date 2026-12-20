@@ -30,10 +30,7 @@ const dragStart = ref({ x: 0, y: 0, offsetX: 0, offsetY: 0 })
 
 const baseScale = computed(() => {
   if (!naturalWidth.value || !naturalHeight.value) return 1
-  return Math.max(
-    VIEWPORT_SIZE / naturalWidth.value,
-    VIEWPORT_SIZE / naturalHeight.value
-  )
+  return Math.max(VIEWPORT_SIZE / naturalWidth.value, VIEWPORT_SIZE / naturalHeight.value)
 })
 
 const displayWidth = computed(() => naturalWidth.value * baseScale.value * zoom.value)
@@ -147,10 +144,8 @@ async function confirmCrop() {
   try {
     const scale = baseScale.value * zoom.value
     const sourceSize = VIEWPORT_SIZE / scale
-    const sourceX =
-      (naturalWidth.value - sourceSize) / 2 - offsetX.value / scale
-    const sourceY =
-      (naturalHeight.value - sourceSize) / 2 - offsetY.value / scale
+    const sourceX = (naturalWidth.value - sourceSize) / 2 - offsetX.value / scale
+    const sourceY = (naturalHeight.value - sourceSize) / 2 - offsetY.value / scale
 
     const canvas = document.createElement('canvas')
     canvas.width = OUTPUT_SIZE

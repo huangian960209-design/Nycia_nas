@@ -67,7 +67,9 @@ async function copyBookmarklet() {
         />
       </div>
 
-      <div class="space-y-4 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-4">
+      <div
+        class="space-y-4 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-4"
+      >
         <h3 class="text-sm font-semibold uppercase tracking-wider text-[var(--text-primary)]">
           安裝方式
         </h3>
@@ -85,7 +87,13 @@ async function copyBookmarklet() {
             draggable="true"
             @click.prevent
           >
-            <img src="/brand-mark.png" alt="" class="h-5 w-5 rounded-full object-cover" width="20" height="20" />
+            <img
+              src="/brand-mark.png"
+              alt=""
+              class="h-5 w-5 rounded-full object-cover"
+              width="20"
+              height="20"
+            />
             加入 Nyxia
           </a>
           <button
@@ -107,7 +115,9 @@ async function copyBookmarklet() {
         </div>
         <p v-if="copyHint" class="text-xs text-accent-primary">{{ copyHint }}</p>
         <p class="text-xs text-text-muted">
-          目前書籤指向：<span class="text-text-secondary break-all">{{ effectiveOrigin || '—' }}/add</span>
+          目前書籤指向：<span class="text-text-secondary break-all"
+            >{{ effectiveOrigin || '—' }}/add</span
+          >
         </p>
       </div>
     </div>

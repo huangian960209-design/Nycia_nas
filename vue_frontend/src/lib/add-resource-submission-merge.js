@@ -135,11 +135,9 @@ export function mergeAddResourceSubmissionResults(previous, incoming, visibleJob
     ])
   )
 
-  const carriedJobs = carryOverSubmissionJobs(
-    previous.jobs,
-    visibleJobs,
-    previous.success
-  ).filter((job) => !resubmitAvids.has(job.avid))
+  const carriedJobs = carryOverSubmissionJobs(previous.jobs, visibleJobs, previous.success).filter(
+    (job) => !resubmitAvids.has(job.avid)
+  )
 
   const seenTaskIds = new Set(carriedJobs.map((job) => job.task_id))
   const jobs = [...carriedJobs]

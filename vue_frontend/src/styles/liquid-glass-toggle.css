@@ -457,7 +457,7 @@ html[data-nyxia-liquid-glass='on'] .mobile-topbar {
   color: var(--text-inverse);
 }
 
-.quad-theater-cell:has(.nyxia-rate-menu) .quad-theater-cell-badge {
+.quad-theater-cell:has(.nyxia-rate-menu, .nyxia-subtitle-menu) .quad-theater-cell-badge {
   visibility: hidden;
 }
 
@@ -476,6 +476,16 @@ html[data-nyxia-liquid-glass='on'] .theater-overlay {
 
 html[data-nyxia-liquid-glass='on'] .theater-overlay header button {
   border-radius: 9999px;
+}
+
+html[data-nyxia-liquid-glass='on'] .theater-overlay section button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+html[data-nyxia-liquid-glass='on'] .saved-queue-editor button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 html[data-nyxia-liquid-glass='on'] .theater-switch-track {

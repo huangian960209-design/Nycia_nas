@@ -91,6 +91,30 @@ test('GPU resource waiting is indeterminate within recognition', () => {
   assert.equal(view.steps.find((step) => step.current).key, 'recognition')
 })
 
+test('pending pauses, paused work, recovery and priority are distinct from generation', () => {
+  for (const [job, label] of [
+    [{ state: 'queued', stage: 'queued', priority: 'immediate' }, '優先排隊中'],
+    [{ state: 'pausing', stage: 'transcribe_ja' }, '正在暫停工作'],
+    [{ state: 'paused', stage: 'paused' }, '字幕工作已暫停'],
+    [{ state: 'failed', stage: 'interrupted' }, '字幕工作已中斷'],
+  ]) {
+    const view = subtitleProgress(job)
+    assert.equal(view.label, label)
+    assert.ok(!view.running && !view.indeterminate && !view.done)
+  }
+})
+
+test('per-cue review remains part of translation until final validation', () => {
+  const job = { state: 'running', mode: 'zh', refine: true }
+  const review = subtitleProgress({ ...job, stage: 'refine' })
+  assert.equal(review.label, '二次校正')
+  assert.equal(review.steps.find((s) => s.current)?.key, 'translation')
+  const validating = subtitleProgress({ ...job, stage: 'validating' })
+  assert.equal(validating.label, '驗證字幕')
+  assert.equal(validating.steps.find((s) => s.current)?.key, 'validating')
+  assert.equal(validating.steps.find((s) => s.key === 'done').complete, false)
+})
+
 test('cached multilingual output omits detection, audio extraction and ASR', () => {
   const job = {
     state: 'done',

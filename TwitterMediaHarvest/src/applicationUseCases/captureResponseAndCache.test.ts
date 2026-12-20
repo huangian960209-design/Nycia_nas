@@ -494,8 +494,8 @@ describe('CaptureResponseAndCache', () => {
     { type: ResponseType.UserRepliesTimeline, mediaTweetCount: 5 },
     { type: ResponseType.UserRepostsTimeline, mediaTweetCount: 33 },
     { type: ResponseType.UserVideoTimeline, mediaTweetCount: 19 },
-    // MediaGrid items lack created_at_ms: the parser rejects them on purpose.
-    { type: ResponseType.UserPhotoTimeline, mediaTweetCount: 0 },
+    // MediaGrid photo items are now parsed using Snowflake timestamps.
+    { type: ResponseType.UserPhotoTimeline, mediaTweetCount: 3 },
     { type: ResponseType.LikesQuery, mediaTweetCount: 20 },
     { type: ResponseType.BookmarkTimeline, mediaTweetCount: 15 },
     { type: ResponseType.TweetNotificationsQuery, mediaTweetCount: 17 },

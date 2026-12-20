@@ -3,7 +3,7 @@
 exports[`unit test for FeatureOptions component can render properly 1`] = `
 <div>
   <div
-    class="chakra-stack css-tl3ftk"
+    class="chakra-stack css-1gmzflo"
   >
     <div
       class="chakra-form-control css-0"
@@ -12,32 +12,31 @@ exports[`unit test for FeatureOptions component can render properly 1`] = `
       role="group"
     >
       <label
-        class="chakra-form__label css-28a6i0"
+        class="chakra-form__label css-1jtnrpn"
         data-testid="feature-switch-label"
         for="_r_0_"
         id="field-_r_1_-label"
       >
         <div
-          class="chakra-stack css-mz2o5n"
-          style="transition: background 300ms;"
+          class="chakra-stack css-khp436"
         >
           <div
-            class="chakra-stack css-1bef4uc"
+            class="chakra-stack css-v8vjn8"
           >
             <p
-              class="chakra-text css-1tbqbam"
+              class="chakra-text css-vzj7j8"
             >
               Translated&lt;options:features_Auto-reveal sensitive content&gt;
             </p>
             <p
-              class="chakra-text css-qljqz"
+              class="chakra-text css-es1mxo"
             >
               Translated&lt;options:features_When the tweet was flagged as sensitive content, this feature can show the blured content automatically.&gt;
             </p>
-
+            \x20
           </div>
           <div
-            class="css-fzqoy4"
+            class="css-1v04rk7"
           >
             <label
               class="chakra-switch css-16pgy8f"
@@ -72,25 +71,24 @@ exports[`unit test for FeatureOptions component can render properly 1`] = `
       role="group"
     >
       <label
-        class="chakra-form__label css-28a6i0"
+        class="chakra-form__label css-1jtnrpn"
         data-testid="feature-switch-label"
         for="_r_2_"
         id="field-_r_3_-label"
       >
         <div
-          class="chakra-stack css-mz2o5n"
-          style="transition: background 300ms;"
+          class="chakra-stack css-khp436"
         >
           <div
-            class="chakra-stack css-1bef4uc"
+            class="chakra-stack css-v8vjn8"
           >
             <p
-              class="chakra-text css-1tbqbam"
+              class="chakra-text css-vzj7j8"
             >
               Translated&lt;options:features_Keyboard shortcut&gt;
             </p>
             <p
-              class="chakra-text css-qljqz"
+              class="chakra-text css-es1mxo"
             >
               <span
                 class="chakra-text css-0"
@@ -100,7 +98,7 @@ exports[`unit test for FeatureOptions component can render properly 1`] = `
                 <span
                   class="chakra-text css-0"
                 >
-                  Twitter:
+                  Twitter:\x20
                   <kbd
                     class="chakra-kbd css-1u61e1q"
                   >
@@ -111,7 +109,7 @@ exports[`unit test for FeatureOptions component can render properly 1`] = `
                 <span
                   class="chakra-text css-0"
                 >
-                  TweetDeck:
+                  TweetDeck:\x20
                   <kbd
                     class="chakra-kbd css-1u61e1q"
                   >
@@ -120,10 +118,10 @@ exports[`unit test for FeatureOptions component can render properly 1`] = `
                 </span>
               </span>
             </p>
-
+            \x20
           </div>
           <div
-            class="css-fzqoy4"
+            class="css-1v04rk7"
           >
             <label
               class="chakra-switch css-16pgy8f"
@@ -162,32 +160,31 @@ exports[`unit test for FeatureOptions component can render properly 1`] = `
       role="group"
     >
       <label
-        class="chakra-form__label css-28a6i0"
+        class="chakra-form__label css-1jtnrpn"
         data-testid="feature-switch-label"
         for="_r_4_"
         id="field-_r_5_-label"
       >
         <div
-          class="chakra-stack css-mz2o5n"
-          style="transition: background 300ms;"
+          class="chakra-stack css-khp436"
         >
           <div
-            class="chakra-stack css-1bef4uc"
+            class="chakra-stack css-v8vjn8"
           >
             <p
-              class="chakra-text css-1tbqbam"
+              class="chakra-text css-vzj7j8"
             >
               Translated&lt;options:features_Download video thumbnail&gt;
             </p>
             <p
-              class="chakra-text css-qljqz"
+              class="chakra-text css-es1mxo"
             >
               Translated&lt;options:features_Download the thumbnail when the media is video.&gt;
             </p>
-
+            \x20
           </div>
           <div
-            class="css-fzqoy4"
+            class="css-1v04rk7"
           >
             <label
               class="chakra-switch css-16pgy8f"

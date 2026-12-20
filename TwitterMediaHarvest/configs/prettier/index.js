@@ -13,7 +13,7 @@ const config = {
   printWidth: 80,
   importOrderSeparation: true,
   importOrderSortSpecifiers: true,
-  plugins: ['@trivago/prettier-plugin-sort-imports'],
+  plugins: [import.meta.resolve('@trivago/prettier-plugin-sort-imports')],
 }
 
 export default config

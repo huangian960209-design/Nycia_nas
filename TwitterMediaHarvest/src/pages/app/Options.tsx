@@ -46,14 +46,23 @@ type ContentProps = {
 const Content = (props: ContentProps) => {
   return (
     <Container
-      fontSize={'lg'}
-      pt={10}
-      pb={10}
+      fontSize={'md'}
+      pt={{ base: 20, lg: 10 }}
+      pb={12}
+      px={{ base: 4, md: 8 }}
       flex={1}
-      maxW={props.maxW || '80ch'}
+      maxW={props.maxW || '82ch'}
     >
-      <Stack maxH={'full'}>
-        <Heading p={'1.5rem'}>{props.title}</Heading>
+      <Stack maxH={'full'} spacing={5}>
+        <Heading
+          size="lg"
+          fontWeight={700}
+          letterSpacing="-0.02em"
+          color="nyxia.text"
+          px={1}
+        >
+          {props.title}
+        </Heading>
         {props.children}
       </Stack>
     </Container>

@@ -5,13 +5,21 @@
  */
 import type { ITwitterTokenRepository } from '#domain/repositories/twitterToken'
 import { TwitterToken } from '#domain/valueObjects/twitterToken'
-import Browser from 'webextension-polyfill'
+import { cookies } from 'webextension-polyfill'
+
+const X_URL = 'https://x.com'
+const X_DOMAIN = 'x.com'
 
 export class XTokenRepo implements ITwitterTokenRepository {
   async getByName(name: string): Promise<TwitterToken | undefined> {
-    const cookie = await Browser.cookies.get({
-      url: 'https://x.com',
-      name: name,
+    const cookie = await (
+      __FIREFOX__
+        ? getFirefoxCookie(name)
+        : cookies.get({ url: X_URL, name: name })
+    ).catch(error => {
+      // eslint-disable-next-line no-console
+      console.error(error)
+      return undefined
     })
 
     return cookie
@@ -26,4 +34,13 @@ export class XTokenRepo implements ITwitterTokenRepository {
   async getGuestToken(): Promise<TwitterToken | undefined> {
     return this.getByName('gt')
   }
+}
+
+const getFirefoxCookie = async (name: string) => {
+  const found = await cookies.getAll({
+    url: X_URL,
+    name: name,
+    firstPartyDomain: null,
+  })
+  return found.find(cookie => cookie.firstPartyDomain === X_DOMAIN) ?? found[0]
 }

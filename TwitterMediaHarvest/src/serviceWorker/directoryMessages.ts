@@ -61,7 +61,7 @@ export async function handleDirectoryMessage(
         await Browser.notifications.create('nassav-directory-permission', {
           type: 'basic',
           iconUrl: Browser.runtime.getURL('assets/icons/icon@128.png'),
-          title: 'NASSAV : X 下載器',
+          title: 'Nyxia : X 下載器',
           message: '請到擴充功能設定重新選擇並授權下載資料夾，再重試下載。',
         })
       } else if (message.action === 'nassav:directory:complete') {
@@ -89,7 +89,7 @@ export async function handleDirectoryMessage(
             await Browser.notifications.create({
               type: 'basic',
               iconUrl: Browser.runtime.getURL('assets/icons/icon@128.png'),
-              title: 'NASSAV 儲存失敗',
+              title: 'Nyxia 儲存失敗',
               message: `${job.filename}：${String(message.error)}`,
             })
         }

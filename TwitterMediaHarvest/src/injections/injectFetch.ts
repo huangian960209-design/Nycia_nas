@@ -18,13 +18,6 @@ const enum MediaHarvestEvent {
   MediaResponse = 'mh:media-response',
 }
 
-type TxTarget = {
-  method: string
-  path: string
-}
-
-const requesetPathWeakMap = new WeakMap<XMLHttpRequest, TxTarget>()
-
 function validateUrl(url: string | URL | undefined): URL | undefined {
   if (!url) return undefined
   if (url instanceof URL) return url
@@ -43,10 +36,6 @@ XMLHttpRequest.prototype.open = new Proxy(XMLHttpRequest.prototype.open, {
         console.debug(`[MH:Injection] Track ${method} ${validUrl.pathname}`)
 
       thisArg.addEventListener('load', captureResponse)
-      requesetPathWeakMap.set(thisArg, {
-        method,
-        path: validUrl.pathname,
-      })
     }
 
     return Reflect.apply(target, thisArg, args)
@@ -55,7 +44,7 @@ XMLHttpRequest.prototype.open = new Proxy(XMLHttpRequest.prototype.open, {
 
 function captureResponse(this: XMLHttpRequest, _ev: ProgressEvent) {
   if (this.status === 200) {
-    const url = URL.parse(this.responseURL)
+    const url = validateUrl(this.responseURL)
     if (!url) return
 
     dispatchMediaResponse({

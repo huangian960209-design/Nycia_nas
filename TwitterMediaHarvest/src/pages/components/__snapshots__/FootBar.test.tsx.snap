@@ -3,13 +3,13 @@
 exports[`unit test for FootBar component can render properly 1`] = `
 <div>
   <div
-    class="css-keh7tk"
+    class="css-1138bzw"
   >
     <div
-      class="chakra-stack css-1ppptz2"
+      class="chakra-stack css-c64sv6"
     >
       <p
-        class="chakra-text css-0"
+        class="chakra-text css-hh9dzz"
       >
         Translated&lt;options:footBar:text_Do you like Media Harvest?&gt;
       </p>
@@ -20,7 +20,7 @@ exports[`unit test for FootBar component can render properly 1`] = `
         target="_blank"
       >
         <button
-          class="chakra-button css-117sk0y"
+          class="chakra-button css-1a73e1r"
           data-testid="rate-button"
           type="button"
         >
@@ -30,7 +30,7 @@ exports[`unit test for FootBar component can render properly 1`] = `
           >
             <svg
               aria-hidden="true"
-              class="chakra-icon css-onkibi"
+              class="chakra-icon css-nyh0wu"
               focusable="false"
               viewBox="0 0 24 24"
             >
@@ -43,7 +43,7 @@ exports[`unit test for FootBar component can render properly 1`] = `
         </button>
       </a>
       <p
-        class="chakra-text css-0"
+        class="chakra-text css-1pwzbif"
       >
         Translated&lt;options:footBar:text_or&gt;
       </p>
@@ -54,7 +54,7 @@ exports[`unit test for FootBar component can render properly 1`] = `
         target="_blank"
       >
         <button
-          class="chakra-button css-117sk0y"
+          class="chakra-button css-1hlw11d"
           data-testid="coffee-button"
           type="button"
         >

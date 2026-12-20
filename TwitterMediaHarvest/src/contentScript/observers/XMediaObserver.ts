@@ -5,20 +5,20 @@
  */
 import makeHarvester from '../core'
 import { articleHasMedia, canArticleBeAppended } from '../utils/article'
-import { isAnonymousMode, isStreamLoaded } from '../utils/checker'
 import { revealGridTiles, revealNsfw } from '../utils/helper'
-import observeElement, { isElementObserved } from './observer'
+import observeElement from './observer'
 import type { IHarvestObserver, ObserverOptions } from './types'
 import { $, $$ } from 'select-dom'
 
 const enum Query {
   Root = 'main',
-  Stream = 'section div[id^="urt:"] > ul',
+  /** Holds every article and media grid, even a post outside the list. */
+  ContentSection = 'main section',
   ShareAction = '[data-engagement-action="share"]',
 }
 
-/** Stream item holding the media tab's grid (`role="list"` of tiles). */
-const GridItem = `${Query.Stream} > li`
+/** The media tab's grid of tiles. It holds no article, so it isn't a stream. */
+const Grid = '[role="list"]'
 
 /**
  * The viewer's own action bar holds the only share button outside the thread
@@ -43,13 +43,47 @@ const isOwnMutation = (mutations: MutationRecord[]) =>
       )
   )
 
-const getMediaViewer = () =>
-  getMediaViewerShare()?.closest<HTMLElement>('[role="presentation"]')
-
-const isStreamObserved = () => {
-  const streamEle = $(Query.Stream)
-  return streamEle ? isElementObserved(streamEle) : false
+/**
+ * Elements matching `selector` that the mutations changed: the one around the
+ * change, or else those inside the added nodes.
+ */
+const getTouched = (mutations: MutationRecord[], selector: string) => {
+  const touched = new Set<HTMLElement>()
+  for (const { target, addedNodes } of mutations) {
+    if (!(target instanceof Element)) continue
+    const container = target.closest<HTMLElement>(selector)
+    if (container) {
+      touched.add(container)
+      continue
+    }
+    for (const node of addedNodes) {
+      if (!(node instanceof HTMLElement)) continue
+      if (node.matches(selector)) touched.add(node)
+      else $$<HTMLElement>(selector, node).forEach(ele => touched.add(ele))
+    }
+  }
+  return touched
 }
+
+/** A repost nests the original article inside its own; the outer one gets the button. */
+const getOutermostArticle = (article: HTMLElement): HTMLElement => {
+  const outer = article.parentElement?.closest<HTMLElement>('article')
+  return outer ? getOutermostArticle(outer) : article
+}
+
+/** Outermost articles that changed and have no button yet. */
+const getTouchedArticles = (mutations: MutationRecord[]) =>
+  new Set(
+    [...getTouched(mutations, 'article')]
+      .map(getOutermostArticle)
+      .filter(canArticleBeAppended)
+  )
+
+/** Failed media unmounts the viewer's action bar; its thread still shows. */
+const getMediaViewer = () =>
+  (
+    getMediaViewerShare() ?? $('[data-base-ui-portal] article')
+  )?.closest<HTMLElement>('[role="presentation"]')
 
 export default class XMediaObserver implements IHarvestObserver {
   private isInitializeScheduled = false
@@ -66,90 +100,69 @@ export default class XMediaObserver implements IHarvestObserver {
     })
   }
 
-  observeAll() {
-    this.observeHead()
-    this.observeModal()
-    this.observeStream()
-  }
-
   observe() {
     this.observeRoot()
+    this.observeContentSection()
+    this.observeHead()
+    // The viewer has its own observers, so the root callback needn't look for it.
+    this.observePortal()
+    // Articles already in place: no mutation will announce them.
+    this.scheduleInitialize()
   }
 
+  /** @param article an outermost article */
+  private handleArticle(article: HTMLElement) {
+    // A quoted article has its own warning.
+    if (this.options.autoRevealNsfw)
+      [article, ...$$('article', article)].forEach(revealNsfw)
+    if (articleHasMedia(article)) makeHarvester(article)
+  }
+
+  /** Navigation swaps the content section and may swap the title, which drops their observers. */
   observeRoot() {
-    const options: MutationObserverInit = {
+    const rootMutationCallback: MutationCallback = () => {
+      this.observeHead()
+      // Its articles may already be in place: no mutation will announce them.
+      if (this.observeContentSection()) this.scheduleInitialize()
+    }
+
+    observeElement('Root', Query.Root, rootMutationCallback, {
       childList: true,
       subtree: true,
-    }
+    })
+  }
 
-    // Only a new stream needs a full scan. Otherwise check the touched articles:
-    // media such as videos mounts after its article.
-    const rootMutationCallback: MutationCallback = mutations => {
+  /**
+   * Media such as videos mounts after its article, and the virtualized stream
+   * swaps articles inside list items that stay mounted, so watch the subtree.
+   *
+   * @returns whether a new section is observed
+   */
+  observeContentSection(): boolean {
+    const sectionMutationCallback: MutationCallback = mutations => {
       if (isOwnMutation(mutations)) return
-      if (isStreamLoaded() && !isStreamObserved()) {
-        this.scheduleInitialize()
-        this.observeAll()
-        return
-      }
 
-      const articles = new Set<HTMLElement>()
-      const grids = new Set<HTMLElement>()
-      for (const { target } of mutations) {
-        if (!(target instanceof Element)) continue
-        const article = target.closest('article')
-        if (article instanceof HTMLElement && canArticleBeAppended(article))
-          articles.add(article)
-        // The media grid grows inside its stream item, which the stream observer can't see.
-        const grid = target.closest<HTMLElement>(GridItem)
-        if (grid) grids.add(grid)
-      }
-      if (this.options.autoRevealNsfw) grids.forEach(revealGridTiles)
-      for (const article of articles) {
-        if (this.options.autoRevealNsfw) revealNsfw(article)
-        if (articleHasMedia(article)) makeHarvester(article)
-      }
+      getTouchedArticles(mutations).forEach(a => this.handleArticle(a))
+      if (this.options.autoRevealNsfw)
+        getTouched(mutations, Grid).forEach(grid => revealGridTiles(grid))
     }
 
-    observeElement('Root', Query.Root, rootMutationCallback, options)
+    const section = $(Query.ContentSection)
+    return Boolean(
+      section &&
+      observeElement('Content Section', section, sectionMutationCallback, {
+        childList: true,
+        subtree: true,
+      })
+    )
   }
 
   initialize() {
     const viewerBar = getMediaViewerBarContainer()
     if (viewerBar) makeHarvester(viewerBar)
 
-    const articles = $$('article')
-    for (const article of articles) {
-      if (this.options.autoRevealNsfw) revealNsfw(article)
-      if (articleHasMedia(article)) makeHarvester(article)
-    }
-
-    if (this.options.autoRevealNsfw) $$(GridItem).forEach(revealGridTiles)
-  }
-
-  observeStream() {
-    const mutaionCb: MutationCallback = mutations => {
-      for (const mutation of mutations) {
-        for (const addedNode of mutation.addedNodes) {
-          if (!(addedNode instanceof HTMLElement)) continue
-
-          const mediaBlocks = $$('li', addedNode)
-          mediaBlocks.forEach(
-            mediaBlock => this.options.autoRevealNsfw && revealNsfw(mediaBlock)
-          )
-
-          // A thread item holds several articles.
-          for (const article of $$('article', addedNode)) {
-            if (this.options.autoRevealNsfw) revealNsfw(article)
-            if (articleHasMedia(article)) makeHarvester(article)
-          }
-        }
-      }
-    }
-
-    const streamContainer = isAnonymousMode()
-      ? $('article')?.closest('ul')
-      : $(Query.Stream)
-    if (streamContainer) observeElement('Stream', streamContainer, mutaionCb)
+    $$('article:not(article article)').forEach(a => this.handleArticle(a))
+    if (this.options.autoRevealNsfw) $$(Grid).forEach(revealGridTiles)
   }
 
   observeHead() {
@@ -165,14 +178,21 @@ export default class XMediaObserver implements IHarvestObserver {
       this.observeRoot()
     }
 
-    observeElement('Title', 'head > title', titleMutationCallback, options)
+    const observer = observeElement(
+      'Title',
+      'head > title',
+      titleMutationCallback,
+      options
+    )
+    // A new title node means a navigation that the old observer missed.
+    if (observer) this.scheduleInitialize()
   }
 
   /**
    * The media viewer is a portal under `body`, outside `main`. Its thread is
    * virtualized, so articles remount while scrolling.
    */
-  observeModal() {
+  observePortal() {
     // ponytail: rescans all articles, coalesced per frame; scope to the viewer if it shows in profiles.
     const observeViewer = () => {
       const viewer = getMediaViewer()

@@ -23,6 +23,7 @@ import {
   HStack,
   Icon,
   IconButton,
+  Image,
   Link,
   Spacer,
   Stack,
@@ -42,27 +43,50 @@ import { type Storage, runtime, storage, tabs } from 'webextension-polyfill'
 
 const NavBar = () => {
   return (
-    <Flex w="100%" h="75px" p={5} align="center">
+    <Flex w="100%" px={5} pt={4} pb={2} align="center">
+      <HStack spacing={2.5}>
+        <Image
+          src="assets/icons/icon@32.png"
+          alt="Nyxia"
+          boxSize="26px"
+          borderRadius="md"
+        />
+        <VStack align="start" spacing={0} lineHeight="1.1">
+          <Text
+            fontSize="sm"
+            fontWeight={700}
+            letterSpacing="0.08em"
+            color="nyxia.text"
+          >
+            NYXIA
+          </Text>
+          <Text fontSize="2xs" color="nyxia.textMuted" letterSpacing="0.04em">
+            X 下載器
+          </Text>
+        </VStack>
+      </HStack>
       <Spacer />
       <IconButton
         aria-label="settings"
         variant="ghost"
-        bg="transparent"
-        color="white"
-        _hover={{ bg: 'rgba(255, 255, 255, 0.33)' }}
-        _active={{ bg: 'rgba(255, 255, 255, 0.66)' }}
-        icon={<Icon boxSize={6} as={IoMdSettings} />}
+        bg="rgba(255, 255, 255, 0.05)"
+        border="1px solid"
+        borderColor="nyxia.border"
+        borderRadius="lg"
+        color="nyxia.text"
+        size="sm"
+        _hover={{
+          bg: 'rgba(240, 138, 116, 0.16)',
+          borderColor: 'rgba(240, 138, 116, 0.4)',
+        }}
+        _active={{ bg: 'rgba(240, 138, 116, 0.28)' }}
+        icon={<Icon boxSize={4} as={IoMdSettings} />}
         onClick={() => runtime.openOptionsPage()}
         data-testid="navbar-options"
       />
     </Flex>
   )
 }
-
-// const calcStats = (count: number, fix: number) => {
-//   const base = Math.pow(10, fix)
-//   return Math.round(((count + Number.EPSILON) / 1000) * base) / base
-// }
 
 export type StatsProps = {
   usageStatisticsRepo: IUsageStatisticsRepository
@@ -93,14 +117,42 @@ const Stats = (props: StatsProps) => {
   }, [criterias, triggerChange])
 
   return (
-    <Box>
+    <Box
+      mx={5}
+      py={5}
+      px={4}
+      bg="nyxia.surface"
+      border="1px solid"
+      borderColor="nyxia.border"
+      borderRadius="2xl"
+      backdropFilter="blur(16px)"
+      boxShadow="0 8px 24px rgba(0, 0, 0, 0.35)"
+    >
       <Center>
-        <Text as="span" fontSize={'4rem'} fontWeight={600} lineHeight="shorter">
+        <Text
+          as="span"
+          fontSize={'3.25rem'}
+          fontWeight={700}
+          lineHeight="1.05"
+          color="#f08a74"
+          style={{
+            backgroundImage: 'linear-gradient(90deg, #f08a74, #ff9f43)',
+            WebkitBackgroundClip: 'text',
+            WebkitTextFillColor: 'transparent',
+          }}
+        >
           {stats.mapBy(props => props.downloadCount)}
         </Text>
       </Center>
-      <Center>
-        <Text as="span" fontSize={'2rem'} m={0} lineHeight={1} fontWeight={500}>
+      <Center mt={1}>
+        <Text
+          as="span"
+          fontSize={'xs'}
+          color="nyxia.textSecondary"
+          letterSpacing="0.16em"
+          fontWeight={600}
+          textTransform="uppercase"
+        >
           Downloads
         </Text>
       </Center>
@@ -115,30 +167,55 @@ type ReactionProps = {
 }
 
 const Reaction = (props: ReactionProps) => (
-  <HStack>
-    <Icon color={props.iconColor} boxSize={5} as={props.icon} />
-    <Text>{props.name}</Text>
+  <HStack
+    spacing={1.5}
+    px={3}
+    py={1.5}
+    bg="rgba(255, 255, 255, 0.04)"
+    border="1px solid"
+    borderColor="nyxia.border"
+    borderRadius="full"
+    transition="all 200ms ease"
+    _hover={{
+      bg: 'rgba(255, 255, 255, 0.09)',
+      borderColor: 'nyxia.borderStrong',
+    }}
+  >
+    <Icon color={props.iconColor} boxSize={4} as={props.icon} />
+    <Text fontSize="xs" fontWeight={500} color="nyxia.textSecondary">
+      {props.name}
+    </Text>
   </HStack>
 )
 
 const ReactionsBlock = () => {
   return (
-    <Stack spacing={2} fontSize={'0.8em'}>
-      <Link href={Links.store} target="_blank" data-testid="reaction-rate">
+    <HStack spacing={2.5} justify="center">
+      <Link
+        href={Links.store}
+        target="_blank"
+        _hover={{ textDecoration: 'none' }}
+        data-testid="reaction-rate"
+      >
         <Reaction
           name={i18n('Rate it', 'popup')}
           iconColor={'brand.green'}
           icon={MdOutlineSentimentSatisfied}
         />
       </Link>
-      <Link href={Links.issues} target="_blank" data-testid="reaction-report">
+      <Link
+        href={Links.issues}
+        target="_blank"
+        _hover={{ textDecoration: 'none' }}
+        data-testid="reaction-report"
+      >
         <Reaction
           name={i18n('Report issues', 'popup')}
           iconColor={'brand.red'}
           icon={MdOutlineSentimentDissatisfied}
         />
       </Link>
-    </Stack>
+    </HStack>
   )
 }
 
@@ -157,11 +234,11 @@ const FooterActionButton = memo((props: FooterActionButtonProps) => {
       aria-label={props.label}
       variant="ghost"
       bg="transparent"
-      borderRadius="0"
-      _hover={{ bg: 'rgba(0, 0, 0, 0.33)' }}
-      _active={{ bg: 'rgba(0, 0, 0, 0.66)' }}
+      borderRadius="md"
+      _hover={{ bg: 'rgba(255, 255, 255, 0.1)', color: 'nyxia.accent' }}
+      _active={{ bg: 'rgba(255, 255, 255, 0.18)' }}
       size="sm"
-      color="white"
+      color="nyxia.textSecondary"
       icon={<Icon boxSize={4} as={props.icon} />}
       onMouseEnter={() => props.setInfo(props.info)}
       onMouseLeave={props.infoReseter}
@@ -179,46 +256,49 @@ const Footer = () => {
 
   return (
     <Flex
-      bg="#404040"
+      bg="rgba(18, 18, 28, 0.92)"
+      borderTop="1px solid"
+      borderColor="nyxia.border"
       bottom="0"
       w="100%"
-      h="50px"
-      pl={5}
-      pr={5}
+      h="46px"
+      px={4}
       justify="center"
       align="center"
     >
-      <Box fontSize={'md'} ml="8px" mr="8px" color="white">
+      <Box fontSize={'xs'} fontWeight={500} ml={1} color="nyxia.textMuted">
         <span data-testid="footer-info">{info}</span>
       </Box>
       <Spacer />
-      <FooterActionButton
-        icon={BiFile}
-        label="Changelog"
-        info={i18n('Changelog', 'popup')}
-        link={Links.changelog}
-        setInfo={setInfo}
-        infoReseter={resetInfo}
-        testId="footer-action-changelog"
-      />
-      <FooterActionButton
-        icon={FaGithub}
-        label="Github"
-        info="Github"
-        link={Links.github}
-        setInfo={setInfo}
-        infoReseter={resetInfo}
-        testId="footer-action-github"
-      />
-      <FooterActionButton
-        icon={BiCoffeeTogo}
-        label="Donate"
-        info={i18n('Buy me a coffee!', 'popup')}
-        link={Links.koFi}
-        setInfo={setInfo}
-        infoReseter={resetInfo}
-        testId="footer-action-kofi"
-      />
+      <HStack spacing={1}>
+        <FooterActionButton
+          icon={BiFile}
+          label="Changelog"
+          info={i18n('Changelog', 'popup')}
+          link={Links.changelog}
+          setInfo={setInfo}
+          infoReseter={resetInfo}
+          testId="footer-action-changelog"
+        />
+        <FooterActionButton
+          icon={FaGithub}
+          label="Github"
+          info="Github"
+          link={Links.github}
+          setInfo={setInfo}
+          infoReseter={resetInfo}
+          testId="footer-action-github"
+        />
+        <FooterActionButton
+          icon={BiCoffeeTogo}
+          label="Donate"
+          info={i18n('Buy me a coffee!', 'popup')}
+          link={Links.koFi}
+          setInfo={setInfo}
+          infoReseter={resetInfo}
+          testId="footer-action-kofi"
+        />
+      </HStack>
     </Flex>
   )
 }
@@ -227,23 +307,23 @@ export type PopupProps = PopupFeatureBlockProps & StatsProps
 
 const Popup = (props: PopupProps) => {
   const baseFontSize = useLocaleVariables({
-    fallback: '1.5rem',
-    ja: '1.2rem',
-    zh: '1.2rem',
+    fallback: '1rem',
+    ja: '0.95rem',
+    zh: '0.95rem',
   })
 
   return (
-    <>
+    <Flex direction="column" h="100%">
       <NavBar />
-      <Stack spacing={4} height="375px" fontSize={baseFontSize} flexGrow={1}>
+      <Stack spacing={4} fontSize={baseFontSize} flex={1} pt={2}>
         <Stats usageStatisticsRepo={props.usageStatisticsRepo} />
         <PopupFeatureBlock featureSettingsRepo={props.featureSettingsRepo} />
-        <VStack align={'center'} flex="1" spacing={3}>
+        <VStack align={'center'} flex="1" justify="center" spacing={3} px={5}>
           <ReactionsBlock />
         </VStack>
         <Footer />
       </Stack>
-    </>
+    </Flex>
   )
 }
 

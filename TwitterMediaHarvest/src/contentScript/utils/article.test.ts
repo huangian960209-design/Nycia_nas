@@ -276,6 +276,28 @@ it.each([
   expect(isMediaViewerOpenFor(anotherArticle)).toBeFalse()
 })
 
+it('checks the viewer once per article scan and detects when it opens', () => {
+  setIsX(true)
+  document.body.innerHTML =
+    '<article><a href="/someone/status/1"><time></time></a></article>'
+  const article = document.querySelector('article')
+  if (!article) throw new Error('HTML is wrongly set')
+  const lookup = jest.spyOn(document, 'querySelector')
+  try {
+    expect(articleHasMedia(article)).toBeFalse()
+    expect(lookup).toHaveBeenCalledTimes(1)
+
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div data-harvest-observe-id="Media Viewer"><a href="/someone/status/1/analytics"></a></div>'
+    )
+    expect(articleHasMedia(article)).toBeTrue()
+  } finally {
+    lookup.mockRestore()
+    setIsX(false)
+  }
+})
+
 it('should treat the media viewer bar container as photo mode in X', () => {
   const mockIsX = isX as jest.MockedFunction<typeof isX>
   mockIsX.mockReturnValue(true)

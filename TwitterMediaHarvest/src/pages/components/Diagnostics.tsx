@@ -31,12 +31,26 @@ const DiagnosticItem = (props: DiagnosticItemProps) => {
     useExtensionConflictDiagnostic([getRuntimeId()])
 
   return (
-    <Stack p={'1.5rem'} spacing={2}>
-      <Text fontSize={'1.5em'} autoCapitalize="on" lineHeight={'none'}>
+    <Stack
+      p={5}
+      spacing={3}
+      bg="nyxia.surface"
+      border="1px solid"
+      borderColor="nyxia.border"
+      borderRadius="xl"
+      backdropFilter="blur(14px)"
+    >
+      <Text
+        fontSize={'1.05rem'}
+        fontWeight={600}
+        autoCapitalize="on"
+        lineHeight={'short'}
+        color="nyxia.text"
+      >
         {props.name}
         <Beta />
       </Text>
-      <Text color={'gray.400'}>
+      <Text fontSize="0.875rem" color={'nyxia.textSecondary'}>
         {i18n(
           'This diagnostic will check your installed extensions that might conflict with this extension.',
           'options:diagnostics'

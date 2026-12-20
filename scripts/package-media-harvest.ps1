@@ -20,7 +20,7 @@ try {
     $manifestPath = Join-Path $extensionRoot 'build/chrome/manifest.json'
     $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding utf8 | ConvertFrom-Json
     New-Item -ItemType Directory -Force -Path $outputRoot | Out-Null
-    Compress-Archive -Path (Join-Path $extensionRoot 'build/chrome/*') -DestinationPath (Join-Path $outputRoot 'nassav-media-harvest-chrome.zip') -Force
+    Compress-Archive -Path (Join-Path $extensionRoot 'build/chrome/*') -DestinationPath (Join-Path $outputRoot 'nyxia-media-harvest-chrome.zip') -Force
     @{ version = $manifest.version; builtAt = [DateTime]::UtcNow.ToString('o') } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $outputRoot 'release.json') -Encoding utf8
 } finally {
     Pop-Location

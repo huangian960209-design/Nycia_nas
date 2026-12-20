@@ -29,6 +29,14 @@ declare namespace XApi.V2 {
     entry: TimelineEntry
   }
 
+  interface TimelineAddToModule extends Instruction {
+    __typename: 'TimelineAddToModule'
+    module_items: {
+      entry_id: string
+      item: ItemContentHolder
+    }[]
+  }
+
   interface TimelineEntry {
     entry_id: string
     sort_index: string
@@ -39,16 +47,21 @@ declare namespace XApi.V2 {
     __typename: string
   }
 
-  interface TimelineTimelineItem extends EntryContent {
+  /** X serves the item under either key, depending on the response. */
+  interface ItemContentHolder {
+    content?: ItemContent
+    itemContent?: ItemContent
+  }
+
+  interface TimelineTimelineItem extends EntryContent, ItemContentHolder {
     __typename: 'TimelineTimelineItem'
-    content: ItemContent
   }
 
   interface TimelineTimelineModule extends EntryContent {
     __typename: 'TimelineTimelineModule'
     items: {
       entry_id: string
-      item: { content: ItemContent }
+      item: ItemContentHolder
     }[]
   }
 
@@ -98,5 +111,21 @@ declare namespace XApi.V2 {
     legacy?: {
       retweeted_status_results?: TweetResult
     }
+  }
+
+  /**
+   * UserPhotoTimeline `display_type: MediaGrid` item: a trimmed tweet with no
+   * created_at_ms, hashtag_entities or user privacy.
+   */
+  interface MediaGridTweet {
+    __typename: 'Tweet'
+    rest_id: string
+    core: {
+      user_results: { result: Omit<User, 'privacy'> }
+    }
+    details: {
+      full_text: string
+    }
+    media_entities2: XApi.Media[]
   }
 }

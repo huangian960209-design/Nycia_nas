@@ -3,7 +3,7 @@
 exports[`unit test for About component action button can clean cache 1`] = `
 <div>
   <div
-    class="chakra-stack css-8osiqh"
+    class="chakra-stack css-12pjl0j"
   >
     <div
       class="chakra-stack css-8g8ihq"
@@ -24,7 +24,7 @@ exports[`unit test for About component action button can clean cache 1`] = `
         class="chakra-text css-qljqz"
       >
         Translated&lt;options:about_Version&gt;
-
+        \x20
       </p>
     </div>
     <div
@@ -141,7 +141,7 @@ exports[`unit test for About component action button can clean cache 1`] = `
 exports[`unit test for About component can render properly 1`] = `
 <div>
   <div
-    class="chakra-stack css-8osiqh"
+    class="chakra-stack css-12pjl0j"
   >
     <div
       class="chakra-stack css-8g8ihq"
@@ -162,7 +162,7 @@ exports[`unit test for About component can render properly 1`] = `
         class="chakra-text css-qljqz"
       >
         Translated&lt;options:about_Version&gt;
-
+        \x20
       </p>
     </div>
     <div

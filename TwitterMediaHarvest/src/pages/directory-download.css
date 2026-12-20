@@ -1,27 +1,50 @@
 :root {
-  color-scheme: light dark;
-  --page-bg: Canvas;
-  --page-text: CanvasText;
-  --action: LinkText;
+  color-scheme: dark;
+  --page-bg: #0d0d14;
+  --page-text: #f4f4f5;
+  --action: #f08a74;
 }
 body {
-  font-family: system-ui, sans-serif;
+  font-family:
+    'Inter',
+    'Noto Sans TC',
+    system-ui,
+    -apple-system,
+    sans-serif;
   max-width: 56rem;
   margin: 4rem auto;
   padding: 0 1.5rem;
   background: var(--page-bg);
+  background-image:
+    radial-gradient(
+      circle at 0% 0%,
+      rgba(240, 138, 116, 0.09) 0%,
+      transparent 45%
+    ),
+    radial-gradient(
+      circle at 100% 100%,
+      rgba(78, 205, 196, 0.07) 0%,
+      transparent 45%
+    );
   color: var(--page-text);
   line-height: 1.7;
 }
 button {
-  padding: 0.65rem 1rem;
+  padding: 0.65rem 1.1rem;
   margin: 0.25rem;
-  border: 1px solid var(--action);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 0.5rem;
   color: var(--page-text);
-  background: var(--page-bg);
+  background: rgba(18, 18, 28, 0.82);
   cursor: pointer;
   font: inherit;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+button:hover:not(:disabled) {
+  background: rgba(240, 138, 116, 0.16);
+  border-color: var(--action);
 }
 button:disabled {
   opacity: 0.5;

@@ -11,7 +11,7 @@ const makeResponse = (status: number, body: string) =>
 
 const flushPromises = () => new Promise(resolve => setTimeout(resolve, 0))
 
-describe('fetch response capturing', () => {
+describe('fetch and XHR response capturing', () => {
   const originalFetch = jest.fn<Promise<Response>, Parameters<typeof fetch>>()
   const listener = jest.fn<
     void,
@@ -25,6 +25,30 @@ describe('fetch response capturing', () => {
   })
 
   afterEach(() => jest.resetAllMocks())
+
+  it('checks the XHR request path once and dispatches the final response path on load', () => {
+    const xhr = new XMLHttpRequest()
+    const url = new URL(TRACKED_URL)
+    const readPath = jest.spyOn(url, 'pathname', 'get')
+    xhr.open('GET', url)
+    expect(xhr.readyState).toBe(XMLHttpRequest.OPENED)
+    expect(listener).not.toHaveBeenCalled()
+
+    Object.defineProperties(xhr, {
+      status: { value: 200 },
+      responseURL: { value: 'https://api.x.com/graphql/newId/TweetDetail?x=1' },
+      responseText: { value: '{"data":{}}' },
+    })
+    xhr.dispatchEvent(new ProgressEvent('load'))
+
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(listener.mock.calls[0][0].detail).toEqual({
+      path: '/graphql/newId/TweetDetail',
+      status: 200,
+      body: '{"data":{}}',
+    })
+    expect(readPath).toHaveBeenCalledTimes(1)
+  })
 
   it.each([
     'UserRepliesTimeline',

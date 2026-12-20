@@ -168,7 +168,7 @@ Same as transformer options.
 
 Given a `locales/` directory:
 
-```
+```text
 locales/
   en_US.po
   zh_TW.po
@@ -176,7 +176,7 @@ locales/
 
 The plugin emits (using the default `outDir: '_locales'`):
 
-```
+```text
 _locales/
   en_US/
     messages.json

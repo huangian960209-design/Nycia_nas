@@ -109,10 +109,10 @@ const appendChromiumMinimumVersion = manifest => {
 export default (env, argv) => {
   const isProduction = isProductionMode(argv)
   const standalone = env.standalone === true || env.standalone === 'true'
-  const VERSION = standalone ? `${version}.2` : version
+  const VERSION = standalone ? `${version}.1` : version
   const BROWSER = getTarget(env)
   const VERSION_NAME = standalone
-    ? `${VERSION} (NASSAV local)`
+    ? `${VERSION} (Nyxia local)`
     : `${VERSION} (${BROWSER})`
   const isSelfSign = 'self-sign' in env
   const isFirefox = BROWSER === 'firefox'

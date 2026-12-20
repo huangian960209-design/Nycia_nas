@@ -24,7 +24,7 @@ import {
   PatternToken as PatternTokenComponent,
   SortablePatternToken,
 } from './controls/filenameControls'
-import { Button, Flex, HStack, Select, VStack } from '@chakra-ui/react'
+import { Box, Button, Flex, HStack, Select, VStack } from '@chakra-ui/react'
 import {
   DndContext,
   KeyboardSensor,
@@ -132,9 +132,22 @@ export const TokenPanel = memo(
 
     return (
       <>
-        <Flex minH={'1.5em'} fontSize="1.2em">
+        <Box
+          minH={'2.25em'}
+          px={3}
+          py={2}
+          mb={2}
+          fontFamily="mono"
+          fontSize="sm"
+          color="#4ecdc4"
+          bg="rgba(0, 0, 0, 0.35)"
+          border="1px solid"
+          borderColor="nyxia.border"
+          borderRadius="lg"
+          wordBreak="break-all"
+        >
           {previewFilename}
-        </Flex>
+        </Box>
 
         <DndContext
           sensors={useSensors(
@@ -285,7 +298,7 @@ const GeneralOptions = (props: GeneralOptionsProps) => {
           formHandler.submit()
         }}
       >
-        <VStack>
+        <VStack spacing={4} align="stretch">
           <LocalDirectoryControl />
           <LocalDirectoryControl destination="photo" />
           <FilenameControlFeature
@@ -306,7 +319,7 @@ const GeneralOptions = (props: GeneralOptionsProps) => {
             isOn={filenameSetting.mapBy(props => props.fileAggregation)}
             handleClick={formHandler.toggleAggregationToken}
           />
-          <HStack>
+          <HStack justify="flex-end" spacing={3} pt={2}>
             <Button
               type="reset"
               colorScheme={'red'}

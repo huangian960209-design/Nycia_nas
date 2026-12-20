@@ -155,8 +155,144 @@ describe('DownloadTweetMedia', () => {
         expect(document?.destination).toBe('thumbnail')
         expect(document?.document).toContain('完整內容')
         expect(document?.document?.includes('<img')).toBe(includeVideoThumbnail)
+        expect(
+          targets.some(
+            target =>
+              target.document !== undefined && target.destination === 'photo'
+          )
+        ).toBe(false)
       }
     )
+
+    it('saves one ordered photo post HTML sidecar for multi-photo tweets', async () => {
+      const multiPhotoTweet = new Tweet({
+        ...mockTweet.mapBy(value => value),
+        content: '多圖貼文內容',
+        images: [
+          new TweetMedia({
+            type: 'photo',
+            index: 1,
+            url: 'https://pbs.twimg.com/photo2.jpg',
+          }),
+          new TweetMedia({
+            type: 'photo',
+            index: 0,
+            url: 'https://pbs.twimg.com/photo1.jpg',
+          }),
+        ],
+        videos: [],
+      })
+      jest
+        .spyOn(mockTweetResponseCache, 'get')
+        .mockResolvedValue(toSuccessResult(multiPhotoTweet))
+      jest.spyOn(mockDownloadHistoryRepo, 'save').mockResolvedValue(undefined)
+      jest.spyOn(mockDownloadSettingsRepo, 'get').mockResolvedValue({
+        aggressiveMode: false,
+        enableAria2: false,
+        askWhereToSave: false,
+      })
+      jest.spyOn(mockFeatureSettingsRepo, 'get').mockResolvedValue({
+        autoRevealNsfw: false,
+        keyboardShortcut: false,
+        includeVideoThumbnail: false,
+      })
+      jest
+        .spyOn(mockFilenameSettingRepo, 'get')
+        .mockResolvedValue(_mockFilenameSetting)
+      const process = jest
+        .spyOn(mockDownloadMediaFile, 'process')
+        .mockResolvedValue(undefined)
+
+      await downloadTweetMedia.process({ tweetInfo: mockTweetInfo })
+      const targets = process.mock.calls.map(([command]) =>
+        command.target.mapBy(value => value)
+      )
+      const photoDocs = targets.filter(
+        target =>
+          target.document !== undefined && target.destination === 'photo'
+      )
+      expect(photoDocs).toHaveLength(1)
+      expect(photoDocs[0].filename).toBe('testuser/testuser-123.html')
+      expect(photoDocs[0].document).toContain('多圖貼文內容')
+      expect(photoDocs[0].document).toContain('<ol data-nyxia-media>')
+      const firstIndex = photoDocs[0].document!.indexOf('data-serial="1"')
+      const secondIndex = photoDocs[0].document!.indexOf('data-serial="2"')
+      expect(firstIndex).toBeGreaterThan(-1)
+      expect(secondIndex).toBeGreaterThan(firstIndex)
+    })
+
+    it('saves ordered mixed post sidecar and keeps video sidecar for mixed tweets', async () => {
+      const mixedTweet = new Tweet({
+        ...mockTweet.mapBy(value => value),
+        content: '圖影混合貼文',
+        images: [
+          new TweetMedia({
+            type: 'photo',
+            index: 0,
+            url: 'https://pbs.twimg.com/photo1.jpg',
+          }),
+          new TweetMedia({
+            type: 'photo',
+            index: 2,
+            url: 'https://pbs.twimg.com/photo3.jpg',
+          }),
+        ],
+        videos: [
+          new TweetMedia({
+            type: 'video',
+            index: 1,
+            url: 'https://video.twimg.com/clip2.mp4',
+          }),
+        ],
+      })
+      jest
+        .spyOn(mockTweetResponseCache, 'get')
+        .mockResolvedValue(toSuccessResult(mixedTweet))
+      jest.spyOn(mockDownloadHistoryRepo, 'save').mockResolvedValue(undefined)
+      jest.spyOn(mockDownloadSettingsRepo, 'get').mockResolvedValue({
+        aggressiveMode: false,
+        enableAria2: false,
+        askWhereToSave: false,
+      })
+      jest.spyOn(mockFeatureSettingsRepo, 'get').mockResolvedValue({
+        autoRevealNsfw: false,
+        keyboardShortcut: false,
+        includeVideoThumbnail: false,
+      })
+      jest
+        .spyOn(mockFilenameSettingRepo, 'get')
+        .mockResolvedValue(_mockFilenameSetting)
+      const process = jest
+        .spyOn(mockDownloadMediaFile, 'process')
+        .mockResolvedValue(undefined)
+
+      await downloadTweetMedia.process({ tweetInfo: mockTweetInfo })
+      const targets = process.mock.calls.map(([command]) =>
+        command.target.mapBy(value => value)
+      )
+      const thumbDoc = targets.find(
+        target =>
+          target.document !== undefined && target.destination === 'thumbnail'
+      )
+      const photoDoc = targets.find(
+        target =>
+          target.document !== undefined && target.destination === 'photo'
+      )
+      expect(thumbDoc).toBeDefined()
+      expect(photoDoc).toBeDefined()
+      const s1 = photoDoc!.document!.indexOf(
+        'data-serial="1" data-type="image"'
+      )
+      const s2 = photoDoc!.document!.indexOf(
+        'data-serial="2" data-type="video"'
+      )
+      const s3 = photoDoc!.document!.indexOf(
+        'data-serial="3" data-type="image"'
+      )
+      expect(s1).toBeGreaterThan(-1)
+      expect(s2).toBeGreaterThan(s1)
+      expect(s3).toBeGreaterThan(s2)
+    })
     it('should successfully download tweet using browser downloader', async () => {
       jest
         .spyOn(mockNativeFetchTweetSolution, 'process')

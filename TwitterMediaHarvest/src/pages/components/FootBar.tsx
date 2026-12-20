@@ -16,29 +16,43 @@ const FootBar = () => {
       position={'sticky'}
       bottom={0}
       width={'full'}
-      fontSize={['1rem', '1rem', '1.5rem']}
-      p={'0.5em'}
-      bg={'brand.blue'}
+      fontSize="sm"
+      px={4}
+      py={3}
+      bg="rgba(14, 14, 22, 0.9)"
+      backdropFilter="blur(14px)"
+      borderTop="1px solid"
+      borderColor="nyxia.border"
     >
-      <HStack justify={'center'} spacing={[4, 4, 4, 8]}>
-        <Text>
+      <HStack justify={'center'} spacing={4} flexWrap="wrap">
+        <Text color="nyxia.textSecondary">
           {i18n('Do you like Media Harvest?', 'options:footBar:text')}
         </Text>
         <Link href={Links.store} _hover={{ textDecoration: 'none' }} isExternal>
           <Button
-            colorScheme={'brand.yellow'}
-            color={'white'}
-            rightIcon={<StarIcon />}
+            size="sm"
+            bg="rgba(240, 138, 116, 0.16)"
+            color="#f08a74"
+            border="1px solid"
+            borderColor="rgba(240, 138, 116, 0.4)"
+            _hover={{ bg: 'rgba(240, 138, 116, 0.26)' }}
+            rightIcon={<StarIcon boxSize={3} />}
             data-testid="rate-button"
           >
             {i18n('Rate it', 'options:footBar:button')}
           </Button>
         </Link>
-        <Text>{i18n('or', 'options:footBar:text')}</Text>
+        <Text color="nyxia.textMuted">
+          {i18n('or', 'options:footBar:text')}
+        </Text>
         <Link href={Links.koFi} _hover={{ textDecoration: 'none' }} isExternal>
           <Button
-            colorScheme={'brand.pink'}
-            color={'white'}
+            size="sm"
+            bg="rgba(255, 255, 255, 0.06)"
+            color="nyxia.text"
+            border="1px solid"
+            borderColor="nyxia.borderStrong"
+            _hover={{ bg: 'rgba(255, 255, 255, 0.12)' }}
             rightIcon={<BiCoffeeTogo />}
             data-testid="coffee-button"
           >

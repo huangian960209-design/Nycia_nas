@@ -3,7 +3,7 @@
 exports[`unit test for pattern token component can render properly 1`] = `
 <div>
   <div
-    class="css-1a5orfg"
+    class="css-5jem2l"
     data-testid="pattern-token"
   >
     token
@@ -17,7 +17,7 @@ exports[`unit test for sortable pattern token component can render properly 1`] 
     aria-describedby=""
     aria-disabled="false"
     aria-roledescription="sortable"
-    class="css-1qhvhw"
+    class="css-1ukbz0x"
     data-testid="sortable-pattern-token"
     role="button"
     tabindex="0"
@@ -26,7 +26,7 @@ exports[`unit test for sortable pattern token component can render properly 1`] 
       class="chakra-stack css-9hjtr8"
     >
       <svg
-        class="chakra-icon css-8wc76e"
+        class="chakra-icon css-1syykbm"
         data-testid="sortable-pattern-token-handle"
         focusable="false"
         viewBox="0 0 10 10"
@@ -40,7 +40,7 @@ exports[`unit test for sortable pattern token component can render properly 1`] 
     </div>
     <button
       aria-label="close"
-      class="css-sorhh"
+      class="css-1ftgau7"
       data-testid="sortable-pattern-token-close"
       type="button"
     >

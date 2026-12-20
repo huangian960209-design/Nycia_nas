@@ -39,7 +39,7 @@ const FeatureOptions = ({ featureSettingsRepo }: FeatureOptionsProps) => {
   const [featureSettings, toggler] = useFeatureSettings(featureSettingsRepo)
 
   return (
-    <VStack>
+    <VStack spacing={4} align="stretch">
       <RichFeatureSwitch
         name={i18n('Auto-reveal sensitive content', 'options:features')}
         desc={i18n(

@@ -35,8 +35,8 @@ export const FeatureSwitch = ({
   const controlId = useId()
   const switchMb = useLocaleVariables({
     fallback: 'unset',
-    ja: '4px !important',
-    zh: '4px !important',
+    ja: '2px !important',
+    zh: '2px !important',
   })
   return (
     <HStack>
@@ -46,6 +46,8 @@ export const FeatureSwitch = ({
         flex={1}
         cursor="pointer"
         fontSize={'inherit'}
+        color="nyxia.text"
+        fontWeight={500}
         data-testid="feature-switch-label"
         textTransform={'capitalize'}
       >
@@ -55,7 +57,6 @@ export const FeatureSwitch = ({
         id={controlId}
         isChecked={isOn}
         onChange={handleChange}
-        colorScheme="cyan"
         mb={switchMb}
         data-testid="feature-switch"
       />
@@ -79,10 +80,12 @@ const HelperText = ({ message }: HelperTextProps) => {
   return (
     <>
       <SlideFade offsetY={'10px'} in={Boolean(message)} reverse={true}>
-        <HStack height={'1em'}>
-          <Icon as={icon} color={color} />
+        <HStack mt={1}>
+          <Icon as={icon} color={color} boxSize={3.5} />
           <FormHelperText
+            m={0}
             color={color}
+            fontSize="sm"
             data-testid="feature-switch-helper-text"
           >
             {message.content}
@@ -122,34 +125,46 @@ export const RichFeatureSwitch = ({
         htmlFor={id}
         cursor={isDisable ? 'not-allowed' : cursor}
         marginInlineEnd={0}
+        mb={0}
         fontSize={'1em'}
         data-testid="feature-switch-label"
       >
         <HStack
-          spacing={8}
-          p={'1.5rem'}
-          _hover={{ bg: 'rgba(255,255,255,0.05)' }}
-          style={{ transition: 'background 300ms' }}
+          spacing={6}
+          p={5}
+          bg="nyxia.surface"
+          border="1px solid"
+          borderColor="nyxia.border"
+          borderRadius="xl"
+          backdropFilter="blur(14px)"
+          _hover={{
+            bg: isDisable ? 'nyxia.surface' : 'nyxia.surfaceHover',
+            borderColor: isDisable ? 'nyxia.border' : 'nyxia.borderStrong',
+          }}
+          transition="all 200ms ease"
         >
-          <Stack flex={1}>
+          <Stack flex={1} spacing={1.5}>
             <Text
-              fontSize={'1.5em'}
-              lineHeight={'none'}
+              fontSize={'1.05rem'}
+              fontWeight={600}
+              lineHeight={'short'}
+              color="nyxia.text"
               textTransform={'capitalize'}
             >
               {name}
             </Text>
-            <Text color={'gray.400'}>{desc}</Text>
+            <Text fontSize="0.875rem" color={'nyxia.textSecondary'}>
+              {desc}
+            </Text>
             <HelperText message={message} />
-            {children}
+            {children && <Box pt={2}>{children}</Box>}
           </Stack>
           {handleClick && (
-            <Box alignSelf={'stretch'}>
+            <Box alignSelf={'flex-start'} pt={0.5}>
               <Switch
                 id={id}
                 isChecked={isOn}
                 onChange={handleClick}
-                colorScheme={'cyan'}
                 size={'md'}
                 data-testid="feature-switch"
               />

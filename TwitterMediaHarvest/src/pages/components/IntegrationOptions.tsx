@@ -71,7 +71,7 @@ const IntegrationOptions = (props: IntegrationOptionsProps) => {
       : undefined
 
   return (
-    <VStack>
+    <VStack spacing={4} align="stretch">
       <RichFeatureSwitch
         name={i18n('Filename Detector', 'options:integrations')}
         desc={i18n(

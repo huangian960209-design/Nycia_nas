@@ -9,6 +9,7 @@ import type { PropsOf } from '#domain/valueObjects/base'
 import { Tweet } from '#domain/valueObjects/tweet'
 import { TweetMedia } from '#domain/valueObjects/tweetMedia'
 import { TweetUser } from '#domain/valueObjects/tweetUser'
+import { ensureError } from '#utils/error'
 import { toErrorResult, toSuccessResult } from '#utils/result'
 import Joi from 'joi'
 
@@ -52,11 +53,19 @@ const CACHE_TIME = 86400 as const // 24 hours
 const CACHE_NAME = 'tweet-response' as const
 
 export class TweetResponseCache implements ITweetCache, IExpirableCache<Tweet> {
-  private cache?: Cache
+  private cache?: Promise<Cache>
   constructor() {}
 
-  protected async getCache() {
-    return (this.cache ??= await caches.open(CACHE_NAME))
+  /**
+   * Shares one pending open across concurrent callers, so a broken
+   * CacheStorage fails once per batch. A failed open is forgotten and retried
+   * on the next call.
+   */
+  protected getCache(): Promise<Cache> {
+    return (this.cache ??= caches.open(CACHE_NAME).catch(error => {
+      this.cache = undefined
+      throw error
+    }))
   }
 
   /**
@@ -82,7 +91,7 @@ export class TweetResponseCache implements ITweetCache, IExpirableCache<Tweet> {
         })
       )
     } catch (error) {
-      return toErrorResult(error as Error)
+      return toErrorResult(ensureError(error))
     }
   }
 
@@ -113,13 +122,24 @@ export class TweetResponseCache implements ITweetCache, IExpirableCache<Tweet> {
       await put().catch(put)
       return undefined
     } catch (error) {
-      return error as Error
+      return ensureError(error)
     }
   }
 
   async saveAll(...items: Tweet[]): Promise<UnsafeTask> {
     if (items.length === 0) return
-    const errors = await Promise.all(items.map(item => this.save(item)))
+    try {
+      await this.getCache()
+    } catch (error) {
+      return ensureError(error)
+    }
+
+    // A response can repeat a tweet (e.g. quoted and shown in full). Saving
+    // both copies at once races match() then put() on the same entry.
+    const uniqueItems = new Map(items.map(item => [item.id, item])).values()
+    const errors = await Promise.all(
+      Array.from(uniqueItems, item => this.save(item))
+    )
     if (errors.some(error => error))
       return new AggregateError(
         errors.filter(Boolean),
@@ -137,7 +157,7 @@ export class TweetResponseCache implements ITweetCache, IExpirableCache<Tweet> {
       this.cache = undefined
       return undefined
     } catch (error) {
-      return error as Error
+      return ensureError(error)
     }
   }
 
@@ -154,7 +174,7 @@ export class TweetResponseCache implements ITweetCache, IExpirableCache<Tweet> {
       )
       return undefined
     } catch (error) {
-      return error as Error
+      return ensureError(error)
     }
   }
 }

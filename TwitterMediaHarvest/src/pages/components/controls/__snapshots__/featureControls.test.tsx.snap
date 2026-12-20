@@ -6,7 +6,7 @@ exports[`unit test for FeatureSwitch can render properly 1`] = `
     class="chakra-stack css-1igwmid"
   >
     <label
-      class="chakra-form__label css-1c4ftro"
+      class="chakra-form__label css-ejc5mo"
       data-testid="feature-switch-label"
       for="_r_0_"
     >
@@ -50,26 +50,25 @@ exports[`unit test for RichFeatureSwitch can render properly when disabled 1`] =
     role="group"
   >
     <label
-      class="chakra-form__label css-qf9lcl"
+      class="chakra-form__label css-27eqji"
       data-disabled=""
       data-testid="feature-switch-label"
       for="_r_b_"
       id="field-_r_c_-label"
     >
       <div
-        class="chakra-stack css-mz2o5n"
-        style="transition: background 300ms;"
+        class="chakra-stack css-1dtt2z1"
       >
         <div
-          class="chakra-stack css-1bef4uc"
+          class="chakra-stack css-v8vjn8"
         >
           <p
-            class="chakra-text css-1tbqbam"
+            class="chakra-text css-vzj7j8"
           >
             feature-name
           </p>
           <p
-            class="chakra-text css-qljqz"
+            class="chakra-text css-es1mxo"
           >
             feature-desc
           </p>
@@ -78,10 +77,10 @@ exports[`unit test for RichFeatureSwitch can render properly when disabled 1`] =
             style="opacity: 0; transform: translateY(10px);"
           >
             <div
-              class="chakra-stack css-ng2lei"
+              class="chakra-stack css-je0m2x"
             >
               <svg
-                class="chakra-icon chakra-icon css-1pb7hk0"
+                class="chakra-icon chakra-icon css-113hfz7"
                 focusable="false"
                 viewBox="0 0 24 24"
               >
@@ -91,7 +90,7 @@ exports[`unit test for RichFeatureSwitch can render properly when disabled 1`] =
                 />
               </svg>
               <div
-                class="chakra-form__helper-text css-1fdmls1"
+                class="chakra-form__helper-text css-1eyf0sg"
                 data-testid="feature-switch-helper-text"
                 id="field-_r_c_-helptext"
               >
@@ -99,14 +98,18 @@ exports[`unit test for RichFeatureSwitch can render properly when disabled 1`] =
               </div>
             </div>
           </div>
-          <span
-            data-testid="kappa"
+          <div
+            class="css-1tqud6q"
           >
-            kappa
-          </span>
+            <span
+              data-testid="kappa"
+            >
+              kappa
+            </span>
+          </div>
         </div>
         <div
-          class="css-fzqoy4"
+          class="css-1v04rk7"
         >
           <label
             class="chakra-switch css-16pgy8f"
@@ -151,37 +154,40 @@ exports[`unit test for RichFeatureSwitch can render properly with empty message 
     role="group"
   >
     <label
-      class="chakra-form__label css-26d3j1"
+      class="chakra-form__label css-mhyuu6"
       data-testid="feature-switch-label"
       for="_r_9_"
       id="field-_r_a_-label"
     >
       <div
-        class="chakra-stack css-mz2o5n"
-        style="transition: background 300ms;"
+        class="chakra-stack css-khp436"
       >
         <div
-          class="chakra-stack css-1bef4uc"
+          class="chakra-stack css-v8vjn8"
         >
           <p
-            class="chakra-text css-1tbqbam"
+            class="chakra-text css-vzj7j8"
           >
             feature-name
           </p>
           <p
-            class="chakra-text css-qljqz"
+            class="chakra-text css-es1mxo"
           >
             feature-desc
           </p>
-
-          <span
-            data-testid="kappa"
+          \x20
+          <div
+            class="css-1tqud6q"
           >
-            kappa
-          </span>
+            <span
+              data-testid="kappa"
+            >
+              kappa
+            </span>
+          </div>
         </div>
         <div
-          class="css-fzqoy4"
+          class="css-1v04rk7"
         >
           <label
             class="chakra-switch css-16pgy8f"
@@ -221,25 +227,24 @@ exports[`unit test for RichFeatureSwitch can render properly with error message 
     role="group"
   >
     <label
-      class="chakra-form__label css-28a6i0"
+      class="chakra-form__label css-1jtnrpn"
       data-testid="feature-switch-label"
       for="_r_5_"
       id="field-_r_6_-label"
     >
       <div
-        class="chakra-stack css-mz2o5n"
-        style="transition: background 300ms;"
+        class="chakra-stack css-khp436"
       >
         <div
-          class="chakra-stack css-1bef4uc"
+          class="chakra-stack css-v8vjn8"
         >
           <p
-            class="chakra-text css-1tbqbam"
+            class="chakra-text css-vzj7j8"
           >
             feature-name
           </p>
           <p
-            class="chakra-text css-qljqz"
+            class="chakra-text css-es1mxo"
           >
             feature-desc
           </p>
@@ -248,10 +253,10 @@ exports[`unit test for RichFeatureSwitch can render properly with error message 
             style="opacity: 0; transform: translateY(10px);"
           >
             <div
-              class="chakra-stack css-ng2lei"
+              class="chakra-stack css-je0m2x"
             >
               <svg
-                class="chakra-icon chakra-icon css-1pb7hk0"
+                class="chakra-icon chakra-icon css-113hfz7"
                 focusable="false"
                 viewBox="0 0 24 24"
               >
@@ -261,7 +266,7 @@ exports[`unit test for RichFeatureSwitch can render properly with error message 
                 />
               </svg>
               <div
-                class="chakra-form__helper-text css-1fdmls1"
+                class="chakra-form__helper-text css-1eyf0sg"
                 data-testid="feature-switch-helper-text"
                 id="field-_r_6_-helptext"
               >
@@ -269,14 +274,18 @@ exports[`unit test for RichFeatureSwitch can render properly with error message 
               </div>
             </div>
           </div>
-          <span
-            data-testid="kappa"
+          <div
+            class="css-1tqud6q"
           >
-            kappa
-          </span>
+            <span
+              data-testid="kappa"
+            >
+              kappa
+            </span>
+          </div>
         </div>
         <div
-          class="css-fzqoy4"
+          class="css-1v04rk7"
         >
           <label
             class="chakra-switch css-16pgy8f"
@@ -317,25 +326,24 @@ exports[`unit test for RichFeatureSwitch can render properly with info message 1
     role="group"
   >
     <label
-      class="chakra-form__label css-28a6i0"
+      class="chakra-form__label css-1jtnrpn"
       data-testid="feature-switch-label"
       for="_r_1_"
       id="field-_r_2_-label"
     >
       <div
-        class="chakra-stack css-mz2o5n"
-        style="transition: background 300ms;"
+        class="chakra-stack css-khp436"
       >
         <div
-          class="chakra-stack css-1bef4uc"
+          class="chakra-stack css-v8vjn8"
         >
           <p
-            class="chakra-text css-1tbqbam"
+            class="chakra-text css-vzj7j8"
           >
             feature-name
           </p>
           <p
-            class="chakra-text css-qljqz"
+            class="chakra-text css-es1mxo"
           >
             feature-desc
           </p>
@@ -344,10 +352,10 @@ exports[`unit test for RichFeatureSwitch can render properly with info message 1
             style="opacity: 0; transform: translateY(10px);"
           >
             <div
-              class="chakra-stack css-ng2lei"
+              class="chakra-stack css-je0m2x"
             >
               <svg
-                class="chakra-icon chakra-icon css-raeoph"
+                class="chakra-icon chakra-icon css-zauk06"
                 focusable="false"
                 viewBox="0 0 24 24"
               >
@@ -357,7 +365,7 @@ exports[`unit test for RichFeatureSwitch can render properly with info message 1
                 />
               </svg>
               <div
-                class="chakra-form__helper-text css-s0rnn6"
+                class="chakra-form__helper-text css-nmnmzs"
                 data-testid="feature-switch-helper-text"
                 id="field-_r_2_-helptext"
               >
@@ -365,14 +373,18 @@ exports[`unit test for RichFeatureSwitch can render properly with info message 1
               </div>
             </div>
           </div>
-          <span
-            data-testid="kappa"
+          <div
+            class="css-1tqud6q"
           >
-            kappa
-          </span>
+            <span
+              data-testid="kappa"
+            >
+              kappa
+            </span>
+          </div>
         </div>
         <div
-          class="css-fzqoy4"
+          class="css-1v04rk7"
         >
           <label
             class="chakra-switch css-16pgy8f"

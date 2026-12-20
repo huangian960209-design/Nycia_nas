@@ -14,14 +14,21 @@ import {
   retrieveTweetsFromDeviceFollow,
   retrieveTweetsFromInstruction,
 } from '#libs/XApi/parsers/v1/tweet'
-import { isMediaTweet as isMediaTweetV2 } from '#libs/XApi/parsers/v2/refinements'
 import {
+  isMediaGridTweet,
+  isMediaTweet as isMediaTweetV2,
+  isTweet as isTweetV2,
+} from '#libs/XApi/parsers/v2/refinements'
+import {
+  parseMediaGridTweet,
   parseTweet as parseTweetV2,
   retrieveTweetFromTweetResult as retrieveTweetFromTweetResultV2,
   retrieveTweetsFromInstruction as retrieveTweetsFromInstructionV2,
+  tweetNodesFromInstruction,
   withRetweetedTweet,
 } from '#libs/XApi/parsers/v2/tweet'
 import { ResponseType } from '#libs/webExtMessage'
+import { ensureError } from '#utils/error'
 import { isErrorResult, toErrorResult, toSuccessResult } from '#utils/result'
 import Joi from 'joi'
 
@@ -168,20 +175,17 @@ export class CaptureResponseAndCache implements AsyncUseCase<
 
   protected async processV2TimelineResponse(
     body: string,
-    { path, schema }: V2Timeline
+    path: TimelinePath,
+    parse: (instructions: XApi.V2.Instruction[]) => Tweet[] = parseTimelineV2
   ): Promise<UnsafeTask> {
-    const { value, error: schemaError } = validateBody(body, schema)
+    const { value: instructions, error: schemaError } = validateBody(
+      body,
+      v2InstructionsSchema,
+      [...path, 'instructions']
+    )
     if (schemaError) return schemaError
 
-    const timeline = path.reduce(
-      (node, key) => node[key] as Record<string, unknown>,
-      value
-    )
-    const instructions = timeline.instructions as XApi.V2.Instruction[]
-
-    return this.cacheTweets(
-      parseMediaTweetsV2(instructions.flatMap(retrieveTweetsFromInstructionV2))
-    )
+    return this.cacheTweets(parse(instructions))
   }
 
   protected async processRestTweetByIdV2Response(
@@ -220,7 +224,9 @@ export class CaptureResponseAndCache implements AsyncUseCase<
 
     switch (type) {
       case ResponseType.TweetDetail:
-        error = await this.processTweetDetailResponse(body)
+        error = await this.processV2TimelineResponse(body, tweetDetailV2)
+        if (error instanceof Joi.ValidationError)
+          error = await this.processTweetDetailResponse(body)
         break
 
       // Same endpoint name serves both formats: try the new one first.
@@ -231,7 +237,6 @@ export class CaptureResponseAndCache implements AsyncUseCase<
         break
 
       case ResponseType.UserTweets:
-      case ResponseType.UserArticlesTweets:
       case ResponseType.UserHighlightsTweets:
       case ResponseType.UserTweetsAndReplies:
       case ResponseType.UserMedia:
@@ -251,8 +256,18 @@ export class CaptureResponseAndCache implements AsyncUseCase<
       case ResponseType.UserRepliesTimeline:
       case ResponseType.UserRepostsTimeline:
       case ResponseType.UserVideoTimeline:
-      case ResponseType.UserPhotoTimeline:
+      case ResponseType.UserArticlesTweets:
         error = await this.processV2TimelineResponse(body, v2Timelines[type]!)
+        if (error instanceof Joi.ValidationError)
+          error = await this.processUserTimelineResponse(body)
+        break
+
+      case ResponseType.UserPhotoTimeline:
+        error = await this.processV2TimelineResponse(
+          body,
+          v2Timelines[type]!,
+          parsePhotoTimelineV2
+        )
         if (error instanceof Joi.ValidationError)
           error = await this.processUserTimelineResponse(body)
         break
@@ -310,7 +325,7 @@ const parseJSON = (body: string) => {
     const content = JSON.parse(body)
     return toSuccessResult(content)
   } catch (error) {
-    return toErrorResult(error as Error)
+    return toErrorResult(ensureError(error))
   }
 }
 
@@ -441,33 +456,26 @@ const searchTimelineBodySchema: Joi.ObjectSchema<XApi.SearchTimelineBody> =
       .unknown(true),
   }).unknown(true)
 
-type V2Timeline = {
-  path: string[]
-  schema: Joi.ObjectSchema<Record<string, unknown>>
-}
+/** Keys from the response body to the timeline that holds `instructions`. */
+type TimelinePath = readonly string[]
 
 /**
- * New-format timeline whose `instructions` is at `path`.
- * Every level of `path` must exist; extra keys are allowed.
+ * New-format instructions carry `__typename` (legacy ones carry `type`),
+ * which tells the formats apart when they share a path (e.g. TweetDetail).
  */
-const v2Timeline = (...path: string[]): V2Timeline => ({
-  path,
-  schema: path.reduceRight<Joi.ObjectSchema>(
-    (inner, key) => Joi.object({ [key]: inner.required() }).unknown(true),
-    Joi.object({ instructions: Joi.array().required() }).unknown(true)
-  ),
-})
+const v2InstructionsSchema: Joi.ArraySchema<XApi.V2.Instruction[]> = Joi.array()
+  .items(Joi.object({ __typename: Joi.string().required() }).unknown(true))
+  .required()
 
-const profileTimeline = (timelineKey: string) =>
-  v2Timeline(
-    'data',
-    'user_result_by_screen_name',
-    'result',
-    timelineKey,
-    'timeline'
-  )
+const profileTimeline = (timelineKey: string): TimelinePath => [
+  'data',
+  'user_result_by_screen_name',
+  'result',
+  timelineKey,
+  'timeline',
+]
 
-const v2Timelines: Partial<Record<ResponseType, V2Timeline>> = {
+const v2Timelines: Partial<Record<ResponseType, TimelinePath>> = {
   [ResponseType.UserOriginalsTimeline]: profileTimeline(
     'profile_user_originals_timeline'
   ),
@@ -483,41 +491,42 @@ const v2Timelines: Partial<Record<ResponseType, V2Timeline>> = {
   [ResponseType.UserPhotoTimeline]: profileTimeline(
     'profile_user_photo_timeline'
   ),
-  [ResponseType.SearchByRawQuery]: v2Timeline(
+  [ResponseType.UserArticlesTweets]: profileTimeline(
+    'profile_articles_timeline'
+  ),
+  [ResponseType.SearchByRawQuery]: [
     'data',
     'search_by_raw_query',
     'search_timeline',
-    'timeline'
-  ),
-  [ResponseType.LikesQuery]: v2Timeline(
+    'timeline',
+  ],
+  [ResponseType.LikesQuery]: [
     'data',
     'user_result_by_rest_id',
     'result',
     'favorites_by_time_timeline_v2',
-    'timeline'
-  ),
-  [ResponseType.BookmarkTimeline]: v2Timeline(
-    'data',
-    'bookmark_timeline_v2',
-    'timeline'
-  ),
-  [ResponseType.TweetNotificationsQuery]: v2Timeline(
+    'timeline',
+  ],
+  [ResponseType.BookmarkTimeline]: ['data', 'bookmark_timeline_v2', 'timeline'],
+  [ResponseType.TweetNotificationsQuery]: [
     'data',
     'viewer_v2',
     'user_results',
     'result',
     'tweet_notification_timeline',
-    'timeline'
-  ),
-  [ResponseType.ListTimeline]: v2Timeline(
+    'timeline',
+  ],
+  [ResponseType.ListTimeline]: [
     'data',
     'list_by_rest_id_v2',
     'tweets_timeline',
-    'timeline'
-  ),
+    'timeline',
+  ],
 }
 
-const homeTimelineV2 = v2Timeline('data', 'home_timeline', 'home_timeline_urt')
+const homeTimelineV2 = ['data', 'home_timeline', 'home_timeline_urt']
+
+const tweetDetailV2 = ['data', 'threaded_conversation_with_injections_v2']
 
 const restBodyV2Schema: Joi.ObjectSchema<XApi.V2.TweetResultByRestIdBody> =
   Joi.object({
@@ -542,11 +551,23 @@ const deviceFollowBodySchema: Joi.ObjectSchema<XApi.NotificationDeviceFollowBody
       .unknown(true),
   }).unknown(true)
 
-function validateBody<T>(body: string, schema: Joi.ObjectSchema<T>): Result<T> {
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+/** Validates the node at `path`, which is the whole body by default. */
+function validateBody<T>(
+  body: string,
+  schema: Joi.Schema<T>,
+  path: readonly string[] = []
+): Result<T> {
   const jsonResult = parseJSON(body)
   if (isErrorResult(jsonResult)) return jsonResult
 
-  const { value, error: schemaError } = schema.validate(jsonResult.value)
+  const node = path.reduce<unknown>(
+    (node, key) => (isRecord(node) ? node[key] : undefined),
+    jsonResult.value
+  )
+  const { value, error: schemaError } = schema.validate(node)
   if (schemaError) return toErrorResult(schemaError)
 
   return toSuccessResult(value)
@@ -569,4 +590,24 @@ function parseMediaTweetsV2(tweets: XApi.V2.Tweet[]) {
     .flatMap(withRetweetedTweet)
     .filter(isMediaTweetV2)
     .map(parseTweetV2)
+}
+
+function parseTimelineV2(instructions: XApi.V2.Instruction[]) {
+  return parseMediaTweetsV2(
+    instructions.flatMap(retrieveTweetsFromInstructionV2)
+  )
+}
+
+/** Photo grid: full tweets parse as usual, trimmed MediaGrid items apart. */
+function parsePhotoTimelineV2(instructions: XApi.V2.Instruction[]) {
+  const nodes = instructions.flatMap(tweetNodesFromInstruction)
+  const tweets = nodes.filter(isTweetV2)
+
+  return [
+    ...parseMediaTweetsV2(tweets),
+    ...nodes
+      .filter(node => !isTweetV2(node))
+      .filter(isMediaGridTweet)
+      .map(parseMediaGridTweet),
+  ]
 }

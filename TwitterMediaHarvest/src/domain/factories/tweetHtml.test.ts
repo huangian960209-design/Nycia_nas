@@ -23,7 +23,10 @@ describe('offline tweet HTML', () => {
     ['external URL', '官網 https://example.com', '官網 https://example.com'],
     ['only link', 'https://t.co/AZ3MKjTBuq', '（此推文沒有文字內容）'],
   ])('separates %s from the article', (_name, content, expected) => {
-    const html = tweetHtml(new Tweet({ ...tweet.mapBy(value => value), content }), 'video.mp4')
+    const html = tweetHtml(
+      new Tweet({ ...tweet.mapBy(value => value), content }),
+      'video.mp4'
+    )
     expect(html).toContain(`<article>${expected}</article>`)
     expect(html).toContain('href="https://x.com/author/status/123"')
   })

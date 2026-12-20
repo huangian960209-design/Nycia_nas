@@ -1,5 +1,6 @@
 import { init, setUser } from './local'
 import { metrics } from './localTelemetry'
+
 /* eslint-disable no-console */
 
 it('does not intercept or suppress normal errors in the local build', () => {

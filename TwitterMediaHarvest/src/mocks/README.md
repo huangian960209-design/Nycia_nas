@@ -4,7 +4,7 @@ Test doubles used in unit tests. Each subdirectory mirrors the structure of the 
 
 ## Directory structure
 
-```
+```text
 mocks/
 ├── applicationUseCases/   # Application use case doubles
 ├── caches/                # Cache interface doubles

@@ -7,7 +7,7 @@ import type { DownloadHistory } from '#domain/entities/downloadHistory'
 import type { DomainEventPublisher } from '#domain/eventPublisher'
 import TweetApiFailed from '#domain/events/TweetApiFailed'
 import TweetParsingFailed from '#domain/events/TweetParsingFailed'
-import { tweetHtml } from '#domain/factories/tweetHtml'
+import { tweetHtml, tweetPostHtml } from '#domain/factories/tweetHtml'
 import { tweetToDownloadHistory } from '#domain/factories/tweetToDownloadHistory'
 import { tweetToAvailableTweetMediaFiles } from '#domain/factories/tweetToTweetMediaFiles'
 import { ICache } from '#domain/repositories/cache'
@@ -197,6 +197,34 @@ export class DownloadTweetMedia implements AsyncUseCase<
               filename,
               thumbnail ? filenameSetting.makeFilename(thumbnail) : undefined
             ),
+          }),
+        })
+      }
+      const firstPhoto = files.find(file => !file.isVideo && !file.isThumbnail)
+      if (firstPhoto) {
+        const mediaEntries = files
+          .filter(file => !file.isThumbnail)
+          .map(file => ({
+            filename: filenameSetting.makeFilename(file),
+            serial: file.mapBy(value => value.serial),
+            type: file.isVideo ? ('video' as const) : ('image' as const),
+          }))
+          .sort((a, b) => a.serial - b.serial)
+        const firstPhotoFilename = filenameSetting
+          .makeFilename(firstPhoto)
+          .replace(/\\/g, '/')
+        const slashIndex = firstPhotoFilename.lastIndexOf('/')
+        const dirPrefix =
+          slashIndex >= 0 ? firstPhotoFilename.slice(0, slashIndex + 1) : ''
+        const safeScreenName = tweet.user
+          .mapBy(value => value.screenName)
+          .replace(/[\\/:*?"<>|]/g, '_')
+        commands.push({
+          target: new DownloadTarget({
+            url: firstPhoto.mapBy(value => value.source),
+            filename: `${dirPrefix}${safeScreenName}-${tweet.id}.html`,
+            destination: 'photo',
+            document: tweetPostHtml(tweet, mediaEntries),
           }),
         })
       }

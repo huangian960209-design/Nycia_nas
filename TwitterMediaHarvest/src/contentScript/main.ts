@@ -6,18 +6,15 @@
 import type { Factory } from '#domain/factories/base'
 import { FeatureSettingsRepository } from '#infra/repositories/featureSettings'
 import { LocalExtensionStorageProxy } from '#infra/storageProxy'
-import { sendMessage } from '#libs/webExtMessage'
-import {
-  CaptureResponseMessage,
-  ResponseType,
-} from '#libs/webExtMessage/messages/captureResponse'
 import { RequestTransactionIdMessage } from '#libs/webExtMessage/messages/requestTransactionId'
 import type { FeatureSettings } from '#schema'
 import { isErrorResult } from '#utils/result'
 import {
+  KeyboardMonitor,
   TweetDeckBetaKeyboardMonitor,
   TwitterKeyboardMonitor,
 } from './KeyboardMonitor'
+import './captureResponse'
 import './main.sass'
 import TweetDeckBetaObserver from './observers/TweetDeckBetaObserver'
 import TwitterMediaObserver from './observers/TwitterMediaObserver'
@@ -26,22 +23,11 @@ import type { IHarvestObserver, ObserverOptions } from './observers/types'
 import { isBetaTweetDeck, isTwitter, isX } from './utils/checker'
 import { runtime } from 'webextension-polyfill'
 
-/**
- * Firefox-specific function to clone objects between privileged and unprivileged contexts
- *
- * @platform Firefox
- * @browser Firefox
- * @see {@link https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Sharing_objects_with_page_scripts#cloneinto | Firefox docs}
- */
 declare function cloneInto<T>(
   object: T,
   targetScope: object,
   options?: { cloneFunctions?: boolean; wrapReflectors?: boolean }
 ): T
-
-export const featureSettingsRepo = new FeatureSettingsRepository(
-  new LocalExtensionStorageProxy()
-)
 
 const useObserver = (observerOptions: ObserverOptions): IHarvestObserver => {
   if (isX()) return new XMediaObserver(observerOptions)
@@ -56,138 +42,55 @@ const useKeboardMonitor = () => {
   return new TwitterKeyboardMonitor()
 }
 
-const monitorKeyboardByFlag = (() => {
-  let hasMonitored = false
-  return (flag: boolean) => {
-    if (!flag || hasMonitored) return
-    const kbMonitor = useKeboardMonitor()
-    if (!kbMonitor) return
-    hasMonitored = true
-    window.addEventListener('keyup', e => kbMonitor.handleKeyUp(e))
-    window.addEventListener('keydown', e => kbMonitor.handleKeyDown(e))
-  }
-})()
-
 const featureToObserverOptions: Factory<FeatureSettings, ObserverOptions> = ({
   autoRevealNsfw,
 }) => ({
   autoRevealNsfw: autoRevealNsfw,
 })
 
-featureSettingsRepo.get().then(feature => {
-  monitorKeyboardByFlag(feature.keyboardShortcut)
-  const observer = useObserver(featureToObserverOptions(feature))
-  if (!observer) return
+class ObserverManager {
+  private observer: IHarvestObserver
+  private keyboardMonitor: KeyboardMonitor
+  private hasMonitoredKeyboard: boolean
+  private shouldMonitorKeyboard: boolean
 
-  window.addEventListener(
-    'focus',
-    (() => {
-      let hasFocused = false
-      return () => {
-        monitorKeyboardByFlag(feature.keyboardShortcut)
-        observer.initialize()
-        if (!hasFocused) {
-          observer.observe()
-          hasFocused = true
-        }
-      }
-    })()
-  )
-
-  observer.observe()
-  return feature
-})
-
-type ResponseTypeCriteria = {
-  type: ResponseType
-  endpoint: string
-}
-
-const responseTypeCriterias: ResponseTypeCriteria[] = [
-  { type: ResponseType.TweetDetail, endpoint: 'TweetDetail' },
-  { type: ResponseType.TweetResultByRestId, endpoint: 'TweetResultByRestId' },
-  { type: ResponseType.UserTweets, endpoint: 'UserTweets' },
-  { type: ResponseType.UserMedia, endpoint: 'UserMedia' },
-  { type: ResponseType.HomeTimeline, endpoint: 'HomeTimeline' },
-  { type: ResponseType.HomeLatestTimeline, endpoint: 'HomeLatestTimeline' },
-  { type: ResponseType.UserArticlesTweets, endpoint: 'UserArticlesTweets' },
-  { type: ResponseType.UserTweetsAndReplies, endpoint: 'UserTweetsAndReplies' },
-  { type: ResponseType.UserHighlightsTweets, endpoint: 'UserHighlightsTweets' },
-  { type: ResponseType.Bookmarks, endpoint: 'Bookmarks' },
-  { type: ResponseType.Likes, endpoint: 'Likes' },
-  {
-    type: ResponseType.CommunitiesExploreTimeline,
-    endpoint: 'CommunitiesExploreTimeline',
-  },
-  {
-    type: ResponseType.ListLatestTweetsTimeline,
-    endpoint: 'ListLatestTweetsTimeline',
-  },
-  {
-    type: ResponseType.SearchTimeline,
-    endpoint: 'SearchTimeline',
-  },
-  {
-    type: ResponseType.UserOriginalsTimeline,
-    endpoint: 'UserOriginalsTimeline',
-  },
-  {
-    type: ResponseType.SearchByRawQuery,
-    endpoint: 'SearchByRawQuery',
-  },
-  {
-    type: ResponseType.UserRepliesTimeline,
-    endpoint: 'UserRepliesTimeline',
-  },
-  {
-    type: ResponseType.UserRepostsTimeline,
-    endpoint: 'UserRepostsTimeline',
-  },
-  {
-    type: ResponseType.UserVideoTimeline,
-    endpoint: 'UserVideoTimeline',
-  },
-  { type: ResponseType.UserPhotoTimeline, endpoint: 'UserPhotoTimeline' },
-  { type: ResponseType.LikesQuery, endpoint: 'likesQuery' },
-  { type: ResponseType.BookmarkTimeline, endpoint: 'BookmarkTimeline' },
-  {
-    type: ResponseType.TweetNotificationsQuery,
-    endpoint: 'tweetNotificationsQuery',
-  },
-  { type: ResponseType.ListTimeline, endpoint: 'ListTimeline' },
-  {
-    type: ResponseType.NotificationsDeviceFollow,
-    endpoint: 'device_follow.json',
-  },
-]
-
-const detectResponseTypeByEndpoint = (path: string): ResponseType => {
-  for (const { type, endpoint } of responseTypeCriterias) {
-    if (path.endsWith(endpoint)) return type
+  constructor(feature: FeatureSettings) {
+    this.observer = useObserver(featureToObserverOptions(feature))
+    this.keyboardMonitor = useKeboardMonitor()
+    this.shouldMonitorKeyboard = feature.keyboardShortcut ?? false
+    this.hasMonitoredKeyboard = false
   }
 
-  return ResponseType.Unknown
-}
+  initialize() {
+    this.monitorKeyboard()
+    this.observer.observe()
 
-/* eslint-disable no-console */
-document.addEventListener('mh:media-response', async e => {
-  const { path, body } = e.detail
-  const type = detectResponseTypeByEndpoint(path)
-
-  if (__DEV__) {
-    if (type === ResponseType.Unknown)
-      console.warn(`[MH:ContentScript] Unknown response type for ${path}`)
-    else console.debug(`[MH:ContentScript] Received ${type} response ${path}`)
+    window.addEventListener('focus', () => {
+      this.monitorKeyboard()
+      this.observer.observe()
+    })
   }
 
-  const response = await sendMessage(new CaptureResponseMessage({ type, body }))
-
-  if (__DEV__ && response.status === 'error')
-    console.warn(
-      `[MH:ContentScript] Failed to send ${type} response: ${response.reason}`
+  monitorKeyboard() {
+    if (!this.shouldMonitorKeyboard) return
+    if (this.hasMonitoredKeyboard) return
+    window.addEventListener('keyup', e => this.keyboardMonitor.handleKeyUp(e))
+    window.addEventListener('keydown', e =>
+      this.keyboardMonitor.handleKeyDown(e)
     )
+    this.hasMonitoredKeyboard = true
+  }
+}
+
+// Built here, not imported from `#provider`: that barrel pulls the AWS SDK into
+// the content script bundle.
+const featureSettingsRepo = new FeatureSettingsRepository(
+  new LocalExtensionStorageProxy()
+)
+featureSettingsRepo.get().then(feature => {
+  const observerManager = new ObserverManager(feature)
+  observerManager.initialize()
 })
-/* eslint-enable no-console */
 
 runtime.onMessage.addListener((message, _sender, sendResponse) => {
   const messageResult = RequestTransactionIdMessage.validate(message)
@@ -222,12 +125,6 @@ runtime.onMessage.addListener((message, _sender, sendResponse) => {
   return true
 })
 
-/**
- * Creates a shared object that can be accessed by page scripts
- *
- * @see {@link https://stackoverflow.com/questions/18744224/triggering-a-custom-event-with-attributes-from-a-firefox-extension | Stackoverflow thread}
- * @see {@link https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Sharing_objects_with_page_scripts#cloneinto | Firefox docs}
- */
 function makePageScriptSharedObject<T>(
   object: T,
   options?: Parameters<typeof cloneInto<T>>[2]

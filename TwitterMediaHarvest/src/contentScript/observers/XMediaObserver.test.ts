@@ -13,6 +13,7 @@ jest.mock('../utils/checker', () => ({
 const flush = () => new Promise(resolve => setTimeout(resolve, 0))
 
 it('should check an article again when its video mounts later', async () => {
+  jest.mocked(makeHarvester).mockClear()
   document.body.innerHTML = `
   <main>
     <section><div id="urt:videos"><ul>
@@ -24,9 +25,7 @@ it('should check an article again when its video mounts later', async () => {
   </main>
   `
   const observer = new XMediaObserver()
-  observer.observeRoot()
-  // Mark the stream as observed so only the touched article is handled.
-  observer.observeStream()
+  observer.observeContentSection()
   await flush()
   expect(makeHarvester).not.toHaveBeenCalled()
 
@@ -44,7 +43,7 @@ it('should handle every article in a thread item', async () => {
   </main>
   `
   const observer = new XMediaObserver()
-  observer.observeStream()
+  observer.observeContentSection()
 
   const item = document.createElement('li')
   item.innerHTML = [1, 2]
@@ -78,7 +77,7 @@ const mountViewerPortal = (content: string) => {
 it('should handle the media viewer bar when its thread is collapsed', async () => {
   jest.mocked(makeHarvester).mockClear()
   document.body.innerHTML = ''
-  new XMediaObserver().observeModal()
+  new XMediaObserver().observePortal()
 
   mountViewerPortal(viewerBar)
   await new Promise(resolve => setTimeout(resolve, 50))
@@ -91,7 +90,7 @@ it('should handle the media viewer bar when its thread is collapsed', async () =
 it('should handle the media viewer when its thread mounts after the portal', async () => {
   jest.mocked(makeHarvester).mockClear()
   document.body.innerHTML = ''
-  new XMediaObserver().observeModal()
+  new XMediaObserver().observePortal()
 
   // The viewer portal mounts first; the conversation loads later.
   const portal = mountViewerPortal(viewerBar)

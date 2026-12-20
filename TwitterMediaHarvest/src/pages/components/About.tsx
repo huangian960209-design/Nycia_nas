@@ -151,7 +151,15 @@ type AboutProps = {
 
 const About = ({ clientRepo, cleanCache }: AboutProps) => {
   return (
-    <Stack p={'1.5rem'} spacing={10}>
+    <Stack
+      p={6}
+      spacing={6}
+      bg="nyxia.surface"
+      border="1px solid"
+      borderColor="nyxia.border"
+      borderRadius="xl"
+      backdropFilter="blur(14px)"
+    >
       <ExtensionInformation clientRepo={clientRepo} />
       <Actions cleanCache={cleanCache} />
       <Links />

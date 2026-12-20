@@ -42,7 +42,8 @@ runs:
       shell: bash
       env:
         GIT_USERNAME: '${{ steps.app-token.outputs.app-slug }}[bot]'
-        GIT_EMAIL: '${{ steps.get-user-id.outputs.user-id }}+${{ steps.app-token.outputs.app-slug }}[bot]@users.noreply.github.com'
+        GIT_EMAIL: >-
+          ${{ steps.get-user-id.outputs.user-id }}+${{ steps.app-token.outputs.app-slug }}[bot]@users.noreply.github.com
       run: |
         echo "user_name=$GIT_USERNAME" >> "$GITHUB_OUTPUT"
         echo "user_email=$GIT_EMAIL" >> "$GITHUB_OUTPUT"

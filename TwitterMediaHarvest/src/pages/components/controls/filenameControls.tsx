@@ -18,16 +18,24 @@ type PatternTokenProps = {
 export const PatternToken = memo(
   ({ tokenName, isOn, handleChange, testId }: PatternTokenProps) => (
     <Box
-      pl={'1em'}
-      pr={'1em'}
-      fontSize={'1em'}
+      px={3}
+      py={1}
+      fontSize={'sm'}
       fontWeight={'medium'}
-      color={'gray.900'}
+      color={isOn ? '#4ecdc4' : '#e4e4e7'}
       borderRadius={'full'}
-      bg={isOn ? 'token.active' : 'white'}
+      bg={isOn ? 'rgba(78, 205, 196, 0.18)' : 'rgba(255, 255, 255, 0.06)'}
+      border="1px solid"
+      borderColor={
+        isOn ? 'rgba(78, 205, 196, 0.45)' : 'rgba(255, 255, 255, 0.1)'
+      }
       cursor="pointer"
       onClick={() => handleChange(!isOn)}
       userSelect={'none'}
+      transition="all 180ms ease"
+      _hover={{
+        bg: isOn ? 'rgba(78, 205, 196, 0.28)' : 'rgba(255, 255, 255, 0.12)',
+      }}
       data-testid={testId}
     >
       {tokenName}
@@ -60,11 +68,14 @@ export const SortablePatternToken = memo(
         {...attributes}
         size="md"
         transition={transition}
-        fontSize="1em"
+        fontSize="sm"
         fontWeight="medium"
         borderRadius="full"
-        color="gray.900"
-        bg="white"
+        color="#f4f4f5"
+        bg="rgba(240, 138, 116, 0.18)"
+        border="1px solid rgba(240, 138, 116, 0.4)"
+        px={3}
+        py={1}
         userSelect="none"
         transform={
           transform
@@ -78,13 +89,14 @@ export const SortablePatternToken = memo(
       >
         <HStack spacing={2} {...listeners}>
           <DragHandleIcon
-            boxSize={3}
-            color={'gray.600'}
+            boxSize={2.5}
+            color={'#f08a74'}
             data-testid={testId + '-handle'}
           />
           <>{name}</>
         </HStack>
         <TagCloseButton
+          color="#f4f4f5"
           onClick={handleRemove}
           data-testid={testId + '-close'}
         />

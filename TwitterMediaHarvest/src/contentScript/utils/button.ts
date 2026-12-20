@@ -41,7 +41,7 @@ const isDownloadingButton = (button: ButtonElement) =>
 const responseStatusToButtonStatus = (respStatus: 'ok' | 'error') =>
   respStatus === 'ok' ? ButtonStatus.Success : ButtonStatus.Error
 
-const buttonClickHandler = (e: MouseEvent) => {
+const buttonClickHandler = async (e: MouseEvent) => {
   e.stopImmediatePropagation()
   const target = e.target
   if (!(target instanceof Element)) return
@@ -58,25 +58,26 @@ const buttonClickHandler = (e: MouseEvent) => {
     return setButtonStatus(ButtonStatus.Error)(button)
   }
   const message = new DownloadTweetMediaMessage(value.mapBy(props => props))
-  sendMessage(message)
-    .then(resp => {
-      if (resp.status === 'error')
-        button.title = resp.reason.includes('Extension context invalidated')
-          ? '擴充功能已更新，請重新整理 X 頁面後再試。'
-          : '無法啟動下載，請重試。'
-      else button.removeAttribute('title')
-      return setButtonStatus(responseStatusToButtonStatus(resp.status))(button)
-    })
-    .catch(error => {
-      // A reloaded extension invalidates content scripts that are still
-      // attached to an open X tab. Never leave their buttons spinning.
-      // eslint-disable-next-line no-console
-      console.error(error)
-      button.title = String(error).includes('Extension context invalidated')
+  try {
+    const resp = await sendMessage(message)
+    if (resp?.status !== 'ok')
+      button.title = resp?.reason?.includes('Extension context invalidated')
         ? '擴充功能已更新，請重新整理 X 頁面後再試。'
         : '無法啟動下載，請重試。'
-      setButtonStatus(ButtonStatus.Error)(button)
-    })
+    else button.removeAttribute('title')
+    return setButtonStatus(
+      responseStatusToButtonStatus(resp?.status === 'ok' ? 'ok' : 'error')
+    )(button)
+  } catch (error) {
+    // A reloaded extension invalidates content scripts that are still
+    // attached to an open X tab. Never leave their buttons spinning.
+    // eslint-disable-next-line no-console
+    console.error(error)
+    button.title = String(error).includes('Extension context invalidated')
+      ? '擴充功能已更新，請重新整理 X 頁面後再試。'
+      : '無法啟動下載，請重試。'
+    return setButtonStatus(ButtonStatus.Error)(button)
+  }
 }
 
 export const makeButtonListener = <T extends ButtonElement>(button: T): T => {

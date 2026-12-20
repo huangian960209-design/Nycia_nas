@@ -7,7 +7,43 @@ import os
 import sys
 import tempfile
 import time
+from contextlib import contextmanager
 from pathlib import Path
+
+
+class RunnerControl:
+    """Cooperative stop signals. Only a hard cancellation discards work in flight."""
+
+    def __init__(self, work, progress):
+        self.cancel_only = (work / "cancel").exists
+        self.pause_requested = (work / "pause").exists
+        self.progress = progress
+        self._defer_pause = False
+        self._next_review_update = 0
+
+    def __call__(self):
+        return self.cancel_only() or (not self._defer_pause and self.pause_requested())
+
+    @contextmanager
+    def native_window(self):
+        if self():
+            raise InterruptedError("字幕辨識已停止")
+        self._defer_pause = True
+        try:
+            yield
+        finally:
+            self._defer_pause = False
+
+    def checkpoint(self):
+        # Let the existing native wait loop terminate and reap the child.
+        if self.pause_requested():
+            self._defer_pause = False
+
+    def refining(self):
+        now = time.monotonic()
+        if now >= self._next_review_update:
+            self._next_review_update = now + 1
+            self.progress("refine", None)
 
 
 def native_data_path(path):
@@ -242,8 +278,7 @@ def main():
                 required=False,
             )
 
-    def cancelled():
-        return (work / "cancel").exists()
+    cancelled = RunnerControl(work, progress)
 
     if args.prepare_model:
         catalog = importlib.import_module("nassav.subtitles.catalog")
@@ -254,6 +289,13 @@ def main():
     from nassav.subtitles import multilingual, multilingual_asr, translation
 
     multilingual.install_tracks(engine)
+    artifact_data = Path(args.data)
+    if (work / "stage-output").is_file():
+        from nassav.subtitles.staging import redirect_outputs
+
+        artifact_data = work / "artifacts"
+        redirect_outputs(engine, args.video, work / "staged")
+    args.artifact_data = artifact_data
     glossary_file = work / "glossary.json"
     glossary = translation.validate_glossary(
         json.loads(glossary_file.read_text(encoding="utf-8"))
@@ -287,6 +329,7 @@ def main():
         else args.asr_backend,
         args.cuda_runtime,
         lifecycle=args.model_lifecycle,
+        progress=progress,
     )
     backend.install(engine)
     diagnostics = importlib.import_module("nassav.subtitles.diagnostics")
@@ -298,13 +341,13 @@ def main():
 
     atexit.register(save_diagnostics)
     recovery = importlib.import_module("nassav.subtitles.recognition_recovery")
-    recovery.install_whisper_batch_recovery(engine, Path(args.data))
+    recovery.install_whisper_batch_recovery(engine, Path(args.data), control=cancelled)
     video = str(native_data_path(Path(args.video).parent) / Path(args.video).name)
     pipeline_module = importlib.import_module("nassav.subtitles.pipeline")
     pipeline = pipeline_module.TimingPipeline(
         engine,
         video,
-        Path(args.data),
+        artifact_data,
         json.loads(args.segmentation),
         args.operation,
         progress,
@@ -314,11 +357,11 @@ def main():
         entities = importlib.import_module("nassav.subtitles.entities")
         try:
             result = entities.recognize_entities(
-                engine, video, Path(args.data), progress, cancelled, backend=backend
+                engine, video, artifact_data, progress, cancelled, backend=backend
             )
         except ValueError as exc:
             result = {"error": str(exc)}
-        atomic_json(work / "result.json", result)
+        atomic_json(work / "result.json", {**result, "asr": backend.report()})
         return
     if args.operation in postprocess.POSTPROCESS:
         try:
@@ -350,7 +393,7 @@ def main():
         if Path(initial_paths[language]).is_file()
     }
     revision = (
-        postprocess.capture_revision(engine, video, Path(args.data), snapshot_languages)
+        postprocess.capture_revision(engine, video, artifact_data, snapshot_languages)
         if args.operation in ("retranslate", "regenerate")
         else None
     )
@@ -369,7 +412,7 @@ def main():
             progress_callback=lambda stage, percent: (
                 progress(stage, percent) if stage != "done" else None
             ),
-            cancel_check=lambda: (work / "cancel").exists(),
+            cancel_check=cancelled,
         )
     )
     if source_result is not None and source_result.no_speech:
@@ -388,6 +431,7 @@ def main():
     pipeline.records = source_records
     if args.operation != "retranslate":
         pipeline.segment()
+    pipeline.check_cancel()
     if args.translation in ("hy-mt3", "hy-mt3-7b") and args.mode != "ja":
         translation = importlib.import_module("nassav.subtitles.translation")
         translation.install_translation(
@@ -417,6 +461,7 @@ def main():
     )
     timing = {}
     for output_mode in modes:
+        pipeline.check_cancel()
         result = engine.generate_subtitles(
             video,
             output_mode,
@@ -432,6 +477,8 @@ def main():
     backend.finish_translation()
     from nassav.subtitles.presentation import finish_cues
 
+    pipeline.check_cancel()
+    progress("validating", None)
     for language in timing["tracks"]:
         if not pipeline_module.owned(engine, video, language):
             continue
@@ -460,7 +507,8 @@ def main():
             engine._atomic_write_text(
                 str(pipeline.cache_path), json.dumps(cache, ensure_ascii=False)
             )
-    postprocess.save_revision(engine, video, Path(args.data), revision)
+    pipeline.check_cancel()
+    postprocess.save_revision(engine, video, artifact_data, revision)
     manifest_path = engine._subtitle_provenance_path(video)
     manifest = engine._load_subtitle_provenance(manifest_path)
     manifest["nassav_translation_settings"] = {

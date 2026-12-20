@@ -356,6 +356,8 @@ def test_engine_process_boundary(settings, tmp_path, cancel):
     [
         ("Speech recognition runtime returned invalid timing", "時間戳"),
         ("TranslationRepeatLimitError: repeated tokens", "翻譯模型重複輸出"),
+        ("TranslationResponseError: bad response", "翻譯回應無效"),
+        ("GpuBudgetError: private diagnostics", "顯存"),
     ],
 )
 def test_invalid_timing_process_error_is_reported_without_private_log(

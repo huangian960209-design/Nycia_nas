@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 from abc import ABC, abstractmethod
+from contextlib import ExitStack
 from functools import lru_cache
 from pathlib import Path
 
@@ -122,6 +123,8 @@ class UAVEngine(SubtitleEngine):
         languages=None,
         source_language="ja",
         glossary=None,
+        workspace=None,
+        pause_requested=None,
     ):
         self.translation = translation
         self.context = context
@@ -134,6 +137,9 @@ class UAVEngine(SubtitleEngine):
         self.source_language = source_language
         self.glossary = glossary or {}
         self.live_report = {}
+        self.workspace = workspace
+        self.pause_requested = pause_requested
+        self.publish = None
 
     def available(self) -> bool:
         executable = configuration()["python"]
@@ -156,10 +162,16 @@ class UAVEngine(SubtitleEngine):
         scratch = Path(getattr(settings, "SUBTITLE_WORK_DIR", video.parent))
         scratch.mkdir(parents=True, exist_ok=True)
         # Scratch files live on the video's volume, matching the upstream pipeline.
-        with tempfile.TemporaryDirectory(
-            prefix=".nassav-subtitle-", dir=scratch
-        ) as folder:
+        with ExitStack() as local:
+            # A managed job retains its private outputs until the DB commit gate.
+            folder = (self.workspace or local).enter_context(
+                tempfile.TemporaryDirectory(prefix=".nassav-subtitle-", dir=scratch)
+            )
             work = Path(folder)
+            if self.workspace is not None and not self.prepare_model:
+                from .staging import prepare_publication
+
+                self.publish = prepare_publication(video, config["data"], work)
             (work / "glossary.json").write_text(
                 json.dumps(self.glossary), encoding="utf-8"
             )
@@ -214,9 +226,22 @@ class UAVEngine(SubtitleEngine):
                 )
                 started = time.monotonic()
                 cancel_started = None
+                pause_started = None
                 try:
+                    if sys.platform == "win32" and process.poll() is None:
+                        from .model_runtime import OwnedJob
+
+                        # A worker crash must not leave a Runner holding the GPU lease.
+                        local.callback(OwnedJob(process).close)
                     while process.poll() is None:
                         cancel = cancelled()
+                        if cancel and self.pause_requested and self.pause_requested():
+                            if pause_started is None:
+                                (work / "pause").touch()
+                                pause_started = time.monotonic()
+                            # Let the in-flight window or HTTP stage commit first.
+                            # A stalled process can only lose uncommitted work.
+                            cancel = time.monotonic() - pause_started > 180
                         if cancel and cancel_started is None:
                             (work / "cancel").touch()
                             cancel_started = time.monotonic()
@@ -239,7 +264,11 @@ class UAVEngine(SubtitleEngine):
                             state.get("stage", "processing"), state.get("progress")
                         )
                         time.sleep(1)
-                    if cancel_started is not None or cancelled():
+                    if (
+                        pause_started is not None
+                        or cancel_started is not None
+                        or cancelled()
+                    ):
                         raise SubtitleCancelled()
                     if process.returncode:
                         # The private engine log may contain file paths. Do not return it via API.
@@ -262,6 +291,11 @@ class UAVEngine(SubtitleEngine):
                                 "error": "語音辨識回傳無效時間戳，無法安全產生字幕。已保留通過驗證的片段快取，可重試此任務；持續失敗時請提供錯誤時間區間進行局部檢查。",
                                 **failure_asr_report(work),
                             }
+                        if "GpuBudgetError:" in detail:
+                            return {
+                                "error": "GPU 可用顯存不足或無法確認模型配置，請檢查顯存與本機服務後重試。已保留完成的階段。",
+                                **failure_asr_report(work),
+                            }
                         if (
                             "CUDA ASR failed:" in detail
                             or "Verified CUDA runtime unavailable:" in detail
@@ -274,6 +308,11 @@ class UAVEngine(SubtitleEngine):
                         if "TranslationRepeatLimitError:" in detail:
                             return {
                                 "error": "本機翻譯模型重複輸出，單段補救仍未成功；已保留完成的翻譯階段，可重試此任務",
+                                **receipt,
+                            }
+                        if "TranslationResponseError:" in detail:
+                            return {
+                                "error": "本機翻譯回應無效或未完成；未採用部分輸出，已保留完成的翻譯階段",
                                 **receipt,
                             }
                         if receipt:

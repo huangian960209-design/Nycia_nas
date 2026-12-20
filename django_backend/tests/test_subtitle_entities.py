@@ -14,6 +14,39 @@ def test_candidates_are_evidence_backed_and_not_titles_or_places():
     assert result == ["田中", "美咲"]
 
 
+def test_cancelled_during_entity_session_close_does_not_save_lexicon(
+    tmp_path, monkeypatch
+):
+    from types import SimpleNamespace
+    from nassav.subtitles import translation
+    from nassav.subtitles.entities import recognize_entities
+
+    source = tmp_path / "video.ja.srt"
+    source.write_text("source", encoding="utf-8")
+    engine = SimpleNamespace(
+        SubtitleCancelled=InterruptedError,
+        subtitle_paths=lambda video: {"ja": str(source)},
+        parse_srt=lambda text: [
+            SimpleNamespace(timing="00:00:01,000 --> 00:00:03,000", text="こんにちは。")
+        ],
+    )
+    closed = []
+    provider = SimpleNamespace(
+        session=SimpleNamespace(close=lambda: closed.append(True)),
+        request=lambda *args: "[]",
+    )
+    monkeypatch.setattr(translation, "model_identity", lambda *_: "known")
+    monkeypatch.setattr(
+        translation, "OllamaTranslationProvider", lambda *a, **kw: provider
+    )
+    before = load_entities("video", tmp_path)
+    with pytest.raises(InterruptedError):
+        recognize_entities(
+            engine, "video", tmp_path, lambda *_: None, lambda: bool(closed)
+        )
+    assert closed and load_entities("video", tmp_path) == before
+
+
 def test_lexicon_stable_ids_colors_aliases_and_revision(tmp_path):
     chars = [
         {

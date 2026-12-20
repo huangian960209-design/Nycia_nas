@@ -80,6 +80,7 @@ def identity():
             "recognition_recovery.py",
             "checkpoints.py",
             "asr_backend.py",
+            "gpu_budget.py",
             "model_runtime.py",
             "runner.py",
             "translation.py",

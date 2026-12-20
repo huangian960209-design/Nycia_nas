@@ -60,14 +60,14 @@ def test_repeating_recovery_is_bounded_and_does_not_cache_partial_output(tmp_pat
     item = provider(tmp_path)
     calls = []
 
-    def request(prompt, check):
+    def request(prompt, check, **kwargs):
         calls.append(prompt)
         raise TranslationRepeatLimitError()
 
     item.request = request
     with pytest.raises(TranslationRepeatLimitError):
         run(item)
-    assert len(calls) == 2
+    assert len(calls) == 3
     import json
 
     diagnostic = list((tmp_path / "translation-errors").glob("*.json"))
@@ -78,7 +78,7 @@ def test_repeating_recovery_is_bounded_and_does_not_cache_partial_output(tmp_pat
 
 
 @pytest.mark.parametrize("text", ["あ" * 161, "あ" * 10 + "言葉"])
-def test_only_pure_sustained_vocalization_is_compact_in_recovery(tmp_path, text):
+def test_all_source_text_is_preserved_in_recovery(tmp_path, text):
     item = provider(tmp_path)
     prompt = "[Source Text]\n" + text
     calls = []
@@ -88,11 +88,7 @@ def test_only_pure_sustained_vocalization_is_compact_in_recovery(tmp_path, text)
         if len(calls) == 1:
             assert value == prompt
             raise TranslationRepeatLimitError()
-        if text == "あ" * 161:
-            assert value.endswith("\nあー")
-            assert text not in value
-        else:
-            assert value.endswith("\n" + text)
+        assert value.endswith("\n" + text)
         return "Ah"
 
     item.request = request
@@ -187,6 +183,8 @@ def test_stream_repeat_error_does_not_accept_received_tokens(tmp_path):
     from types import SimpleNamespace
 
     class Response:
+        status_code = 200
+
         def __enter__(self):
             return self
 
@@ -250,8 +248,8 @@ def test_exit_after_review_commit_before_final_publish_resumes_without_inference
     item.request = lambda prompt, check: "完整譯文"
     stage = item.stage_result
 
-    def exit_after_commit(phase, *args):
-        result = stage(phase, *args)
+    def exit_after_commit(phase, *args, **kwargs):
+        result = stage(phase, *args, **kwargs)
         if phase == "refine":
             raise SystemExit(91)
         return result

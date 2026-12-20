@@ -5,7 +5,7 @@ from nassav.models import AVResource, XVideo
 from nassav.subtitles.engine import UAVEngine
 from nassav.subtitles.files import media_path, tracks
 from nassav.subtitles.languages import ASR_LANGUAGES, MODES, SOURCES
-from nassav.subtitles.service import enqueue
+from nassav.subtitles.service import JobConflict, enqueue
 
 
 class Command(BaseCommand):
@@ -53,13 +53,17 @@ class Command(BaseCommand):
                 if wanted <= {track["language"] for track in tracks(video)}:
                     continue
                 if options["enqueue"]:
-                    enqueue(
-                        target,
-                        options["mode"],
-                        options["quality"],
-                        options["translation"],
-                        source_language=options["source_language"],
-                    )
+                    try:
+                        enqueue(
+                            target,
+                            options["mode"],
+                            options["quality"],
+                            options["translation"],
+                            source_language=options["source_language"],
+                        )
+                    except JobConflict:
+                        # Keep paused jobs intact and continue with the library.
+                        continue
                 self.stdout.write(target)
                 count += 1
                 if count >= options["limit"]:

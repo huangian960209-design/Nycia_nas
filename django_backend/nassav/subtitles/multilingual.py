@@ -177,6 +177,7 @@ def segment(records, settings):
 def run(pipeline, backend, args, work, glossary):
     engine, video = pipeline.engine, pipeline.video
     data, progress, cancelled = Path(args.data), pipeline.progress, pipeline.cancelled
+    artifact_data = getattr(args, "artifact_data", data)
     targets = outputs(args.mode, json.loads(args.languages))
     validate_request(
         args.source_language, args.quality, targets, args.translation, args.operation
@@ -248,6 +249,7 @@ def run(pipeline, backend, args, work, glossary):
         cues = segment(records, pipeline.settings)
     report = validator.validate(cues, duration=cache["duration"], source=records)
     progress("segmentation", 100)
+    pipeline.check_cancel()
     source_text = postprocess.render(engine, cues)
     suspicious = suspicious_indices(engine.parse_srt(source_text))
     settings = {
@@ -295,17 +297,13 @@ def run(pipeline, backend, args, work, glossary):
                 raise ValueError(
                     "偵測到需要翻譯的語音，請準備所選的本機 Hy-MT3 模型後重試"
                 ) from exc
-            session = backend.ollama_session(
-                model, provider.identity, cancelled, phase="translation"
-            )
+            session = backend.translation_session(provider, cancelled)
     rendered = {}
     reports = {}
     if args.operation != "retranslate":
         rendered[SOURCE] = source_text
         reports[SOURCE] = report
-    with session as endpoint:
-        if endpoint and isinstance(provider, translation.OllamaTranslationProvider):
-            provider.endpoint = endpoint
+    with session:
         for target in targets:
             pipeline.check_cancel()
             translated = translation.render_cues(
@@ -314,7 +312,8 @@ def run(pipeline, backend, args, work, glossary):
             finished = finish_cues(translated, pipeline.settings, punctuation=False)
             reports[target] = validator.validate(finished, duration=cache["duration"])
             rendered[target] = postprocess.render(engine, finished)
-    progress("timing_validation", 0)
+    pipeline.check_cancel()
+    progress("validating", None)
     source_times = [c.timing for c in engine.parse_srt(source_text)]
     for text in rendered.values():
         parsed = engine.parse_srt(text)
@@ -330,7 +329,7 @@ def run(pipeline, backend, args, work, glossary):
     ):
         raise ValueError("影片或字幕已在處理中變更，請重新整理")
     revision = (
-        postprocess.capture_revision(engine, video, data, list(rendered))
+        postprocess.capture_revision(engine, video, artifact_data, list(rendered))
         if args.operation in ("regenerate", "retranslate")
         else None
     )
@@ -378,7 +377,7 @@ def run(pipeline, backend, args, work, glossary):
             str(pipeline.cache_path),
             json.dumps(cache, ensure_ascii=False, allow_nan=False),
         )
-    postprocess.save_revision(engine, video, data, revision)
+    postprocess.save_revision(engine, video, artifact_data, revision)
     progress("saving", 100)
     return {
         "no_speech": False,

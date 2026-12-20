@@ -9,6 +9,8 @@ from django.utils import timezone
 class SubtitleJob(models.Model):
     target = models.CharField(max_length=200, primary_key=True)
     attempt = models.UUIDField(default=uuid.uuid4)
+    resumed_from = models.UUIDField(null=True, editable=False)
+    priority = models.CharField(max_length=12, default="normal")
     state = models.CharField(max_length=16, default="queued", db_index=True)
     mode = models.CharField(max_length=8, default="all")
     source_language = models.CharField(max_length=8, default="ja")

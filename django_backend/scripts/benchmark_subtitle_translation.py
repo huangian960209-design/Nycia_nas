@@ -273,7 +273,7 @@ def main():
                                 )
                                 if hasattr(provider, "stage_result"):
                                     provider.stage_result = (
-                                        lambda phase, prompt, text, neighbors, target, cancelled: (
+                                        lambda phase, prompt, text, neighbors, target, cancelled, *args, **kwargs: (
                                             provider.request(prompt, cancelled)
                                         )
                                     )

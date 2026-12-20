@@ -55,6 +55,18 @@ REPEAT_RECOVERY_PROMPT = (
 )
 
 
+STRUCTURED_TRANSLATION = {
+    "type": "object",
+    "properties": {"translation": {"type": "string"}},
+    "required": ["translation"],
+    "additionalProperties": False,
+}
+
+
+class TranslationResponseError(ValueError):
+    """An incomplete or invalid model response must never become a subtitle."""
+
+
 class TranslationRepeatLimitError(ValueError):
     """The model explicitly aborted a repeating token stream; never accept it."""
 
@@ -160,6 +172,8 @@ class OllamaTranslationProvider(TranslationProvider):
         self.model = model
         self.refine = refine
         self.endpoint = endpoint
+        self.before_inference = None
+        self.verify_allocation = None
         self.identity = identity or model_identity(model)
         self.asr_signature = asr_signature
         self.session = session or requests.Session()
@@ -233,9 +247,17 @@ class OllamaTranslationProvider(TranslationProvider):
         return None
 
     def stage_result(
-        self, phase, prompt, text, neighbors, target, cancelled, source="ja"
+        self,
+        phase,
+        prompt,
+        text,
+        neighbors,
+        target,
+        cancelled,
+        source="ja",
+        *,
+        draft=None,
     ):
-        # Same database/table; namespaced identities leave legacy final rows readable.
         prompts = [prompt, prompt + REPEAT_RECOVERY_PROMPT]
         if (
             source == "ja"
@@ -255,58 +277,158 @@ class OllamaTranslationProvider(TranslationProvider):
         # Old recovery prompts remain readable, but new recovery uses a focused
         # target-language instruction, not another suffix on the failed prompt.
         prompts.append(
-            self._repeat_prompt(phase, prompt, text, neighbors, target, source)
+            self._legacy_repeat_prompt(phase, prompt, text, neighbors, target, source)
         )
-        keys = [
-            phase
-            + "-v1:"
-            + hashlib.sha256(
-                json.dumps(
-                    [
-                        self.cache_key(text, neighbors, source, target),
-                        INFERENCE_OPTIONS,
-                        value,
-                    ],
-                    ensure_ascii=False,
-                ).encode()
-            ).hexdigest()
-            for value in prompts
+        focused = self._repeat_prompt(
+            phase, prompt, text, neighbors, target, source, draft=draft
+        )
+        structured = (
+            focused
+            + "\nReturn only a JSON object matching this schema: "
+            + json.dumps(STRUCTURED_TRANSLATION)
+        )
+        attempts = [
+            (prompt, None),
+            (focused, None),
+            (structured, STRUCTURED_TRANSLATION),
         ]
-        with self.cache() as cache:
-            for index, key in enumerate(keys):
-                result = self.cached_text(cache, key)
-                if result is not None:
-                    if cancelled():
-                        raise InterruptedError("字幕翻譯已取消")
-                    self.stats[phase + "_hits"] += 1
-                    self.stats["repeat_recovery_hits"] += int(index > 0)
-                    return result
-        key = keys[0]
-        try:
-            result = checked_translation(self.request(prompt, cancelled))
-        except TranslationRepeatLimitError:
+
+        def stage_key(value, output_format):
+            identity = [
+                self.cache_key(text, neighbors, source, target),
+                INFERENCE_OPTIONS,
+                value,
+            ]
+            if output_format is not None:
+                identity.append(output_format)
+            version = "-v2:" if output_format is not None else "-v1:"
+            return (
+                phase
+                + version
+                + hashlib.sha256(
+                    json.dumps(identity, ensure_ascii=False).encode()
+                ).hexdigest()
+            )
+
+        candidates = [(value, None) for value in prompts] + attempts[1:]
+
+        def cached_stage():
+            with self.cache() as cache:
+                for value, output_format in candidates:
+                    result = self.cached_text(cache, stage_key(value, output_format))
+                    if result is not None:
+                        if cancelled():
+                            raise InterruptedError("字幕翻譯已取消")
+                        self.stats[phase + "_hits"] += 1
+                        self.stats["repeat_recovery_hits"] += int(value != prompt)
+                        return result
+            return None
+
+        result = cached_stage()
+        if result is None and self.before_inference is not None:
             if cancelled():
                 raise InterruptedError("字幕翻譯已取消")
-            self.stats["repeat_retries"] += 1
-            # A different prompt has a distinct stage identity. The aborted
-            # stream is discarded, and an interrupted review can reuse this draft.
+            result = self.before_inference(cached_stage)
+        if result is not None:
+            return result
+        # A pause can arrive during GPU admission. Do not start another stream
+        # after a safe point, but finish a stream that has already started.
+        cancel_stream = getattr(cancelled, "cancel_only", cancelled)
+        history = []
+        for index, (value, output_format) in enumerate(attempts):
+            if (index or cancel_stream is not cancelled) and cancelled():
+                raise InterruptedError("字幕翻譯已停止")
+            if phase == "refine" and not index and hasattr(cancelled, "refining"):
+                cancelled.refining()
+            if index:
+                self.stats["repeat_retries"] += 1
+            key = stage_key(value, output_format)
+            history.append(
+                {"key": key, "structured": output_format is not None, "prompt": value}
+            )
             try:
-                result = checked_translation(self.request(prompts[-1], cancelled))
+                result = checked_translation(
+                    self.request(value, cancel_stream, output_format=output_format)
+                    if output_format is not None
+                    else self.request(value, cancel_stream)
+                )
             except TranslationRepeatLimitError:
+                if index < len(attempts) - 1:
+                    continue
                 self._record_repeat_failure(
-                    phase, text, neighbors, target, prompts[0], prompts[-1], keys[-1]
+                    phase, text, neighbors, target, prompt, value, key, attempts=history
                 )
                 raise
-            key = keys[-1]
-        self.stats[phase + "_requests"] += 1
-        with self.cache() as cache:
-            cache.execute(
-                "INSERT OR REPLACE INTO translations VALUES (?, ?)", (key, result)
-            )
-            cache.commit()
-        return result
+            except TranslationResponseError as exc:
+                if index:
+                    self._record_repeat_failure(
+                        phase,
+                        text,
+                        neighbors,
+                        target,
+                        prompt,
+                        value,
+                        key,
+                        attempts=history,
+                        error=str(exc),
+                    )
+                raise
+            self.stats[phase + "_requests"] += 1
+            with self.cache() as cache:
+                cache.execute(
+                    "INSERT OR REPLACE INTO translations VALUES (?, ?)", (key, result)
+                )
+                cache.commit()
+            if cancel_stream is not cancelled and cancelled():
+                raise InterruptedError("字幕翻譯已停止")
+            return result
+        raise AssertionError("Translation recovery exhausted without a result")
 
-    def _repeat_prompt(self, phase, prompt, text, neighbors, target, source):
+    def _repeat_prompt(
+        self, phase, prompt, text, neighbors, target, source="ja", *, draft=None
+    ):
+        # Every new attempt uses the exact source, independently of its contents.
+        if phase == "refine" and draft is None:
+            # Compatibility for callers predating explicit draft dependencies.
+            draft = (
+                prompt.partition("[Draft]\n")[2].rsplit("\n[Source Text]\n", 1)[0]
+                or prompt
+            )
+        sources = {
+            "ja": "Japanese",
+            "en": "English",
+            "zh": "Mandarin Chinese",
+            "yue": "Cantonese",
+            "und": "original",
+        }
+        targets = {
+            "ja": "Japanese",
+            "en": "English",
+            "zh-TW": "Traditional Chinese (Taiwan)",
+            "zh-CN": "Simplified Chinese",
+        }
+        if target == "zh-TW" and source == "ja":
+            instruction = "將日文字幕忠實翻譯成繁體中文。只輸出一份完整譯文，不加說明，不反覆重述。"
+            context = "\n背景僅供理解，不得翻譯背景或添加情節：\n"
+            review = "\n檢查並修正此初稿（保留忠實內容）：\n"
+            label = "\n只翻譯以下日文：\n"
+        else:
+            instruction = f"Translate this {sources[source]} subtitle faithfully into {targets[target]}. Output one complete translation only, without explanations or repeated restatements."
+            context = (
+                "\nContext for understanding only; do not translate it or add events:\n"
+            )
+            review = "\nCheck and correct this draft, retaining faithful content:\n"
+            label = f"\nTranslate only this {sources[source]} source:\n"
+        return (
+            instruction
+            + context
+            + "\n".join(neighbors)
+            + (review + (draft or "") if phase == "refine" else "")
+            + label
+            + text
+        )
+
+    def _legacy_repeat_prompt(self, phase, prompt, text, neighbors, target, source):
         if source == "ja" and re.fullmatch(r"[あぁアァ]{8,}", text.strip()):
             text = "あー"
         draft = prompt.partition("[Draft]\n")[2].partition("\n[Source Text]\n")[0]
@@ -335,7 +457,17 @@ class OllamaTranslationProvider(TranslationProvider):
         )
 
     def _record_repeat_failure(
-        self, phase, text, neighbors, target, prompt, retry, key
+        self,
+        phase,
+        text,
+        neighbors,
+        target,
+        prompt,
+        retry,
+        key,
+        *,
+        attempts=None,
+        error=None,
     ):
         # Private diagnostic only. Never replace the model error with an I/O error.
         try:
@@ -352,7 +484,9 @@ class OllamaTranslationProvider(TranslationProvider):
                         "identity": self.identity,
                         "prompt": prompt,
                         "recovery_prompt": retry,
-                        "error": "prediction aborted, token repeat limit reached",
+                        "error": error
+                        or "prediction aborted, token repeat limit reached",
+                        "attempts": attempts or [],
                     },
                     ensure_ascii=False,
                 ),
@@ -477,6 +611,7 @@ class OllamaTranslationProvider(TranslationProvider):
                 target,
                 cancelled,
                 source,
+                draft=translated,
             )
             if len(corrected) <= max(100, len(translated) * 3):
                 translated = corrected
@@ -486,55 +621,105 @@ class OllamaTranslationProvider(TranslationProvider):
             return written_chinese(translated, "zh-TW", pause=False)
         return translated
 
-    def request(self, prompt, cancelled):
+    def request(self, prompt, cancelled, *, output_format=None):
         if cancelled():
             raise InterruptedError("字幕翻譯已取消")
         self.stats["http_requests"] += 1
-        chunks = []
+        payload = {
+            "model": self.model,
+            "stream": True,
+            "messages": [{"role": "user", "content": prompt}],
+            "options": dict(INFERENCE_OPTIONS),
+            "keep_alive": "1m",
+        }
+        if output_format is not None:
+            payload["format"] = output_format
+        chunks, size = [], 0
+
+        def repeat_error(value):
+            if isinstance(value, str) and re.search(
+                r"\btoken\s+repeat\s+limit\b", value, re.IGNORECASE
+            ):
+                raise TranslationRepeatLimitError(
+                    "本機翻譯模型重複輸出而中止，已保留完成的翻譯階段，可重試此任務"
+                )
+
         with self.session.post(
-            f"{self.endpoint}/api/chat",
-            json={
-                "model": self.model,
-                "stream": True,
-                "messages": [{"role": "user", "content": prompt}],
-                "options": dict(INFERENCE_OPTIONS),
-                "keep_alive": "1m",
-            },
-            stream=True,
-            timeout=(5, 120),
+            f"{self.endpoint}/api/chat", json=payload, stream=True, timeout=(5, 120)
         ) as response:
-            response.raise_for_status()
+            if getattr(response, "status_code", 200) >= 400:
+                try:
+                    body = response.json()
+                except ValueError:
+                    body = {}
+                if isinstance(body, dict):
+                    repeat_error(body.get("error"))
+                response.raise_for_status()
             complete = False
             for line in response.iter_lines():
                 if cancelled():
                     raise InterruptedError("字幕翻譯已取消")
                 if not line:
                     continue
-                event = json.loads(line)
+                try:
+                    event = json.loads(line)
+                except (ValueError, UnicodeError) as exc:
+                    raise TranslationResponseError("本機翻譯回應格式無效") from exc
+                if not isinstance(event, dict):
+                    raise TranslationResponseError("本機翻譯回應格式無效")
                 if event.get("error"):
-                    if (
-                        event["error"]
-                        == "prediction aborted, token repeat limit reached"
-                    ):
-                        raise TranslationRepeatLimitError(
-                            "本機翻譯模型重複輸出而中止，已保留完成的翻譯階段，可重試此任務"
-                        )
+                    repeat_error(event["error"])
                     raise ValueError("本機模型推論失敗")
-                chunks.append(event.get("message", {}).get("content", ""))
-                if sum(map(len, chunks)) > 4096:
-                    raise ValueError("翻譯輸出超過限制")
-                if event.get("done"):
+                message = event.get("message", {})
+                if not isinstance(message, dict) or not isinstance(
+                    message.get("content", ""), str
+                ):
+                    raise TranslationResponseError("本機翻譯回應格式無效")
+                content = message.get("content", "")
+                chunks.append(content)
+                size += len(content)
+                if size > (32768 if output_format is not None else 4096):
+                    raise TranslationResponseError("翻譯輸出超過限制")
+                if event.get("done") is True:
                     if event.get("done_reason") == "length":
-                        raise ValueError("翻譯輸出遭截斷")
+                        raise TranslationResponseError("翻譯輸出遭截斷")
                     complete = True
-            translated = " ".join("".join(chunks).strip().splitlines()).strip()
-            if (
-                not complete
-                or not translated
-                or re.search(r"\d{2}:\d{2}:\d{2}|```|<\||<｜hy_", translated)
-            ):
-                raise ValueError("本機模型傳回無效字幕")
-            translated = checked_translation(translated)
+                    break
+            if cancelled():
+                raise InterruptedError("字幕翻譯已取消")
+            if not complete:
+                raise TranslationResponseError("本機翻譯回應未完成，未採用部分輸出")
+            translated = "".join(chunks).strip()
+            if output_format is not None:
+
+                def unique_object(pairs):
+                    result = {}
+                    for key, value in pairs:
+                        if key in result:
+                            raise ValueError("Duplicate translation field")
+                        result[key] = value
+                    return result
+
+                try:
+                    value = json.loads(translated, object_pairs_hook=unique_object)
+                    if not isinstance(value, dict) or set(value) != {"translation"}:
+                        raise ValueError("Expected one translation field")
+                    translated = checked_translation(value["translation"])
+                except (ValueError, TypeError) as exc:
+                    raise TranslationResponseError(
+                        "本機翻譯結構化回應無效，未採用部分輸出"
+                    ) from exc
+            try:
+                translated = checked_translation(
+                    " ".join(translated.splitlines()).strip()
+                )
+            except ValueError as exc:
+                raise TranslationResponseError("本機模型傳回無效字幕") from exc
+            if self.verify_allocation is not None:
+                self.verify_allocation()
+                self.verify_allocation = None
+                if cancelled():
+                    raise InterruptedError("字幕翻譯已取消")
             self.stats["http_completed"] += 1
             return translated
 

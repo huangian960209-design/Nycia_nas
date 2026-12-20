@@ -108,6 +108,8 @@ def test_cuda_preserves_quality_proves_device_and_releases_lease(runtime, tmp_pa
     assert result[0]["nassav_asr_runtime"]["device"] == "cuda"
     assert calls[0][1:] == ["-bs", "5", "-bo", "5", "-ojf"]
     assert backend.report()["events"][0]["process_released"]
+    assert backend.events[0]["vram_budget"]["required_mib"] == 3072
+    assert backend.events[0]["vram_budget"]["outcome"] == "ready"
     with gpu_lease(backend.lock_root, lambda: False, timeout=0):
         pass
 
@@ -128,6 +130,8 @@ def test_vram_shortage_never_unloads_and_obeys_mode(runtime, tmp_path, mode):
         assert "Insufficient free VRAM" in backend.report()["fallback_reason"]
         assert calls[0][0] == "cpu.exe"
         assert "-ng" in calls[0]
+    assert backend.report()["events"][0]["vram_budget"]["outcome"] == "timeout"
+    assert backend.events[0]["vram_available_mib"] == 1024
 
 
 @pytest.mark.parametrize("failure", [NativeError("GPU initialization failed"), None])
@@ -321,6 +325,26 @@ def test_different_data_directories_share_gpu_ownership(tmp_path):
         with pytest.raises(TimeoutError):
             with gpu_lease(second.lock_root, lambda: False, timeout=0):
                 pytest.fail("different DataDir bypassed resource ownership")
+
+
+def test_contended_translation_notifies_wait_and_cancels_before_vram_probe(tmp_path):
+    stages = []
+    backend = ASRBackend(
+        tmp_path,
+        "cpu",
+        progress=lambda *args: stages.append(args),
+        memory=lambda: pytest.fail("probed while locked"),
+    )
+    with gpu_lease(backend.lock_root, lambda: False):
+        with pytest.raises(InterruptedError):
+            with gpu_lease(
+                backend.lock_root,
+                lambda: bool(stages),
+                timeout=0.4,
+                progress=backend.progress,
+            ):
+                pytest.fail("cancelled GPU wait entered")
+    assert stages == [("waiting_gpu", None)]
 
 
 def test_forced_cuda_rejects_cached_cpu_fallback(runtime, tmp_path):

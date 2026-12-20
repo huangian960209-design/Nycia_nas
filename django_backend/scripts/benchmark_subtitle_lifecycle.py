@@ -25,6 +25,7 @@ def code_identity():
         name: hashlib.sha256((folder / name).read_bytes()).hexdigest()
         for name in (
             "asr_backend.py",
+            "gpu_budget.py",
             "model_runtime.py",
             "translation.py",
             "runner.py",

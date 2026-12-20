@@ -7,6 +7,7 @@ import os
 import re
 import tempfile
 import wave
+from contextlib import nullcontext
 from pathlib import Path
 
 from .checkpoints import VerifiedWindowStore, read_json
@@ -142,7 +143,7 @@ def split_invalid_window(engine, infer, parser, audio, cancelled, *, depth=0):
     return result
 
 
-def install_whisper_batch_recovery(engine, data):
+def install_whisper_batch_recovery(engine, data, *, control=None):
     original = engine._run_whisper_cli_batch
     if getattr(original, "nassav_window_recovery", False):
         return
@@ -196,12 +197,13 @@ def install_whisper_batch_recovery(engine, data):
                     heartbeat()
 
             try:
-                return process(
-                    command,
-                    log_path,
-                    *values,
-                    **dict(options, heartbeat_callback=notify),
-                )
+                with control.native_window() if control else nullcontext():
+                    return process(
+                        command,
+                        log_path,
+                        *values,
+                        **dict(options, heartbeat_callback=notify),
+                    )
             finally:
                 # _run_process has stopped/reaped its child before returning/raising.
                 scan(command, log_path, finished=True)
@@ -331,6 +333,8 @@ def install_whisper_batch_recovery(engine, data):
                     continue
                 payloads[i] = payload
                 saved.add(i)
+                if control:
+                    control.checkpoint()
                 events.append(
                     {
                         "phase": "checkpoint_save",

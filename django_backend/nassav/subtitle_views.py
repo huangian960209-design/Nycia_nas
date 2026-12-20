@@ -84,6 +84,16 @@ class SubtitlesView(SchemaAPIView):
         target, video = resolve(target)
         if not isinstance(request.data, dict):
             return build_response(400, "請提供字幕設定")
+        if request.data.get("operation") in ("pause", "resume", "prioritize", "cancel"):
+            try:
+                job = service.control(
+                    target, request.data.get("attempt"), request.data["operation"]
+                )
+            except service.JobConflict as exc:
+                return build_response(409, str(exc))
+            except ValueError as exc:
+                return build_response(400, str(exc))
+            return build_response(200, "字幕工作狀態已更新", service.serialize(job))
         if request.data.get("operation") in (
             "repair_versions",
             "restore_revision",
@@ -165,7 +175,10 @@ class SubtitlesView(SchemaAPIView):
                 request.data.get("languages"),
                 source,
                 request.data.get("glossary"),
+                request.data.get("priority", "normal"),
             )
+        except service.JobConflict as exc:
+            return build_response(409, str(exc))
         except ValueError as exc:
             return build_response(400, str(exc))
         return build_response(202, "字幕工作已加入佇列", service.serialize(job))

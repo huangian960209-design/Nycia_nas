@@ -252,6 +252,44 @@ class ScopedOllamaRuntime(ModelRuntime):
         self.active = 0
         self.mutex = threading.RLock()
 
+    def _wait_for_model(self, port, model, identity, cancelled):
+        """GPU discovery may outlast the first loopback HTTP connection."""
+        deadline = time.monotonic() + 30
+        while True:
+            if cancelled():
+                raise InterruptedError("Subtitle model startup cancelled")
+            if self.process is None or self.process.poll() is not None:
+                raise RuntimeError("Owned Ollama exited during startup")
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("Owned Ollama startup timed out")
+            try:
+                response = self.session.get(
+                    f"http://127.0.0.1:{port}/api/tags", timeout=min(3, remaining)
+                )
+                response.raise_for_status()
+            except (requests.ConnectionError, requests.Timeout):
+                pass
+            except requests.HTTPError as exc:
+                if exc.response is None or exc.response.status_code not in (
+                    500,
+                    502,
+                    503,
+                    504,
+                ):
+                    raise
+            else:
+                models = response.json().get("models", [])
+                if not any(
+                    m.get("name") == model and m.get("digest") == identity
+                    for m in models
+                ):
+                    raise ModelIdentityError("Owned Ollama model identity differs")
+                if listener_pid(port) != self.process.pid:
+                    raise RuntimeError("Private listener ownership differs")
+                return
+            time.sleep(max(0, min(0.1, deadline - time.monotonic())))
+
     def open(self, model, identity, cancelled):
         if self.endpoint:
             if self.model != model:
@@ -303,27 +341,7 @@ class ScopedOllamaRuntime(ModelRuntime):
             )
             self.job = OwnedJob(self.process)
             endpoint = f"http://127.0.0.1:{port}"
-            while True:
-                if cancelled():
-                    raise InterruptedError("Subtitle model startup cancelled")
-                if self.process.poll() is not None:
-                    raise RuntimeError("Owned Ollama exited during startup")
-                try:
-                    response = self.session.get(endpoint + "/api/tags", timeout=1)
-                    response.raise_for_status()
-                    models = response.json().get("models", [])
-                    if not any(
-                        m.get("name") == model and m.get("digest") == identity
-                        for m in models
-                    ):
-                        raise ModelIdentityError("Owned Ollama model identity differs")
-                    if listener_pid(port) != self.process.pid:
-                        raise RuntimeError("Private listener ownership differs")
-                    break
-                except (requests.ConnectionError, requests.Timeout):
-                    if time.monotonic() - began > 20:
-                        raise TimeoutError("Owned Ollama startup timed out")
-                    time.sleep(0.1)
+            self._wait_for_model(port, model, identity, cancelled)
             self.endpoint, self.model = endpoint, model
             self.events.append(
                 {
@@ -413,13 +431,22 @@ class ScopedOllamaRuntime(ModelRuntime):
                 )
                 response.raise_for_status()
                 until = time.monotonic() + 5
-                while time.monotonic() < until:
-                    response = self.session.get(self.endpoint + "/api/ps", timeout=1)
-                    response.raise_for_status()
-                    if not response.json().get("models"):
-                        unloaded = True
+                while self._owns_listener():
+                    remaining = until - time.monotonic()
+                    if remaining <= 0:
                         break
-                    time.sleep(0.1)
+                    try:
+                        response = self.session.get(
+                            self.endpoint + "/api/ps", timeout=min(2, remaining)
+                        )
+                        response.raise_for_status()
+                    except requests.Timeout:
+                        pass
+                    else:
+                        if response.json().get("models") == []:
+                            unloaded = True
+                            break
+                    time.sleep(max(0, min(0.1, until - time.monotonic())))
             except requests.RequestException:
                 LOG.warning("Owned model unload receipt unavailable", exc_info=True)
             finally:

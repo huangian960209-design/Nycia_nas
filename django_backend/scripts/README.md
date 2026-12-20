@@ -634,3 +634,44 @@ sample 為 1–300 秒已知含語音的 PCM16 mono 16kHz WAV。先在全新 out
 保留原始事件、輸出、配置、模型配置與遙測；load_duration 不等於重新載入次數，
 伺服器排隊時間無法獨立量測時留空，不以階段 inclusive 時間相加當作總時間。
 實測、人工品質狀態與回退見 [Phase 5 驗收](../doc/subtitle-phase5-report.md)。
+
+### Phase 6A 完整字幕流程與批次基準
+
+在 Windows 的 `django_backend/` 執行，使用已安裝的字幕環境、whisper.cpp 1.9.1 CUDA 驗證包、
+Whisper large-v3 Q5_0 和本機 Hy-MT3 7B。共享 Ollama 須可查詢且沒有駐留模型。
+
+```powershell
+uv run --no-project --python .subtitle-venv/Scripts/python.exe python scripts/benchmark_subtitle_batch.py --samples ABS_PHASE12 --models ABS_ENGINE_DATA --output ABS_NEW_REPORT
+```
+
+- `--samples` 指向原 Phase 1／2 固定 PCM 目錄，逐一核對 `{60,300,1800}-cold/sample.wav` 的 SHA-256。
+  `--models` 指向包含 `subtitle_tools/` 的引擎目錄。使用同磁碟區的全新 `--output`，避免覆寫舊資料。
+- 預設 `--suite all`。`single` 跑 60 秒雙目標語言冷快取、完整重播與部分恢復，`batch` 跑三份
+  獨立冷快取工作同時入列及三份完整命中工作逐一送入。內部 `--child` 供量測子程序使用。
+- 每項與整批各輸出 JSON。觀察 `queue_s`、`runner_s`、`gpu_lock_s`、`finished_s`、
+  `batch_s` 及實際推論次數。排隊只涵蓋本機單工作者，未送入正式 Celery。
+  正常退出與例外展開時自動清除暫存音訊、測試字幕、快取及模型硬連結。失敗日誌僅供本機診斷。
+  量測邊界與結果見 [Phase 6A](../doc/subtitle-phase6a-report.md)。
+- 完整重播也檢查 `translation_leases` 和 `server_starts` 均為零。部分恢復模擬最後寫入的
+  辨識視窗與部分翻譯結果遺失。三軌須逐檔一致，若部分恢復不同，另寫 `partial-diff.json`
+  統計各軌文字與時間碼差異的條數並以失敗結束。
+- 可另跑 `--suite translation`，僅模擬翻譯寫入中斷，保留全部辨識視窗。
+  這組對照要求零次原生辨識、一次校正與三軌檔案雜湊完全相同，
+  結果寫入 `translation.json`。它不取代 `single` 中重新辨識視窗的測試。
+- Phase 6C 的 `vram_checks` 分開記錄各階段可用專用顯存、預算（MiB）及模型配置（bytes）。
+  完整重播應為空陣列。若共享服務在測試期間出現相符模型，測試仍拒絕送出共享推論。
+
+### Phase 6B 跨影片排程對照
+
+沿用 6A 的 Windows 字幕環境與模型，在 `django_backend/` 執行。
+
+```powershell
+uv run --no-project --python .subtitle-venv/Scripts/python.exe python scripts/benchmark_subtitle_scheduling.py --baseline ABS_6A_BATCH --sources ABS_RUNS --output ABS_NEW_REPORT
+```
+
+- `--baseline` 包含 6A 的 `cold-{60,300,1800}.json`。`--sources` 指向有
+  `installed-v3-{60,300,1800}` 子目錄的既有 runs，逐份核對來源與日文字幕雜湊。
+- 預設依序執行 `--strategy serial grouped first`，亦可指定其中幾項。使用全新輸出目錄，
+  建立空白的 `cancel` 檔可要求取消。每種策略各寫一份 JSON，已完成的檔案獨立保留。
+- 每片只實測一條字幕的初稿與校正。完成時間另加歷史辨識秒數推估，未執行整片辨識、
+  正式排程或發布。輸入限制與判讀見 [Phase 6B](../doc/subtitle-phase6b-report.md)。

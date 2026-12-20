@@ -79,8 +79,8 @@ def child(args):
     provider.parallel = 1
     original = provider.stage_result
 
-    def staged(phase, *values):
-        result = original(phase, *values)
+    def staged(phase, *values, **options):
+        result = original(phase, *values, **options)
         if phase == "draft" and args.child == "draft-cancel":
             cancel.set()
         if (phase == "draft" and args.child == "crash-draft") or (

@@ -281,8 +281,9 @@ def recognize_entities(engine, video, data, progress, cancelled, *, backend=None
     from .translation import OllamaTranslationProvider, LARGE_MODEL, model_identity
 
     try:
+        identity = model_identity(LARGE_MODEL)
         provider = OllamaTranslationProvider(
-            Path(data), model=LARGE_MODEL, identity=model_identity(LARGE_MODEL)
+            Path(data), model=LARGE_MODEL, identity=identity
         )
     except Exception:
         provider = None
@@ -292,18 +293,18 @@ def recognize_entities(engine, video, data, progress, cancelled, *, backend=None
             if hasattr(provider, "session") and hasattr(provider.session, "close"):
                 stack.callback(provider.session.close)
             if backend is not None:
+                # Legacy adapters use the original three-argument session contract.
+                options = (
+                    {"provider": provider}
+                    if hasattr(provider, "verify_allocation")
+                    else {}
+                )
                 endpoint = stack.enter_context(
-                    backend.ollama_session(
-                        LARGE_MODEL, model_identity(LARGE_MODEL), cancelled
-                    )
+                    backend.ollama_session(LARGE_MODEL, identity, cancelled, **options)
                 )
                 if endpoint:
                     provider.endpoint = endpoint
-
-                    def _restore_endpoint(ep=original_endpoint):
-                        provider.endpoint = ep
-
-                    stack.callback(_restore_endpoint)
+                    stack.callback(setattr, provider, "endpoint", original_endpoint)
         if provider is not None:
             text = source_text
             extracted = set(candidates)
@@ -439,6 +440,8 @@ def recognize_entities(engine, video, data, progress, cancelled, *, backend=None
                     raise ValueError(
                         "中文字幕人名對照格式無效，人物詞庫未變更"
                     ) from exc
+    if cancelled():
+        raise engine.SubtitleCancelled()
     result = save_entities(video, data, characters, current["revision"])
     return {
         "no_speech": False,

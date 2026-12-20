@@ -20,12 +20,16 @@ from abc import ABC, abstractmethod
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
+from . import gpu_budget
+
 LOG = logging.getLogger(__name__)
 FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def public_reason(exc):
     """Native exceptions can contain private media/runtime paths."""
+    if isinstance(exc, gpu_budget.GpuBudgetError):
+        return str(exc)
     message = str(exc)
     for prefix in (
         "Insufficient free VRAM",
@@ -128,7 +132,15 @@ def validated_model(executable, primary, digest):
 
 
 @contextmanager
-def gpu_lease(data, cancelled, *, timeout=120, clock=time.monotonic, sleep=time.sleep):
+def gpu_lease(
+    data,
+    cancelled,
+    *,
+    timeout=120,
+    clock=time.monotonic,
+    sleep=time.sleep,
+    progress=None,
+):
     """An OS lock is released on crashes; a stale file does not retain ownership."""
     path = Path(data) / "gpu-resource.lock"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -153,6 +165,9 @@ def gpu_lease(data, cancelled, *, timeout=120, clock=time.monotonic, sleep=time.
                     fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
                 break
             except OSError:
+                if progress:
+                    progress("waiting_gpu", None)
+                    progress = None
                 if clock() - began >= timeout:
                     raise TimeoutError("Another subtitle process owns the GPU lease")
                 sleep(0.25)
@@ -187,6 +202,16 @@ class RecognitionBackend(ABC):
     def finish_translation(self):
         """Close the owned phase before publishing its final receipt."""
 
+    @abstractmethod
+    def translation_session(self, provider, cancelled):
+        """Defer multilingual GPU use until a translation needs inference."""
+
+    @abstractmethod
+    def ollama_session(
+        self, model, identity, cancelled, *, phase="entities", provider=None
+    ):
+        """Coordinate direct model requests with the same GPU admission policy."""
+
 
 class ASRBackend(RecognitionBackend):
     def __init__(
@@ -195,19 +220,21 @@ class ASRBackend(RecognitionBackend):
         mode="auto",
         runtime="",
         *,
-        memory=free_vram,
+        memory=None,
         timeout=120,
         lifecycle="dynamic",
+        progress=None,
     ):
         if lifecycle not in ("shared", "release", "dynamic"):
             raise ValueError("Model lifecycle must be shared, release or dynamic")
         self.lifecycle = lifecycle
+        self.progress = progress
         if mode not in ("auto", "cpu", "cuda"):
             raise ValueError("ASR backend must be auto, cpu or cuda")
         self.data, self.mode, self.memory, self.timeout = (
             Path(data),
             mode,
-            memory,
+            free_vram if memory is None else memory,
             timeout,
         )
         self.cuda = None
@@ -397,20 +424,19 @@ class ASRBackend(RecognitionBackend):
                 with gpu_lease(
                     self.lock_root, check, timeout=self.timeout
                 ) as lock_waited:
-                    memory_began = time.monotonic()
-                    available = self.memory()
-                    while available < 3072:
-                        engine._check_cancel(cancelled)
-                        if time.monotonic() - began >= self.timeout:
-                            raise TimeoutError(
-                                "Insufficient free VRAM (requires 3072 MiB); existing models were not unloaded"
-                            )
-                        callback = kwargs.get("progress_callback")
-                        if callback:
-                            callback("waiting_gpu", None)
-                        time.sleep(1)
-                        available = self.memory()
-                    memory_waited = time.monotonic() - memory_began
+                    budget_event = {"gpu_lock_wait_seconds": round(lock_waited, 6)}
+                    try:
+                        gpu_budget.admit(
+                            budget_event,
+                            gpu_budget.WHISPER,
+                            self.memory,
+                            check,
+                            max(0, self.timeout - (time.monotonic() - began)),
+                            callback,
+                        )
+                    except (gpu_budget.GpuBudgetError, InterruptedError):
+                        self.events.append({"phase": "asr_budget", **budget_event})
+                        raise
                     waited = time.monotonic() - began
                     executing_cuda = True
                     attempted = True
@@ -447,9 +473,7 @@ class ASRBackend(RecognitionBackend):
                             "device": "cuda",
                             "gpu_name": device.group(1).strip() if device else None,
                             "wait_seconds": round(waited, 3),
-                            "gpu_lock_wait_seconds": round(lock_waited, 6),
-                            "vram_probe_wait_seconds": round(memory_waited, 6),
-                            "vram_available_mib": available,
+                            **budget_event,
                             "evidence": "using CUDA0 backend",
                             "process_released": True,
                             "native_seconds": round(native_seconds, 3),
@@ -478,6 +502,7 @@ class ASRBackend(RecognitionBackend):
                 if check() or isinstance(
                     exc,
                     (
+                        InterruptedError,
                         engine.SubtitleCancelled,
                         engine.SubtitleProcessTimeout,
                         getattr(
@@ -524,103 +549,181 @@ class ASRBackend(RecognitionBackend):
     def guard_translation(self, engine, cancelled, expected_calls=1):
         original = engine.translate_cues
         provider = getattr(engine, "_nassav_translation_provider", None)
-        if self.lifecycle != "shared" and provider is not None:
-            from .model_runtime import ScopedOllamaRuntime
-
-            stack = None
-            runtime = None
-            remaining = max(1, expected_calls)
-            original_endpoint = provider.endpoint
-
-            def close():
-                nonlocal stack, runtime
-                if stack is not None:
-                    current, stack = stack, None
-                    try:
-                        current.close()
-                    finally:
-                        runtime = None
-                        provider.endpoint = original_endpoint
-
-            atexit.register(close)
-            self._translation_close = close
-
-            def owned_translate(*args, **kwargs):
-                nonlocal stack, runtime, remaining
-                try:
-                    if stack is None:
-                        began = time.monotonic()
-                        stack = ExitStack()
-                        stack.enter_context(
-                            gpu_lease(self.lock_root, cancelled, timeout=900)
-                        )
-                        self.events.append(
-                            {
-                                "phase": "translation",
-                                "wait_seconds": round(time.monotonic() - began, 3),
-                            }
-                        )
-                        runtime = ScopedOllamaRuntime(
-                            self.lock_root / "ollama-runtime", self.events
-                        )
-                        stack.callback(runtime.close)
-                        provider.endpoint = runtime.open(
-                            provider.model, provider.identity, cancelled
-                        )
-                    assert runtime is not None
-                    with runtime.request_scope():
-                        result = original(*args, **kwargs)
-                    remaining -= 1
-                    if self.lifecycle == "release" or remaining <= 0:
-                        close()
-                    return result
-                except BaseException:
-                    close()
-                    raise
-
-            engine.translate_cues = owned_translate
-            return
+        remaining = max(1, expected_calls)
+        session = _TranslationSession(self, provider, cancelled)
+        self._translation_close = session.close
+        atexit.register(session.close)
 
         def translate(*args, **kwargs):
-            began = time.monotonic()
-            with gpu_lease(self.lock_root, cancelled, timeout=900):
-                self.events.append(
-                    {
-                        "phase": "translation",
-                        "wait_seconds": round(time.monotonic() - began, 3),
-                    }
-                )
-                return original(*args, **kwargs)
+            nonlocal remaining
+            try:
+                with session.track():
+                    result = original(*args, **kwargs)
+                remaining -= 1
+                if self.lifecycle != "dynamic" or remaining <= 0:
+                    session.close()
+                return result
+            except BaseException:
+                session.close()
+                raise
 
         engine.translate_cues = translate
 
     @contextmanager
-    def ollama_session(self, model, identity, cancelled, *, phase="entities"):
-        """Hold ``gpu_lease`` and, unless ``shared``, a scoped private Ollama runtime."""
-        began = time.monotonic()
-        with gpu_lease(self.lock_root, cancelled, timeout=900):
-            self.events.append(
-                {
-                    "phase": phase,
-                    "wait_seconds": round(time.monotonic() - began, 3),
-                }
-            )
-            if self.lifecycle == "shared":
-                yield None
-                return
-            from .model_runtime import ScopedOllamaRuntime
+    def translation_session(self, provider, cancelled):
+        """One multilingual pass can reuse the first real inference session."""
+        session = _TranslationSession(self, provider, cancelled)
+        try:
+            with session.track():
+                yield
+        finally:
+            session.close()
 
+    @contextmanager
+    def _gpu_session(self, cancelled, phase):
+        began = time.monotonic()
+        with gpu_lease(self.lock_root, cancelled, timeout=900, progress=self.progress):
+            event = {"phase": phase, "wait_seconds": round(time.monotonic() - began, 3)}
+            self.events.append(event)
+            yield event
+
+    def _open_model(self, resources, event, model, identity, cancelled, provider):
+        from .model_runtime import SHARED_ENDPOINT, ScopedOllamaRuntime
+
+        def allocation(endpoint, *, require_full=True):
+            return gpu_budget.matching_allocation(
+                gpu_budget.read_models(endpoint),
+                model,
+                identity,
+                require_full=require_full,
+            )
+
+        gpu_budget.admit(
+            event,
+            gpu_budget.for_model(model),
+            self.memory,
+            cancelled,
+            self.timeout,
+            self.progress,
+            resident=lambda: allocation(SHARED_ENDPOINT),
+            allow_unmeasured=self.cuda is None and self.mode != "cuda",
+        )
+        runtime = None
+        endpoint = SHARED_ENDPOINT
+        outcome = event["vram_budget"]["outcome"]
+        if outcome == "resident":
+            # Admission credited a specific shared allocation. Never start an
+            # additional private copy if that allocation expires in the meantime.
+            self.events.append(
+                {"phase": "model_runtime", "owned": False, "model": model}
+            )
+        elif self.lifecycle != "shared":
             runtime = ScopedOllamaRuntime(
                 self.lock_root / "ollama-runtime", self.events
             )
-            try:
-                endpoint = runtime.open(model, identity, cancelled)
-                with runtime.request_scope():
-                    yield endpoint
-            finally:
-                runtime.close()
+            resources.callback(runtime.close)
+            endpoint = runtime.open(model, identity, cancelled)
+
+        if hasattr(provider, "verify_allocation"):
+
+            def verify():
+                event["vram_budget"]["outcome"] = "allocation_failed"
+                current = allocation(endpoint, require_full=False)
+                if current:
+                    event["model_allocation"] = current
+                if not current or (
+                    outcome != "unmeasured"
+                    and current["size_bytes"] != current["vram_bytes"]
+                ):
+                    raise gpu_budget.GpuBudgetError(
+                        "未能確認模型完整載入 GPU 顯存及 4096 上下文，請釋放顯存後重試"
+                    )
+                event["vram_budget"]["outcome"] = outcome
+
+            resources.callback(
+                setattr, provider, "verify_allocation", provider.verify_allocation
+            )
+            provider.verify_allocation = verify
+        return runtime, endpoint
+
+    @contextmanager
+    def ollama_session(
+        self, model, identity, cancelled, *, phase="entities", provider=None
+    ):
+        """Hold the GPU lease and, unless shared, a scoped private Ollama runtime."""
+        with self._gpu_session(cancelled, phase) as event, ExitStack() as resources:
+            runtime, endpoint = self._open_model(
+                resources, event, model, identity, cancelled, provider
+            )
+            if runtime:
+                resources.enter_context(runtime.request_scope())
+            yield endpoint
 
     def finish_translation(self):
         close = getattr(self, "_translation_close", None)
         if close:
             close()
+
+
+class _TranslationSession:
+    """Keep the lease across tracks only once a cache miss needs inference."""
+
+    def __init__(self, backend, provider, cancelled):
+        self.backend = backend
+        self.provider = provider
+        self.cancelled = cancelled
+        self.phase = None
+        self.runtime = None
+
+    def close(self):
+        if self.phase is not None:
+            phase, self.phase = self.phase, None
+            self.runtime = None
+            phase.close()
+
+    @contextmanager
+    def track(self):
+        provider = self.provider
+        with ExitStack() as track:
+
+            def begin(recheck=None):
+                if self.phase is None:
+                    with ExitStack() as resources:
+                        event = resources.enter_context(
+                            self.backend._gpu_session(self.cancelled, "translation")
+                        )
+                        # Another worker may have committed this stage during our wait.
+                        if recheck is not None:
+                            cached = recheck()
+                            if cached is not None:
+                                return cached
+                        if provider is not None:
+                            runtime, endpoint = self.backend._open_model(
+                                resources,
+                                event,
+                                provider.model,
+                                provider.identity,
+                                self.cancelled,
+                                provider,
+                            )
+                            resources.callback(
+                                setattr, provider, "endpoint", provider.endpoint
+                            )
+                            provider.endpoint = endpoint
+                            self.runtime = runtime
+                        self.phase = resources.pop_all()
+                if self.runtime is not None:
+                    track.enter_context(self.runtime.request_scope())
+                if recheck is not None:
+                    provider.before_inference = None
+                return None
+
+            if hasattr(provider, "before_inference"):
+                track.callback(
+                    setattr, provider, "before_inference", provider.before_inference
+                )
+                provider.before_inference = begin
+            else:
+                # Older adapters and the local engine cannot signal cache misses.
+                begin()
+            yield

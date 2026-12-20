@@ -14,6 +14,7 @@ dist/
 .subtitle-venv/
 .uv-cache/
 nassav-media-harvest-chrome/
+nyxia-media-harvest-chrome/
 remote-access/node_modules/
 remote-access/.data/
 remote-access/cloud/.wrangler/

@@ -44,11 +44,7 @@ def build_related_works(
         1, min(int(per_section_limit or DEFAULT_SECTION_LIMIT), MAX_SECTION_LIMIT)
     )
 
-    resource = (
-        AVResource.objects.prefetch_related("actors", "genres", "publishers")
-        .filter(avid__iexact=normalized_avid)
-        .first()
-    )
+    resource = AVResource.objects.filter(avid__iexact=normalized_avid).first()
     if resource is None:
         raise RelatedResourceNotFoundError(f"资源 {normalized_avid} 不存在")
 

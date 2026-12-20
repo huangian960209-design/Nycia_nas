@@ -1115,7 +1115,8 @@ def test_recommendation_feedback_endpoint_accepts_like_and_dislike(
                 "title": "Base Winner",
                 "detail_url": "https://jable.tv/videos/rec-701-a/",
                 "cover_url": "https://img/rec-701-a.jpg",
-                "metrics": {"views": 3200, "likes": 350},
+                # Keep the initial score gap larger than the maximum novelty jitter.
+                "metrics": {"views": 320_000, "likes": 350},
             },
             {
                 "avid": "REC-701-B",

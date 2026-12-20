@@ -3,12 +3,29 @@
 from __future__ import annotations
 
 import os
+from typing import overload
 
 BRAND_NAME = "Nyxia"
 BRAND_UPPER = "NYXIA"
 BRAND_SLUG = "nyxia"
 BRAND_TAGLINE = "Your Private Media Universe"
 BRAND_DESCRIPTION_ZH = "私人媒體管理平台"
+
+
+@overload
+def env_get(
+    primary_key: str, legacy_key: str, default: str, *, allow_empty: bool = False
+) -> str: ...
+
+
+@overload
+def env_get(
+    primary_key: str,
+    legacy_key: str,
+    default: None = None,
+    *,
+    allow_empty: bool = False,
+) -> str | None: ...
 
 
 def env_get(

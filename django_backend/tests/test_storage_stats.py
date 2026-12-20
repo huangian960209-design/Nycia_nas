@@ -2,6 +2,16 @@
 """Tests for storage stats API and helpers."""
 
 import pytest
+from django.core.cache import cache
+
+
+@pytest.fixture(autouse=True)
+def isolated_storage_overview():
+    # The session cache outlives each test's temporary media directories.
+    key = "nassav:storage_overview:v1"
+    cache.delete(key)
+    yield
+    cache.delete(key)
 
 
 @pytest.mark.django_db

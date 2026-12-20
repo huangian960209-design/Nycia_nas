@@ -104,6 +104,38 @@ def test_invalid_upload_and_metadata_do_not_change_rows(client):
     assert client.get("/nassav/api/photos", {"page": "NaN"}).status_code == 400
 
 
+def test_filtered_photo_page_reads_global_options_once(
+    rf, django_assert_max_num_queries
+):
+    from rest_framework.request import Request
+
+    from nassav.photo_views import PhotosView
+
+    for name, tags, albums in (
+        ("match", ["Travel", "Beach"], ["Summer"]),
+        ("other", ["Art", "Travel"], ["Spring", "Summer"]),
+    ):
+        Photo.objects.create(
+            title=name,
+            filename=f"{name}.png",
+            format="PNG",
+            width=80,
+            height=120,
+            size=100,
+            sha256=hashlib.sha256(name.encode()).hexdigest(),
+            tags=tags,
+            albums=albums,
+        )
+    request = Request(rf.get("/nassav/api/photos", {"search": "match"}))
+    # One pass over options, a count and the filtered page.
+    with django_assert_max_num_queries(3):
+        response = PhotosView().get(request)
+    data = response.data["data"]
+    assert [item["title"] for item in data["items"]] == ["match"]
+    assert data["tags"] == ["Art", "Beach", "Travel"]
+    assert data["albums"] == ["Spring", "Summer"]
+
+
 def test_photo_metadata_filters_and_history(client):
     data = upload(client).json()["data"]
     path = f"/nassav/api/photos/{data['id']}"
@@ -258,3 +290,102 @@ def test_scan_includes_user_images_in_photo_root_and_subfolders(client, photo_di
     assert scan_photos()["imported"] == 2
     assert Photo.objects.count() == 2
     assert scan_photos()["imported"] == 0
+
+
+def test_upload_infers_tweet_grouping_and_rating_patch(client):
+    resp1 = upload(
+        client, image_bytes("red"), name="alice-2129268786889146451-02.png"
+    ).json()["data"]
+    resp2 = upload(
+        client, image_bytes("blue"), name="alice-2129268786889146451-01.png"
+    ).json()["data"]
+    assert resp1["source_post_key"] == "x:2129268786889146451"
+    assert resp1["media_order"] == 2
+    assert resp2["media_order"] == 1
+    assert resp1["source_account"] == "alice"
+    assert resp1["rating"] == 0
+
+    patch_resp = client.patch(
+        f"/nassav/api/photos/{resp2['id']}",
+        data={"rating": 4, "is_favorite": True},
+        content_type="application/json",
+    )
+    assert patch_resp.status_code == 200
+    assert patch_resp.json()["data"]["rating"] == 4
+    assert patch_resp.json()["data"]["is_favorite"] is True
+
+    bad_patch = client.patch(
+        f"/nassav/api/photos/{resp2['id']}",
+        data={"rating": 5},
+        content_type="application/json",
+    )
+    assert bad_patch.status_code == 400
+
+
+def test_scan_reads_photo_post_html_sidecar(client, photo_dirs):
+    source_dir = photo_dirs.PHOTO_DIR
+    source_dir.mkdir(parents=True)
+    (source_dir / "custom_a.png").write_bytes(image_bytes("red"))
+    (source_dir / "custom_b.png").write_bytes(image_bytes("blue"))
+    (source_dir / "bob-9999999999999999999.html").write_text(
+        """<!doctype html>
+<html lang="zh-TW"><head><meta charset="utf-8"></head><body>
+<h1>Bob Display</h1><p>發文者：@bob</p>
+<dl><dt>推文 ID</dt><dd>9999999999999999999</dd></dl>
+<article>Sidecar post text</article>
+<ol data-nyxia-media>
+  <li data-serial="1" data-type="image">custom_b.png</li>
+  <li data-serial="2" data-type="image">custom_a.png</li>
+</ol>
+</body></html>""",
+        encoding="utf-8",
+    )
+    result = scan_photos()
+    assert result["imported"] == 2
+    p_a = Photo.objects.get(filename="custom_a.png")
+    p_b = Photo.objects.get(filename="custom_b.png")
+    assert p_a.source_post_key == "x:9999999999999999999"
+    assert p_b.source_post_key == "x:9999999999999999999"
+    assert p_b.media_order == 1
+    assert p_a.media_order == 2
+    assert p_a.source_account == "bob"
+    assert p_a.post_text == "Sidecar post text"
+
+
+def test_photo_posts_groups_and_merges_mixed_xvideo_without_duplicating_feed(client):
+    from nassav.models import XVideo
+
+    upload(client, image_bytes("red"), name="carol-3111111111111111111-01.png")
+    upload(client, image_bytes("blue"), name="carol-3111111111111111111-03.png")
+    XVideo.objects.create(
+        relative_path="carol/carol-3111111111111111111-02.mp4",
+        title="Mixed clip",
+        file_exists=True,
+    )
+    XVideo.objects.create(
+        relative_path="dave/dave-4222222222222222222-01.mp4",
+        title="Standalone clip",
+        file_exists=True,
+    )
+
+    posts_resp = client.get("/nassav/api/photos/posts").json()
+    assert posts_resp["pagination"]["total"] == 1
+    post = posts_resp["data"][0]
+    assert post["media_kind"] == "post"
+    assert post["photo_count"] == 2
+    assert post["video_count"] == 1
+    assert [m["media_type"] for m in post["media_items"]] == ["photo", "video", "photo"]
+    assert [m["order"] for m in post["media_items"]] == [1, 2, 3]
+
+    feed_resp = client.get(
+        "/nassav/api/resources/", {"feed": "added", "page": 1, "page_size": 10}
+    ).json()
+    assert feed_resp["pagination"]["feed"] == "added"
+    kinds = [item.get("media_kind") for item in feed_resp["data"]]
+    assert kinds.count("post") == 1
+    # Standalone XVideo stays; mixed XVideo is merged inside the post.
+    assert kinds.count("x") == 1
+    assert feed_resp["data"][0] is not None
+    x_items = [item for item in feed_resp["data"] if item.get("media_kind") == "x"]
+    assert x_items[0]["title"] == "Standalone clip"
+

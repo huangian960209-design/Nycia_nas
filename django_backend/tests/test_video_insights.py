@@ -16,6 +16,7 @@ from nassav.analytics_service import (
     clear_data,
     ingest,
     maintain_analytics,
+    metadata,
     overview,
     recap,
 )
@@ -34,6 +35,26 @@ def event(target="INS-001", **kwargs):
         "payload": {"start": 0, "end": 10, "elapsed": 10, "rate": 1},
         **kwargs,
     }
+
+
+def test_metadata_reads_each_ordered_relation_once(
+    resource_factory, django_assert_max_num_queries
+):
+    from nassav.models import XVideo
+
+    av = resource_factory(avid="INS-001")
+    video = XVideo.objects.create(relative_path="local.mp4")
+    for people, tags in ((av.actors, av.genres), (video.creators, video.tags)):
+        people.create(name="Zoe")
+        people.create(name="Amy")
+        tags.create(name="Travel")
+        tags.create(name="Art")
+
+    for target in (av.avid, f"x:{video.pk}"):
+        with django_assert_max_num_queries(3):
+            result = metadata(target)
+        assert result["people"] == ["Amy", "Zoe"]
+        assert result["tags"] == ["Art", "Travel"]
 
 
 def test_ingestion_dedup_and_distinct_metrics(
@@ -220,3 +241,82 @@ def test_recap_get_does_not_save_and_old_queued_samples_are_rejected(
         format="json",
     )
     assert response.status_code == 400
+
+
+def test_recap_replay_payload_structure_and_empty_year(
+    resource_factory, actor_factory, genre_factory
+):
+    year = timezone.localdate().year - 1
+    prev_year = year - 1
+
+    # Empty year safety
+    empty_recap = recap(prev_year, persist=False)
+    empty_replay = empty_recap["replay"]
+    assert empty_replay["previous_year"]["has_data"] is False
+    assert empty_replay["streak_detail"]["days"] == 0
+    assert empty_replay["era_breakdown"]["new_pct"] == 0
+    assert empty_replay["top_spotlights"] == []
+    assert len(empty_replay["monthly_breakdown"]) == 12
+    assert empty_replay["all_videos"] == []
+
+    # Populate previous year and target year
+    r_new = resource_factory(
+        avid="REP-NEW", original_title="New Release", release_date=f"{year}-05-01"
+    )
+    r_old = resource_factory(
+        avid="REP-OLD", original_title="Classic Work", release_date="2018-01-01"
+    )
+    for idx, tag_name in enumerate(["A", "B", "C"]):
+        r_new.genres.add(genre_factory(name=f"Tag-{idx}-{tag_name}"))
+    r_new.actors.add(actor_factory(name="Performer-1"))
+
+    VideoDailyStat.objects.create(
+        day=f"{prev_year}-03-10",
+        target=r_old.avid,
+        seconds=120,
+        content_seconds=120,
+        ranges=[[0, 120]],
+        metadata={"title": "Classic Work", "duration": 200},
+    )
+    VideoDailyStat.objects.create(
+        day=f"{year}-06-10",
+        target="REP-NEW",
+        seconds=300,
+        content_seconds=300,
+        ranges=[[0, 300]],
+        metadata={
+            "title": "New Release",
+            "duration": 600,
+            "tags": ["Tag-0-A", "Tag-1-B", "Tag-2-C"],
+            "people": ["Performer-1"],
+        },
+    )
+    VideoDailyStat.objects.create(
+        day=f"{year}-06-11",
+        target="REP-OLD",
+        seconds=100,
+        content_seconds=100,
+        ranges=[[0, 100]],
+        metadata={"title": "Classic Work", "duration": 200},
+    )
+
+    result = recap(year, persist=False)
+    replay = result["replay"]
+    assert replay["previous_year"]["has_data"] is True
+    assert replay["previous_year"]["videos"] == 1
+    assert replay["previous_year"]["deltas"]["videos"] == 1
+    assert replay["streak_detail"]["days"] == 2
+    assert replay["streak_detail"]["start"] == f"{year}-06-10"
+    assert replay["streak_detail"]["end"] == f"{year}-06-11"
+    assert len(replay["streak_detail"]["videos"]) == 2
+    assert replay["era_breakdown"]["new_pct"] == 75.0
+    assert replay["era_breakdown"]["classic_pct"] == 25.0
+    assert replay["era_breakdown"]["discovery_pct"] == 75.0
+    assert len(replay["top_spotlights"]) == 2
+    assert replay["top_spotlights"][0]["target"] == "REP-NEW"
+    assert replay["top_spotlights"][0]["monthly_pcts"][5] == 100.0
+    assert replay["top_spotlights"][0]["first_in_year"] is True
+    assert len(replay["monthly_breakdown"]) == 12
+    assert replay["monthly_breakdown"][5]["share_pct"] == 100.0
+    assert len(replay["radar_axes"]) == 3
+    assert len(replay["all_videos"]) == 2

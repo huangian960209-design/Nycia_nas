@@ -1,14 +1,15 @@
 """Bounded ingestion, incremental daily aggregation and deterministic insights."""
 
 import math
+import re
 from abc import ABC, abstractmethod
-from collections import Counter
-from datetime import datetime, timedelta
+from collections import Counter, defaultdict
+from datetime import date, datetime, timedelta
 from hashlib import sha256
 from uuid import UUID
 
 from django.db import transaction
-from django.db.models import Min
+from django.db.models import Count, Min
 from django.utils import timezone
 
 from .analytics_models import (
@@ -83,9 +84,7 @@ def metadata(target):
         return {}
     if target.startswith("x:"):
         try:
-            item = XVideo.objects.prefetch_related("creators", "tags").get(
-                pk=int(target[2:])
-            )
+            item = XVideo.objects.get(pk=int(target[2:]))
         except (ValueError, XVideo.DoesNotExist) as exc:
             raise ValueError("影片不存在") from exc
         return {
@@ -97,7 +96,7 @@ def metadata(target):
             "url": f"/x/videos/{item.pk}",
         }
     try:
-        item = AVResource.objects.prefetch_related("actors", "genres").get(avid=target)
+        item = AVResource.objects.get(avid=target)
     except AVResource.DoesNotExist as exc:
         raise ValueError("影片不存在") from exc
     return {
@@ -400,14 +399,7 @@ def overview(start, end):
     )
     total = sum(days.values())
     active_days = sorted(key for key, value in days.items() if value > 0)
-    streak = current = 0
-    previous = None
-    for day in active_days:
-        date = datetime.strptime(day, "%Y-%m-%d").date()
-        current = (
-            current + 1 if previous and date - previous == timedelta(days=1) else 1
-        )
-        streak, previous = max(streak, current), date
+    streak, _, _ = _longest_streak_span(active_days)
     summary = {
         "year": start.year,
         "watch_seconds": total,
@@ -494,7 +486,7 @@ def overview(start, end):
         },
         "relationships": [
             {"person": person, "tag": tag, "seconds": value}
-            for (person, tag), value in relationships.most_common(24)
+            for (person, tag), value in relationships.most_common(200)
             if value > 0
         ],
         "achievements": [
@@ -511,6 +503,306 @@ def overview(start, end):
             }
             for key, name, field, threshold, rarity in ACHIEVEMENTS
         ],
+    }
+
+
+def _longest_streak_span(sorted_days):
+    best_len = current_len = 0
+    best_start = best_end = cur_start = previous = None
+    for day_str in sorted_days:
+        current_date = datetime.strptime(day_str, "%Y-%m-%d").date()
+        if previous and current_date - previous == timedelta(days=1):
+            current_len += 1
+        else:
+            current_len = 1
+            cur_start = day_str
+        if current_len > best_len:
+            best_len = current_len
+            best_start = cur_start
+            best_end = day_str
+        previous = current_date
+    return best_len, best_start, best_end
+
+
+def _parse_release_year(raw_value):
+    match = re.search(r"(?:19|20)\d{2}", raw_value or "")
+    return int(match.group(0)) if match else None
+
+
+def _build_previous_year_summary(year, current_summary):
+    prev_start = date(year - 1, 1, 1)
+    prev_end = date(year - 1, 12, 31)
+    prev_watch_seconds = 0.0
+    prev_targets = set()
+    prev_day_totals = Counter()
+    for day_val, target, seconds in (
+        VideoDailyStat.objects.filter(day__range=(prev_start, prev_end), seconds__gt=0)
+        .values_list("day", "target", "seconds")
+        .iterator()
+    ):
+        prev_watch_seconds += seconds
+        prev_day_totals[day_val.isoformat()] += seconds
+        if target != "library":
+            prev_targets.add(target)
+    prev_active_days = sorted(d for d, sec in prev_day_totals.items() if sec > 0)
+    prev_streak, _, _ = _longest_streak_span(prev_active_days)
+    prev_watch_rounded = round(prev_watch_seconds, 1)
+    return {
+        "year": year - 1,
+        "has_data": prev_watch_seconds > 0,
+        "watch_seconds": prev_watch_rounded,
+        "videos": len(prev_targets),
+        "active_days": len(prev_active_days),
+        "streak": prev_streak,
+        "deltas": {
+            "watch_seconds": round(
+                current_summary["watch_seconds"] - prev_watch_seconds, 1
+            ),
+            "videos": current_summary["videos"] - len(prev_targets),
+            "active_days": current_summary["active_days"] - len(prev_active_days),
+            "streak": current_summary["streak"] - prev_streak,
+        },
+    }
+
+
+def _build_replay_payload(year, start, end, data):
+    summary = data["summary"]
+    videos = data["videos"]
+    video_map = {item["target"]: item for item in videos}
+
+    monthly_totals = [0.0] * 12
+    monthly_by_target = {m: Counter() for m in range(1, 13)}
+    days_by_target = defaultdict(set)
+    first_month_by_target = {}
+    daily_rows = list(
+        VideoDailyStat.objects.filter(day__range=(start, end), seconds__gt=0)
+        .exclude(target="library")
+        .order_by("day", "target")
+        .values_list("day", "target", "seconds", "metadata")
+    )
+    fallback_meta = {}
+    for day_val, target, seconds, meta in daily_rows:
+        month_idx = day_val.month
+        monthly_totals[month_idx - 1] += seconds
+        monthly_by_target[month_idx][target] += seconds
+        days_by_target[target].add(day_val.isoformat())
+        if target not in first_month_by_target:
+            first_month_by_target[target] = month_idx
+        if target not in fallback_meta and isinstance(meta, dict):
+            fallback_meta[target] = meta
+
+    targets = list(video_map.keys())
+    first_days = (
+        dict(
+            VideoDailyStat.objects.filter(target__in=targets, seconds__gt=0)
+            .values("target")
+            .annotate(first_day=Min("day"))
+            .values_list("target", "first_day")
+        )
+        if targets
+        else {}
+    )
+    first_in_year_map = {
+        t: (t in first_days and start <= first_days[t] <= end) for t in targets
+    }
+
+    session_counts = dict(
+        WatchSession.objects.filter(started_at__date__range=(start, end))
+        .exclude(target="library")
+        .values("target")
+        .annotate(count=Count("id"))
+        .values_list("target", "count")
+    )
+
+    # Streak detail
+    active_days = sorted(d for d, sec in data["timeline"].items() if sec > 0)
+    streak_len, streak_start, streak_end = _longest_streak_span(active_days)
+    streak_totals = Counter()
+    if streak_start and streak_end:
+        for day_val, target, seconds, _ in daily_rows:
+            day_iso = day_val.isoformat()
+            if streak_start <= day_iso <= streak_end:
+                streak_totals[target] += seconds
+    total_streak_sec = sum(streak_totals.values()) or 1.0
+    streak_videos = [
+        {
+            "target": target,
+            "title": (
+                video_map.get(target, {}).get("title")
+                or fallback_meta.get(target, {}).get("title")
+                or target
+            ),
+            "url": (
+                video_map.get(target, {}).get("url")
+                or fallback_meta.get(target, {}).get("url")
+                or ""
+            ),
+            "seconds": round(sec, 1),
+            "share_pct": round(sec / total_streak_sec * 100, 1),
+        }
+        for target, sec in sorted(
+            streak_totals.items(), key=lambda pair: (-pair[1], pair[0])
+        )[:12]
+    ]
+
+    # Era breakdown (new / recent / classic + discovery)
+    avids = [t for t in targets if not t.startswith("x:")]
+    xpks = [int(t[2:]) for t in targets if t.startswith("x:") and t[2:].isdigit()]
+    release_years = {}
+    if avids:
+        for avid, rel in AVResource.objects.filter(avid__in=avids).values_list(
+            "avid", "release_date"
+        ):
+            release_years[avid] = _parse_release_year(rel)
+    if xpks:
+        for pk, created_at in XVideo.objects.filter(pk__in=xpks).values_list(
+            "pk", "created_at"
+        ):
+            release_years[f"x:{pk}"] = created_at.year if created_at else None
+
+    new_sec = recent_sec = classic_sec = discovery_sec = 0.0
+    total_video_sec = sum(v["seconds"] for v in videos)
+    for item in videos:
+        t = item["target"]
+        sec = item["seconds"]
+        rel_year = release_years.get(t)
+        if rel_year == year:
+            new_sec += sec
+        elif rel_year is not None and (year - 3) <= rel_year < year:
+            recent_sec += sec
+        else:
+            classic_sec += sec
+        if first_in_year_map.get(t):
+            discovery_sec += sec
+
+    def _pct(part, whole):
+        return round(part / whole * 100, 1) if whole > 0 else 0.0
+
+    era_breakdown = {
+        "new_seconds": round(new_sec, 1),
+        "recent_seconds": round(recent_sec, 1),
+        "classic_seconds": round(classic_sec, 1),
+        "new_pct": _pct(new_sec, total_video_sec),
+        "recent_pct": _pct(recent_sec, total_video_sec),
+        "classic_pct": _pct(classic_sec, total_video_sec),
+        "discovery_seconds": round(discovery_sec, 1),
+        "discovery_pct": _pct(discovery_sec, total_video_sec),
+    }
+
+    def _video_metrics(item):
+        t = item["target"]
+        v_months = [round(monthly_by_target[m].get(t, 0.0), 1) for m in range(1, 13)]
+        v_total = item["seconds"] or 1.0
+        v_month_pcts = [round(ms / v_total * 100, 1) for ms in v_months]
+        v_streak, _, _ = _longest_streak_span(sorted(days_by_target[t]))
+        sessions = session_counts.get(t) or len(days_by_target[t])
+        return {
+            "target": t,
+            "title": item.get("title") or t,
+            "url": item.get("url") or "",
+            "seconds": round(item["seconds"], 1),
+            "share_pct": _pct(item["seconds"], total_video_sec),
+            "sessions": sessions,
+            "longest_streak": v_streak,
+            "coverage": item.get("coverage"),
+            "replay_seconds": round(item.get("replay_seconds", 0.0), 1),
+            "first_in_year": first_in_year_map.get(t, False),
+            "first_month": first_month_by_target.get(t),
+            "monthly_seconds": v_months,
+            "monthly_pcts": v_month_pcts,
+        }
+
+    top_spotlights = []
+    for item in videos[:5]:
+        base = _video_metrics(item)
+        if (
+            base["replay_seconds"] >= item["seconds"] * 0.4
+            and base["replay_seconds"] > 0
+        ):
+            tagline = "反覆回味的年度心頭好"
+        elif (item.get("coverage") or 0) >= 0.8:
+            tagline = "從頭看到尾的沉浸體驗"
+        elif base["first_in_year"] and base["first_month"]:
+            tagline = f"在 {base['first_month']} 月首次邂逅這部作品"
+        else:
+            tagline = "今年陪伴你最久的作品之一"
+        base["tagline"] = tagline
+        base["people"] = list(item.get("people") or [])[:4]
+        base["tags"] = list(item.get("tags") or [])[:5]
+        base["segments"] = [
+            seg for seg in data["segments"] if seg["target"] == item["target"]
+        ][:3]
+        top_spotlights.append(base)
+
+    total_watch = summary["watch_seconds"] or 0.0
+    monthly_breakdown = []
+    for m in range(1, 13):
+        m_sec = round(monthly_totals[m - 1], 1)
+        m_items = sorted(
+            monthly_by_target[m].items(), key=lambda pair: (-pair[1], pair[0])
+        )
+        m_videos = [
+            {
+                "target": t,
+                "title": (
+                    video_map.get(t, {}).get("title")
+                    or fallback_meta.get(t, {}).get("title")
+                    or t
+                ),
+                "url": (
+                    video_map.get(t, {}).get("url")
+                    or fallback_meta.get(t, {}).get("url")
+                    or ""
+                ),
+                "seconds": round(sec, 1),
+                "month_share_pct": _pct(sec, m_sec),
+                "first_in_year": first_in_year_map.get(t, False),
+            }
+            for t, sec in m_items
+        ]
+        monthly_breakdown.append(
+            {
+                "month": m,
+                "seconds": m_sec,
+                "share_pct": _pct(m_sec, total_watch),
+                "videos": m_videos,
+            }
+        )
+
+    radar_items = list(data["tags"][:6])
+    if len(radar_items) < 3:
+        seen_labels = {item["name"] for item in radar_items}
+        for person in data["people"]:
+            if person["name"] not in seen_labels:
+                radar_items.append(person)
+                seen_labels.add(person["name"])
+            if len(radar_items) >= 6:
+                break
+    max_radar = max((item["seconds"] for item in radar_items), default=0.0)
+    radar_axes = [
+        {
+            "label": item["name"],
+            "seconds": round(item["seconds"], 1),
+            "score": _pct(item["seconds"], max_radar),
+        }
+        for item in radar_items
+    ]
+
+    all_videos = [_video_metrics(item) for item in videos]
+
+    return {
+        "previous_year": _build_previous_year_summary(year, summary),
+        "streak_detail": {
+            "days": streak_len,
+            "start": streak_start,
+            "end": streak_end,
+            "videos": streak_videos,
+        },
+        "era_breakdown": era_breakdown,
+        "top_spotlights": top_spotlights,
+        "monthly_breakdown": monthly_breakdown,
+        "radar_axes": radar_axes,
+        "all_videos": all_videos,
     }
 
 
@@ -585,6 +877,7 @@ def recap(year, *, persist=True):
         ("年度總結", data["analysis"]["narrative"]),
     ]
     data["chapters"] = [{"title": title, "text": text} for title, text in chapters]
+    data["replay"] = _build_replay_payload(year, start, end, data)
     data["provisional"] = year == timezone.localdate().year
     # Current year is a live preview. Completed years are immutable snapshots.
     if persist and not data["provisional"]:

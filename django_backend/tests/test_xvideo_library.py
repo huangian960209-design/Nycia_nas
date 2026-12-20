@@ -1,12 +1,16 @@
 """X 影片庫掃描、串流與播放進度。"""
 
 import asyncio
+import errno
+from collections import Counter
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from django.utils import timezone
 from nassav.models import XCreator, XVideo
 from nassav.xvideo.sidecar import TweetSidecar, parse_tweet_html, render_tweet_html
+from nassav.xvideo.watch import _signature
 
 
 @pytest.mark.parametrize(
@@ -43,8 +47,6 @@ def _body(response) -> bytes:
 def test_xvideo_large_range_is_lazy_async_and_closes_after_cancel(
     tmp_path, monkeypatch
 ):
-    from pathlib import Path
-
     from nassav.xvideo.views import XVideoStreamView
 
     path = tmp_path / "large.mp4"
@@ -111,6 +113,93 @@ def _video(directory, relative: str, payload: bytes = b"0123456789abcdef"):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(payload)
     return path
+
+
+def test_watch_signature_stats_each_file_once_per_poll(tmp_path, monkeypatch):
+    assert _signature(tmp_path / "missing") == ()
+    clips = [
+        _video(tmp_path, "nested/clip.mp4"),
+        _video(tmp_path, "empty.tmp", b""),
+        _video(tmp_path, ".folder/post.html", b"meta"),
+    ]
+    _video(tmp_path, "nested/.hidden.mp4")
+    original_stat = Path.stat
+    calls = Counter()
+
+    def tracked_stat(path, *, follow_symlinks=True):
+        if path in clips:
+            calls[path] += 1
+        return original_stat(path, follow_symlinks=follow_symlinks)
+
+    monkeypatch.setattr(Path, "stat", tracked_stat)
+    for poll in (1, 2):
+        expected = []
+        for path in clips:
+            info = original_stat(path)
+            expected.append((str(path), info.st_size, info.st_mtime_ns))
+        assert _signature(tmp_path) == tuple(sorted(expected))
+        assert calls == {path: poll for path in clips}
+        if poll == 1:
+            clips[0].write_bytes(b"updated")
+
+
+def test_watch_signature_follows_links_and_skips_broken_ones(tmp_path, monkeypatch):
+    root = tmp_path / "library"
+    link = _video(root, "link.mp4")
+    target = _video(tmp_path, "actual.mp4", b"linked")
+    original_stat = Path.stat
+    info = target.stat()
+
+    # Simulate a link on Windows without requiring symlink creation privileges.
+    def linked_stat(path, *, follow_symlinks=True):
+        if path == link and follow_symlinks:
+            path = target
+        return original_stat(path, follow_symlinks=follow_symlinks)
+
+    monkeypatch.setattr(Path, "stat", linked_stat)
+    assert _signature(root) == ((str(link), info.st_size, info.st_mtime_ns),)
+    target.unlink()
+    assert _signature(root) == ()
+
+
+def test_watch_signature_preserves_read_errors(tmp_path, monkeypatch):
+    clip = _video(tmp_path, "clip.mp4")
+    original_stat = Path.stat
+
+    def denied_stat(path, *, follow_symlinks=True):
+        if path == clip:
+            raise PermissionError(errno.EACCES, "unreadable")
+        return original_stat(path, follow_symlinks=follow_symlinks)
+
+    monkeypatch.setattr(Path, "stat", denied_stat)
+    try:
+        clip.is_file()
+    except PermissionError:
+        with pytest.raises(PermissionError):
+            _signature(tmp_path)
+    else:
+        assert _signature(tmp_path) == ()
+
+
+def test_watch_signature_does_not_report_transient_read_failure_as_removal(
+    tmp_path, monkeypatch
+):
+    clip = _video(tmp_path, "clip.mp4")
+    previous = _signature(tmp_path)
+    original_stat = Path.stat
+    fail_once = True
+
+    def transient_stat(path, *, follow_symlinks=True):
+        nonlocal fail_once
+        if path == clip and fail_once:
+            fail_once = False
+            raise PermissionError(errno.EACCES, "temporarily unreadable")
+        return original_stat(path, follow_symlinks=follow_symlinks)
+
+    monkeypatch.setattr(Path, "stat", transient_stat)
+    with pytest.raises(PermissionError):
+        _signature(tmp_path)
+    assert _signature(tmp_path) == previous
 
 
 def _extension_html(

@@ -20,6 +20,12 @@ class Photo(models.Model):
     source_signature = models.CharField(max_length=80, blank=True, default="")
     source_url = models.URLField(blank=True, default="")
     source_account = models.CharField(max_length=255, blank=True, default="")
+    source_post_key = models.CharField(
+        max_length=255, blank=True, default="", db_index=True
+    )
+    media_order = models.PositiveIntegerField(default=0)
+    post_text = models.TextField(blank=True, default="")
+    rating = models.PositiveSmallIntegerField(default=0, db_index=True)
     viewed_at = models.DateTimeField(null=True, blank=True, db_index=True)
     view_count = models.PositiveIntegerField(default=0)
     is_favorite = models.BooleanField(default=False, db_index=True)

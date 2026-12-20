@@ -800,6 +800,9 @@ class XVideo(models.Model):
 class OperatorProfile(models.Model):
     """Visual profile metadata (avatar color) for an operator account."""
 
+    if TYPE_CHECKING:
+        user_id: int
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,

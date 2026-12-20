@@ -2,7 +2,8 @@
 Celery异步任务定义
 """
 
-from typing import Any, Dict, List
+import json
+from typing import Any, Dict, List, cast
 
 import redis
 from celery import shared_task
@@ -111,6 +112,10 @@ def is_task_existed(avid: str):
     return False
 
 
+def _progress_key(avid: str) -> str:
+    return f"nassav:task_progress:{avid.upper()}"
+
+
 def set_task_progress(
     avid: str,
     percent: float,
@@ -129,7 +134,7 @@ def set_task_progress(
         downloaded: 已下载大小（可选）
     """
     redis_client = get_redis_client()
-    progress_key = f"nassav:task_progress:{avid.upper()}"
+    progress_key = _progress_key(avid)
     progress_data = {
         "percent": percent,
         "speed": speed,
@@ -140,7 +145,13 @@ def set_task_progress(
     if downloaded is not None:
         progress_data["downloaded"] = downloaded
     # 设置过期时间为1小时
-    redis_client.setex(progress_key, 3600, __import__("json").dumps(progress_data))
+    redis_client.setex(progress_key, 3600, json.dumps(progress_data))
+
+
+def _decode_progress(value) -> Dict[str, Any] | None:
+    if isinstance(value, Exception):
+        raise value
+    return json.loads(value) if value else None
 
 
 def get_task_progress(avid: str, redis_client=None) -> Dict[str, Any] | None:
@@ -156,11 +167,7 @@ def get_task_progress(avid: str, redis_client=None) -> Dict[str, Any] | None:
     """
     if redis_client is None:
         redis_client = get_redis_client()
-    progress_key = f"nassav:task_progress:{avid.upper()}"
-    progress_str = redis_client.get(progress_key)
-    if progress_str:
-        return __import__("json").loads(progress_str)
-    return None
+    return _decode_progress(redis_client.get(_progress_key(avid)))
 
 
 def remove_task_progress(avid: str):
@@ -171,8 +178,7 @@ def remove_task_progress(avid: str):
         avid: 视频ID
     """
     redis_client = get_redis_client()
-    progress_key = f"nassav:task_progress:{avid.upper()}"
-    redis_client.delete(progress_key)
+    redis_client.delete(_progress_key(avid))
 
 
 def get_task_queue_status() -> Dict[str, Any]:
@@ -329,7 +335,7 @@ def add_task_to_queue(avid: str, task_id: str, task_type: str = "download"):
         "created_at": time.time(),
     }
     # 使用 HSET 存储，key 为 avid，value 为任务数据 JSON
-    redis_client.hset(queue_key, avid.upper(), __import__("json").dumps(task_data))
+    redis_client.hset(queue_key, avid.upper(), json.dumps(task_data))
     # 设置整个 hash 的过期时间（24小时）
     redis_client.expire(queue_key, 86400)
 
@@ -347,12 +353,13 @@ def update_task_state_in_queue(avid: str, state: str):
     avid_upper = avid.upper()
 
     # 获取现有任务数据
-    task_data_str = redis_client.hget(queue_key, avid_upper)
+    # redis.from_url creates a synchronous client. The HGET stub also covers asyncio.
+    task_data_str = cast(str | bytes | None, redis_client.hget(queue_key, avid_upper))
     if task_data_str:
-        task_data = __import__("json").loads(task_data_str)
+        task_data = json.loads(task_data_str)
         task_data["state"] = state
         task_data["updated_at"] = __import__("time").time()
-        redis_client.hset(queue_key, avid_upper, __import__("json").dumps(task_data))
+        redis_client.hset(queue_key, avid_upper, json.dumps(task_data))
 
 
 def remove_task_from_queue(avid: str):
@@ -365,6 +372,20 @@ def remove_task_from_queue(avid: str):
     redis_client = get_redis_client()
     queue_key = "nassav:task_queue"
     redis_client.hdel(queue_key, avid.upper())
+
+
+def _read_queue_progress(redis_client, keys: list[str]) -> list[Any] | None:
+    if not keys:
+        return []
+    try:
+        # GET keeps per-key errors distinguishable from missing progress.
+        with redis_client.pipeline(transaction=False) as pipe:
+            for key in keys:
+                pipe.get(key)
+            return pipe.execute(raise_on_error=False)
+    except Exception as exc:
+        logger.warning(f"批量读取下载进度失败，改为逐项读取: {exc}")
+        return None
 
 
 def get_full_task_queue() -> Dict[str, Any]:
@@ -389,16 +410,28 @@ def get_full_task_queue() -> Dict[str, Any]:
                 "total_count": 0,
             }
 
-        # 解析任务数据
-        all_tasks = []
+        # 先验证任务编号，避免坏记录让进度与任务错位。
+        parsed_tasks = []
+        progress_keys = []
         for task_json in all_tasks_data.values():
             try:
-                task = __import__("json").loads(task_json)
+                task = json.loads(task_json)
+                progress_keys.append(_progress_key(task["avid"]))
+                parsed_tasks.append(task)
+            except Exception as e:
+                logger.error(f"解析任务数据失败: {e}")
 
-                # 为每个任务添加进度信息（如果有）
-                progress = get_task_progress(task["avid"], redis_client=redis_client)
+        values = _read_queue_progress(redis_client, progress_keys)
+        all_tasks = []
+        for index, task in enumerate(parsed_tasks):
+            try:
+                if values is None:
+                    progress = get_task_progress(
+                        task["avid"], redis_client=redis_client
+                    )
+                else:
+                    progress = _decode_progress(values[index])
                 if progress:
-                    # 包含所有可用的进度字段
                     task["progress"] = progress
 
                 all_tasks.append(task)

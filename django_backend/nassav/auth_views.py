@@ -1,6 +1,7 @@
 """Browser session entry points; business API permissions live in ``access``."""
 
 import json
+from typing import cast
 
 from django.contrib.auth import (
     authenticate,
@@ -9,9 +10,11 @@ from django.contrib.auth import (
     logout,
     update_session_auth_hash,
 )
+from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Field
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
@@ -62,7 +65,7 @@ def _serialize_profiles() -> list[dict]:
     ]
 
 
-def _parse_json_dict(request) -> tuple[dict | None, JsonResponse | None]:
+def _parse_json_dict(request) -> tuple[dict, None] | tuple[None, JsonResponse]:
     try:
         payload = json.loads(request.body)
     except (json.JSONDecodeError, UnicodeDecodeError):
@@ -80,7 +83,8 @@ def _validate_username(raw_username) -> tuple[str | None, str | None]:
         return None, "请输入有效的用户名"
     user_model = get_user_model()
     try:
-        user_model._meta.get_field("username").run_validators(username)
+        username_field = cast(Field, user_model._meta.get_field("username"))
+        username_field.run_validators(username)
     except ValidationError:
         return (
             None,
@@ -139,7 +143,7 @@ def login_view(request):
         return _response(429, "登录尝试过于频繁，请稍后再试")
 
     payload, error = _parse_json_dict(request)
-    if error:
+    if payload is None:
         return error
     username = payload.get("username")
     password = payload.get("password")
@@ -169,12 +173,13 @@ def login_view(request):
 def setup_view(request):
     """Create the initial operator superuser account when none exists yet."""
     payload, error = _parse_json_dict(request)
-    if error:
+    if payload is None:
         return error
 
     username, username_error = _validate_username(payload.get("username"))
     if username_error:
         return _response(400, username_error)
+    assert username is not None
 
     password = payload.get("password")
     password_error = _validate_password(password)
@@ -187,7 +192,7 @@ def setup_view(request):
     if color_error:
         return _response(400, color_error)
 
-    user_model = get_user_model()
+    user_model = cast(type[User], get_user_model())
     with transaction.atomic():
         if has_operator():
             return _response(409, "管理员账号已存在，请直接登录")
@@ -248,12 +253,13 @@ def profiles_view(request):
         )
 
     payload, error = _parse_json_dict(request)
-    if error:
+    if payload is None:
         return error
 
     username, username_error = _validate_username(payload.get("username"))
     if username_error:
         return _response(400, username_error)
+    assert username is not None
 
     password = payload.get("password")
     password_error = _validate_password(password)
@@ -272,7 +278,7 @@ def profiles_view(request):
     if color_error:
         return _response(400, color_error)
 
-    user_model = get_user_model()
+    user_model = cast(type[User], get_user_model())
     with transaction.atomic():
         if user_model.objects.filter(username=username).exists():
             return _response(409, "该用户名已被使用")
@@ -323,7 +329,7 @@ def profile_detail_view(request, user_id: int):
         )
 
     payload, error = _parse_json_dict(request)
-    if error:
+    if payload is None:
         return error
 
     new_username = target.get_username()

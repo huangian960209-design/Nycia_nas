@@ -26,7 +26,7 @@ from .serializers import (
     UserSettingSerializer,
     UserSettingUpdateSerializer,
 )
-from .services import list_resources, source_manager
+from .services import list_home_feed, list_resources, source_manager
 from .storage_paths import (
     get_video_storage_config,
     update_video_storage_dir,
@@ -548,8 +548,31 @@ class ResourcesListView(SchemaAPIView):
     """GET /api/resources/ - consolidated resource listing with filters/pagination"""
 
     def get(self, request):
+        from .serializers import ResourceSummarySerializer
+
         # support legacy sort_by / order params from older endpoints
         params = request.query_params.copy()
+        feed = params.get("feed")
+        if feed in ("added", "continue"):
+            from .models import XVideo
+            from .xvideo.serialize import video_dict
+
+            items, pagination = list_home_feed(
+                feed=feed,
+                page=_parse_positive_int(params.get("page"), 1),
+                page_size=min(_parse_positive_int(params.get("page_size"), 10), 200),
+            )
+            summary = ResourceSummarySerializer()
+            data = [
+                item
+                if isinstance(item, dict)
+                else {**video_dict(item), "media_kind": "x"}
+                if isinstance(item, XVideo)
+                else summary.to_representation(item)
+                for item in items
+            ]
+            return build_response(200, "success", data, pagination=pagination)
+
         sort_by = params.get("sort_by")
         order = params.get("order", "desc")
         if sort_by:
@@ -558,6 +581,7 @@ class ResourcesListView(SchemaAPIView):
                 "metadata_create_time": "metadata_created_at",
                 "metadata_update_time": "metadata_updated_at",
                 "video_create_time": "video_saved_at",
+                "last_watched_time": "last_watched_at",
                 "source": "source",
                 "rating": "rating",
             }
@@ -569,9 +593,6 @@ class ResourcesListView(SchemaAPIView):
                     params["ordering"] = sort_field
 
         objs, pagination = list_resources(params)
-        # reuse ResourceSummarySerializer
-        from .serializers import ResourceSummarySerializer
-
         serializer = ResourceSummarySerializer(objs, many=True)
 
         # return standardized envelope with pagination field

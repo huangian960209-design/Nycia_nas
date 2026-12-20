@@ -8,6 +8,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from stat import S_ISREG
 
 logger = logging.getLogger(__name__)
 _started = False
@@ -18,11 +19,16 @@ def _signature(root: Path) -> tuple:
         return ()
     items = []
     for path in root.rglob("*"):
-        if not path.is_file() or path.name.startswith("."):
-            continue
         try:
             stat = path.stat()
+        except (FileNotFoundError, NotADirectoryError, ValueError):
+            continue
         except OSError:
+            # 沿用 pathlib 的錯誤處理。若檔案已恢復可讀，保留前一輪快照。
+            if path.is_file():
+                raise
+            continue
+        if not S_ISREG(stat.st_mode) or path.name.startswith("."):
             continue
         items.append((str(path), stat.st_size, stat.st_mtime_ns))
     return tuple(sorted(items))

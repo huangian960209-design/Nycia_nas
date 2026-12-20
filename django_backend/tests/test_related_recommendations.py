@@ -67,6 +67,27 @@ def test_resource_related_sections(
 
 
 @pytest.mark.django_db
+def test_overlapping_related_works_read_anchor_relations_only_once(
+    resource_factory, django_assert_max_num_queries
+):
+    from nassav.recommendation.related_recommendations import build_related_works
+
+    anchor = resource_factory(avid="REL-010", metadata={"series": "shared"})
+    peer = resource_factory(avid="REL-011", metadata={"series": "shared"})
+    peer.actors.add(anchor.actors.create(name="Actor"))
+    peer.publishers.add(anchor.publishers.create(name="Publisher"))
+    peer.genres.add(anchor.genres.create(name="Genre"))
+
+    # Anchor and three relation IDs, then candidates and genres per section.
+    with django_assert_max_num_queries(12):
+        result = build_related_works(anchor.avid)
+    assert [section["id"] for section in result["sections"]] == ["series"]
+    items = result["sections"][0]["items"]
+    assert [item["avid"] for item in items] == [peer.avid]
+    assert items[0]["genres"] == ["Genre"]
+
+
+@pytest.mark.django_db
 def test_resource_related_not_found(api_client):
     response = api_client.get("/nassav/api/resource/NO-SUCH/related")
     assert response.status_code == 404

@@ -31,7 +31,7 @@ def test_publishers_list(api_client, publisher_factory, resource_factory):
 def test_resources_filter_by_publisher(api_client, publisher_factory, resource_factory):
     publisher = publisher_factory(name="Moodyz")
     a = resource_factory(avid="PUB-A")
-    b = resource_factory(avid="PUB-B")
+    resource_factory(avid="PUB-B")
     a.publishers.add(publisher)
 
     response = api_client.get("/nassav/api/resources", {"publisher": publisher.id})

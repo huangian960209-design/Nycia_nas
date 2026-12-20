@@ -38,6 +38,7 @@ from .photo_views import (
     PhotoImageView,
     PhotoScanView,
     PhotoViewedView,
+    PhotoPostsView,
 )
 
 app_name = "nassav"
@@ -51,6 +52,7 @@ urlpatterns = [
         name="subtitle-track",
     ),
     path("api/photos", PhotosView.as_view(), name="photos"),
+    path("api/photos/posts", PhotoPostsView.as_view(), name="photo-posts"),
     path("api/photos/scan", PhotoScanView.as_view(), name="photo-scan"),
     path(
         "api/photos/<uuid:photo_id>/viewed",

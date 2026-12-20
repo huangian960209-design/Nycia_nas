@@ -14,6 +14,7 @@ from .photo_library import (
     upload_photo,
     scan_photos,
     delete_source_files,
+    list_photo_posts,
 )
 from .photo_models import Photo
 from .views import SchemaAPIView
@@ -36,22 +37,16 @@ class PhotosView(SchemaAPIView):
             rows = rows.filter(is_favorite=True)
         if request.query_params.get("recent") == "true":
             rows = rows.filter(viewed_at__isnull=False).order_by("-viewed_at", "-id")
+        # Filter options always describe the entire library, even on a filtered page.
+        all_tags: set[str] = set()
+        all_albums: set[str] = set()
+        options = Photo.objects.order_by().values_list("tags", "albums")
+        for tags, albums in options.iterator():
+            all_tags.update(tags)
+            all_albums.update(albums)
+
         # JSON containment is unavailable on SQLite; exact tag matching stays portable.
         tag = request.query_params.get("tag", "").strip()
-        all_tags = sorted(
-            {
-                tag
-                for tags in Photo.objects.values_list("tags", flat=True)
-                for tag in tags
-            }
-        )
-        all_albums = sorted(
-            {
-                album
-                for albums in Photo.objects.values_list("albums", flat=True)
-                for album in albums
-            }
-        )
         if tag:
             rows = rows.filter(
                 pk__in=[
@@ -84,8 +79,8 @@ class PhotosView(SchemaAPIView):
             "success",
             {
                 "items": [photo_data(row) for row in rows[offset : offset + page_size]],
-                "tags": all_tags,
-                "albums": all_albums,
+                "tags": sorted(all_tags),
+                "albums": sorted(all_albums),
             },
             {"page": page, "page_size": page_size, "total": count},
         )
@@ -118,9 +113,14 @@ class PhotoDetailView(SchemaAPIView):
                 if not isinstance(payload["is_favorite"], bool):
                     raise ValueError("收藏狀態必須為布林值")
                 photo.is_favorite = payload["is_favorite"]
+            if "rating" in payload:
+                rating = payload["rating"]
+                if isinstance(rating, bool) or not isinstance(rating, int) or not 0 <= rating <= 4:
+                    raise ValueError("評分必須為 0–4 的整數")
+                photo.rating = rating
         except ValueError as exc:
             return build_response(400, str(exc))
-        photo.save(update_fields=["title", "tags", "albums", "is_favorite"])
+        photo.save(update_fields=["title", "tags", "albums", "is_favorite", "rating"])
         return build_response(200, "success", photo_data(photo))
 
     def delete(self, request, photo_id):
@@ -176,3 +176,27 @@ class PhotoViewedView(SchemaAPIView):
 class PhotoScanView(SchemaAPIView):
     def post(self, request):
         return build_response(200, "success", scan_photos())
+
+
+class PhotoPostsView(SchemaAPIView):
+    def get(self, request):
+        try:
+            page = max(1, int(request.query_params.get("page", 1)))
+            page_size = min(100, max(1, int(request.query_params.get("page_size", 10))))
+            min_rating = max(0, int(request.query_params.get("min_rating", 0)))
+        except (ValueError, TypeError):
+            return build_response(400, "分頁或評分參數無效")
+        favorite = request.query_params.get("favorite") == "true"
+        sort = request.query_params.get("sort", "newest")
+        if sort not in {"newest", "random"}:
+            sort = "newest"
+        seed = request.query_params.get("seed", "posts")[:64]
+        items, pagination = list_photo_posts(
+            page=page,
+            page_size=page_size,
+            favorite=favorite,
+            min_rating=min_rating,
+            sort=sort,
+            seed=seed,
+        )
+        return build_response(200, "success", items, pagination=pagination)

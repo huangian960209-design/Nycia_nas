@@ -13,6 +13,7 @@ from loguru import logger
 from nassav.constants import HEADERS
 from nassav.m3u8downloader import M3u8DownloaderBase, N_m3u8DL_RE
 from nassav.m3u8downloader.MissAVHLS import MissAVHLS
+from nassav.resource_user_fields import normalize_rating
 from nassav.source.SourceManager import SourceManager, source_manager
 from nassav.utils import parse_duration
 
@@ -183,11 +184,7 @@ video_download_service = VideoDownloadService(
 
 
 def resource_queryset(params):
-    """Return (objects, pagination) for resources list based on params dict/querydict.
-
-    Supported params: file_exists (true/false), source (comma separated), ordering,
-    page, page_size.
-    """
+    """Apply shared resource filters before listing, region lookup or random selection."""
     from nassav.models import AVResource
 
     qs = AVResource.objects.all()
@@ -278,6 +275,13 @@ def resource_queryset(params):
     elif str(params.get("has_rating", "")).lower() in {"false", "0"}:
         qs = qs.filter(rating=0)
 
+    try:
+        min_rating = normalize_rating(params.get("min_rating"))
+    except ValueError:
+        min_rating = 0
+    if min_rating:
+        qs = qs.filter(rating__gte=min_rating)
+
     # Search titles, notes and explicit actor/genre/publisher prefixes.
     search = params.get("search")
     if search:
@@ -308,8 +312,174 @@ def pick_random_resource(params):
     return random_pick_resource(resource_queryset(params))
 
 
+def list_home_feed(feed: str, page: int, page_size: int):
+    """Page the shared timeline before loading each type of card."""
+    from django.db.models import F, Q, Value
+    from django.db.models.functions import Coalesce
+
+    from nassav.models import AVResource, XVideo
+
+    if feed == "added":
+        from nassav.photo_library import build_photo_posts
+        from nassav.photo_models import Photo
+        from nassav.xvideo.sidecar import filename_media_identity
+
+        # Collect photo groups first so mixed XVideo clips are excluded from standalone rows.
+        photo_groups: dict[str, dict] = {}
+        for row in Photo.objects.order_by().values("id", "source_post_key", "created_at"):
+            post_key = row["source_post_key"] or f"photo:{row['id']}"
+            group = photo_groups.get(post_key)
+            if group is None:
+                photo_groups[post_key] = {
+                    "feed_time": row["created_at"],
+                    "ids": [row["id"]],
+                }
+            else:
+                group["ids"].append(row["id"])
+                if row["created_at"] > group["feed_time"]:
+                    group["feed_time"] = row["created_at"]
+
+        photo_x_keys = {key for key in photo_groups if key.startswith("x:")}
+        entries: list[tuple] = []
+
+        for row in (
+            AVResource.objects.order_by()
+            .annotate(feed_time=Coalesce("metadata_created_at", "created_at"))
+            .values("id", "avid", "feed_time")
+        ):
+            entries.append((row["feed_time"], "av", row["avid"], row["id"], row["id"]))
+
+        for row in XVideo.objects.order_by().values("id", "relative_path", "created_at"):
+            _acc, tweet_id, _serial = filename_media_identity(row["relative_path"])
+            if tweet_id and f"x:{tweet_id}" in photo_x_keys:
+                continue
+            entries.append((row["created_at"], "x", "", -row["id"], row["id"]))
+
+        for post_key, group in photo_groups.items():
+            entries.append((group["feed_time"], "post", "", 0, post_key))
+
+        # Order newest first; break timestamp ties deterministically: av, post, x.
+        entries.sort(
+            key=lambda e: (
+                e[0],
+                {"av": 3, "post": 2, "x": 1}[e[1]],
+                e[2],
+                e[3],
+                str(e[4]),
+            ),
+            reverse=True,
+        )
+        # Re-apply exact tie-break for AV (ascending avid) when timestamps match.
+        from functools import cmp_to_key
+
+        def _cmp_added(a, b):
+            if a[0] != b[0]:
+                return -1 if a[0] > b[0] else 1
+            if a[1] != b[1]:
+                order = {"av": 0, "post": 1, "x": 2}
+                return -1 if order[a[1]] < order[b[1]] else 1
+            if a[1] == "av":
+                return -1 if a[2] < b[2] else (1 if a[2] > b[2] else 0)
+            if a[1] == "x":
+                return -1 if a[4] > b[4] else (1 if a[4] < b[4] else 0)
+            return -1 if str(a[4]) > str(b[4]) else (1 if str(a[4]) < str(b[4]) else 0)
+
+        entries.sort(key=cmp_to_key(_cmp_added))
+        paginator = Paginator(entries, page_size)
+        current = paginator.get_page(page)
+        page_entries = list(current.object_list)
+
+        av_ids = [pk for _t, kind, _a, _i, pk in page_entries if kind == "av"]
+        x_ids = [pk for _t, kind, _a, _i, pk in page_entries if kind == "x"]
+        post_keys = [pk for _t, kind, _a, _i, pk in page_entries if kind == "post"]
+
+        av_map = (
+            AVResource.objects.defer("metadata", "m3u8")
+            .prefetch_related("genres")
+            .in_bulk(av_ids)
+            if av_ids
+            else {}
+        )
+        x_map = (
+            XVideo.objects.prefetch_related("creators", "tags").in_bulk(x_ids)
+            if x_ids
+            else {}
+        )
+        post_map: dict[str, dict] = {}
+        if post_keys:
+            selected_photo_ids = [
+                pid for key in post_keys for pid in photo_groups[key]["ids"]
+            ]
+            selected_photos = Photo.objects.filter(id__in=selected_photo_ids)
+            for post in build_photo_posts(selected_photos, include_xvideos=True):
+                post_map[post["post_key"]] = post
+
+        cards = {"av": av_map, "x": x_map, "post": post_map}
+        items = [
+            cards[kind][pk] for _t, kind, _a, _i, pk in page_entries if pk in cards[kind]
+        ]
+        return items, {
+            "feed": feed,
+            "total": paginator.count,
+            "page": current.number,
+            "page_size": page_size,
+            "pages": paginator.num_pages,
+        }
+
+    # Clear the default orderings before UNION ALL and compare full database timestamps.
+    resources = AVResource.objects.order_by()
+    videos = XVideo.objects.order_by()
+    if feed == "continue":
+        unfinished = Q(
+            watched=False,
+            last_watched_at__isnull=False,
+            playback_position_seconds__gt=0,
+        ) & (
+            Q(duration__isnull=True)
+            | Q(duration=0)
+            | Q(duration__gt=F("playback_position_seconds"))
+        )
+        resources = resources.filter(unfinished)
+        videos = videos.filter(unfinished)
+        resource_time = video_time = F("last_watched_at")
+        id_order = "id"
+    else:
+        raise ValueError("Unsupported home feed")
+
+    av = resources.values(
+        "id", feed_time=resource_time, media_kind=Value("av"), sort_avid=F("avid")
+    )
+    x = videos.values(
+        "id", feed_time=video_time, media_kind=Value("x"), sort_avid=Value("")
+    )
+    timeline = av.union(x, all=True).order_by(
+        "-feed_time", "media_kind", "sort_avid", id_order
+    )
+    paginator = Paginator(timeline, page_size)
+    current = paginator.get_page(page)
+    keys = [(row["media_kind"], row["id"]) for row in current.object_list]
+    cards = {
+        "av": AVResource.objects.defer("metadata", "m3u8")
+        .prefetch_related("genres")
+        .in_bulk([pk for kind, pk in keys if kind == "av"]),
+        "x": XVideo.objects.prefetch_related("creators", "tags").in_bulk(
+            [pk for kind, pk in keys if kind == "x"]
+        ),
+    }
+    # A video may have been deleted between the timeline and card queries.
+    items = [cards[kind][pk] for kind, pk in keys if pk in cards[kind]]
+    return items, {
+        "feed": feed,
+        "total": paginator.count,
+        "page": current.number,
+        "page_size": page_size,
+        "pages": paginator.num_pages,
+    }
+
+
 def list_resources(params):
-    qs = resource_queryset(params)
+    # Summary rows can filter on metadata.series without loading the full JSON or stream URL.
+    qs = resource_queryset(params).defer("metadata", "m3u8")
     downloaded_feed = bool(params.get("anchor_avid")) or str(
         params.get("downloaded_feed", "")
     ).lower() in {"true", "1"}
@@ -319,6 +489,12 @@ def list_resources(params):
         qs = qs.filter(file_exists=True).order_by(
             F("video_saved_at").desc(nulls_last=True), "avid"
         )
+    elif params.get("ordering") in ("last_watched_at", "-last_watched_at"):
+        # Exclude missing history before counting pages and break timestamp ties consistently.
+        qs = qs.filter(last_watched_at__isnull=False).order_by(
+            params["ordering"], "avid"
+        )
+
     # pagination
     try:
         page = int(params.get("page", 1))

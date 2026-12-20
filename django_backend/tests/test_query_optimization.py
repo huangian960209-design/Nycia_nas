@@ -7,6 +7,7 @@ import pytest
 from django.test import TestCase
 from nassav.models import AVResource, Genre
 from nassav.serializers import ResourceSummarySerializer
+from nassav.series_groups import series_key_id
 from nassav.services import list_resources
 
 
@@ -49,6 +50,20 @@ class TestQueryOptimization(TestCase):
             # 验证每个资源都有 genres
             for item in data:
                 self.assertIn("genres", item)
+
+    def test_series_filter_keeps_full_summary_without_loading_detail_fields(self):
+        resource = self.resources[0]
+        resource.metadata = {"series": "Example", "description": "x" * 4096}
+        resource.m3u8 = "https://example.test/stream.m3u8"
+        resource.save()
+        expected = ResourceSummarySerializer(resource).data
+
+        objects, pagination = list_resources({"series": series_key_id("Example")})
+        self.assertEqual(pagination["total"], 1)
+        (summary,) = objects
+        self.assertTrue({"metadata", "m3u8"} <= summary.get_deferred_fields())
+        with self.assertNumQueries(0):
+            self.assertEqual(ResourceSummarySerializer(summary).data, expected)
 
     def test_without_optimization_would_be_n_plus_1(self):
         """

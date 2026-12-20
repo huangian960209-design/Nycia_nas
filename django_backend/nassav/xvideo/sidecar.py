@@ -7,7 +7,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import quote, unquote
 
-_FILENAME = re.compile(r"^(?P<account>.+)-(?P<tweet>\d{15,})-(?P<serial>\d{2})$")
+_FILENAME = re.compile(r"^(?P<account>.+)-(?P<tweet>\d{15,})-(?P<serial>\d+)$")
 _EMPTY_ARTICLE = "（此推文沒有文字內容）"
 _SCREEN_NAME = re.compile(r"發文者：@(\S+)")
 _POST_LINK = re.compile(
@@ -35,12 +35,17 @@ def escape_html(value: str) -> str:
     )
 
 
-def filename_identity(relative: str) -> tuple[str, str]:
+def filename_media_identity(relative: str) -> tuple[str, str, int]:
     stem = Path(relative).stem
     matched = _FILENAME.fullmatch(stem)
     if not matched:
-        return "", ""
-    return matched.group("account"), matched.group("tweet")
+        return "", "", 0
+    return matched.group("account"), matched.group("tweet"), int(matched.group("serial"))
+
+
+def filename_identity(relative: str) -> tuple[str, str]:
+    account, tweet_id, _serial = filename_media_identity(relative)
+    return account, tweet_id
 
 
 class TweetSidecar:
@@ -187,4 +192,141 @@ def render_tweet_html(sidecar: TweetSidecar) -> str:
         f'<p><a href="{escape_html(url)}" rel="noopener noreferrer">查看 X 原始推文</a></p>'
         "<footer>由 NASSAV : X 下載器儲存。發文者不一定是影片原創作者。</footer>"
         "</body></html>"
+    )
+
+
+class PhotoPostSidecar:
+    def __init__(
+        self,
+        *,
+        display_name: str = "",
+        screen_name: str = "",
+        content: str = "",
+        user_id: str = "",
+        published: str = "",
+        tweet_id: str = "",
+        media_items: list[tuple[int, str, str]] | None = None,
+    ):
+        self.display_name = display_name.strip()
+        self.screen_name = screen_name.strip().lstrip("@")
+        self.content = clean_tweet_content(content)
+        self.user_id = user_id.strip()
+        self.published = published.strip()
+        self.tweet_id = tweet_id.strip()
+        self.media_items: list[tuple[int, str, str]] = sorted(
+            media_items or [], key=lambda item: item[0]
+        )
+
+    @property
+    def source_post_key(self) -> str:
+        return f"x:{self.tweet_id}" if self.tweet_id else ""
+
+    @property
+    def source_url(self) -> str:
+        if not self.tweet_id:
+            return ""
+        if self.screen_name:
+            return (
+                f"https://x.com/{quote(self.screen_name, safe='')}/status/"
+                f"{quote(self.tweet_id, safe='')}"
+            )
+        return f"https://x.com/i/web/status/{quote(self.tweet_id, safe='')}"
+
+
+class _PhotoPostParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self._capture = ""
+        self._buffer: list[str] = []
+        self.h1 = ""
+        self.article = ""
+        self.paragraphs: list[str] = []
+        self._dt = ""
+        self.fields: dict[str, str] = {}
+        self._in_media_list = False
+        self._li_attrs: dict[str, str] = {}
+        self._li_buffer: list[str] = []
+        self.media_items: list[tuple[int, str, str]] = []
+
+    def handle_starttag(self, tag, attrs):
+        attr_map = {k: (v or "") for k, v in attrs}
+        if tag == "ol" and "data-nyxia-media" in attr_map:
+            self._in_media_list = True
+        elif tag == "li" and self._in_media_list:
+            self._li_attrs = attr_map
+            self._li_buffer = []
+        elif tag in {"h1", "article", "dt", "dd", "p"}:
+            self._capture = tag
+            self._buffer = []
+
+    def handle_endtag(self, tag):
+        if tag == "ol" and self._in_media_list:
+            self._in_media_list = False
+            return
+        if tag == "li" and self._in_media_list:
+            filename = "".join(self._li_buffer).strip().replace("\\", "/")
+            if filename and ".." not in Path(filename).parts:
+                raw_serial = self._li_attrs.get("data-serial", "0")
+                try:
+                    serial = int(raw_serial)
+                except ValueError:
+                    serial = len(self.media_items) + 1
+                media_type = self._li_attrs.get("data-type", "image")
+                if media_type not in {"image", "video"}:
+                    media_type = "image"
+                self.media_items.append((serial, media_type, Path(filename).name))
+            self._li_attrs = {}
+            self._li_buffer = []
+            return
+        if tag != self._capture:
+            return
+        text = "".join(self._buffer).strip()
+        if tag == "h1":
+            self.h1 = text
+        elif tag == "article":
+            self.article = text
+        elif tag == "p":
+            self.paragraphs.append(text)
+        elif tag == "dt":
+            self._dt = text
+        elif tag == "dd" and self._dt:
+            self.fields[self._dt] = text
+            self._dt = ""
+        self._capture = ""
+        self._buffer = []
+
+    def handle_data(self, data):
+        if self._in_media_list and self._li_attrs is not None:
+            self._li_buffer.append(data)
+        elif self._capture:
+            self._buffer.append(data)
+
+
+def parse_photo_post_html(text: str) -> PhotoPostSidecar | None:
+    if "data-nyxia-media" not in text:
+        return None
+    parser = _PhotoPostParser()
+    parser.feed(text)
+    if not parser.media_items:
+        return None
+    screen = ""
+    for paragraph in parser.paragraphs:
+        matched = _SCREEN_NAME.search(paragraph)
+        if matched:
+            screen = matched.group(1)
+            break
+    content = parser.article
+    if content == _EMPTY_ARTICLE:
+        content = ""
+    tweet_id = parser.fields.get("推文 ID", "").strip()
+    if tweet_id == "未知":
+        tweet_id = ""
+    return PhotoPostSidecar(
+        display_name=parser.h1,
+        screen_name=screen,
+        content=content,
+        user_id=parser.fields.get("使用者 ID", ""),
+        published=parser.fields.get("發布時間（UTC）", ""),
+        tweet_id=tweet_id,
+        media_items=parser.media_items,
     )

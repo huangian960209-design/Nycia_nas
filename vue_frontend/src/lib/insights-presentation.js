@@ -16,11 +16,19 @@ export function calendarWeeks(start, end, timeline = {}) {
   const cursor = new Date(first)
   cursor.setDate(cursor.getDate() - ((cursor.getDay() + 6) % 7))
   const weeks = []
+  const seenMonths = new Set()
   while (cursor <= last) {
     const week = []
     for (let index = 0; index < 7; index += 1) {
       const date = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`
-      week.push({ date, valid: cursor >= first && cursor <= last, seconds: Number(timeline[date]) || 0, month: cursor.getDate() <= 7 ? `${cursor.getMonth() + 1}月` : '' })
+      const valid = cursor >= first && cursor <= last
+      const monthKey = `${cursor.getFullYear()}-${cursor.getMonth()}`
+      let month = ''
+      if (valid && !seenMonths.has(monthKey)) {
+        seenMonths.add(monthKey)
+        month = `${cursor.getMonth() + 1}月`
+      }
+      week.push({ date, valid, seconds: Number(timeline[date]) || 0, month })
       cursor.setDate(cursor.getDate() + 1)
     }
     weeks.push(week)

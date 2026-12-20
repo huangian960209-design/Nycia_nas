@@ -5,6 +5,7 @@ import { usePrivateViewing } from '../composables/usePrivateViewing.js'
 import { insightsApi, resourceApi } from '../api/index.js'
 import { recordInsight } from '../lib/insights-collector.js'
 import SubtitlePanel from './SubtitlePanel.vue'
+import UnifiedPlayerControls from './UnifiedPlayerControls.vue'
 
 const props = defineProps({
   target: { type: String, required: true },
@@ -12,6 +13,7 @@ const props = defineProps({
   end: { type: Number, default: 0 },
 })
 const video = ref(null)
+const videoHostRef = ref(null)
 const { privateViewing, togglePrivate } = usePrivateViewing()
 const repeatSegment = ref(false)
 const isX = computed(() => props.target.startsWith('x:'))
@@ -63,18 +65,20 @@ function playing() {
         ><input v-model="repeatSegment" type="checkbox" />循環此區間</label
       >
     </div>
-    <video
-      :key="source"
-      ref="video"
-      :src="source"
-      controls
-      playsinline
-      preload="metadata"
-      class="max-h-[70vh] w-full rounded-lg bg-bg-primary"
-      @loadedmetadata="ready"
-      @timeupdate="boundary"
-      @playing="playing"
-    />
+    <div ref="videoHostRef" class="relative overflow-hidden rounded-lg bg-bg-primary">
+      <video
+        :key="source"
+        ref="video"
+        :src="source"
+        playsinline
+        preload="metadata"
+        class="max-h-[70vh] w-full rounded-lg bg-bg-primary"
+        @loadedmetadata="ready"
+        @timeupdate="boundary"
+        @playing="playing"
+      />
+      <UnifiedPlayerControls :video-ref="video" :host-ref="videoHostRef" :stream-url="source" />
+    </div>
     <p class="text-sm text-text-muted">播放進度仍由原有功能儲存；隱私模式僅暫停洞察記錄。</p>
     <SubtitlePanel v-if="video" :target="target" :video="video" />
   </section>

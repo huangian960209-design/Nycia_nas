@@ -4,9 +4,10 @@ import { vPanelMotion } from '../lib/content-transition.js'
 import { insightsApi, resourceApi } from '../api/index.js'
 import CustomSelect from '../components/CustomSelect.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
-import InsightsVideoPlayer from '../components/InsightsVideoPlayer.vue'
+import InsightsCinemaPlayer from '../components/InsightsCinemaPlayer.vue'
 import InsightsRelationshipMap from '../components/InsightsRelationshipMap.vue'
 import InsightsCalendar from '../components/InsightsCalendar.vue'
+import InsightsAnnualReplay from '../components/InsightsAnnualReplay.vue'
 import { durationLabel, recommendationReason } from '../lib/insights-presentation.js'
 import { flushInsights, setInsightsConfiguration } from '../lib/insights-collector.js'
 import { usePrivateViewing } from '../composables/usePrivateViewing.js'
@@ -21,8 +22,15 @@ const start = ref(`${today.getFullYear()}-01-01`)
 const end = ref(localDate(today))
 const preset = ref('year')
 const tab = ref('overview')
-const groups = [['概覽',['overview']],['內容偏好',['videos','people','tags']],['觀看行為',['timeline']],['影片片段',['segments']],['收藏與成就',['photos','achievements']],['年度回顧',['wrapped']]]
-const group = computed(() => groups.find(([,keys]) => keys.includes(tab.value)))
+const groups = [
+  ['概覽', ['overview']],
+  ['內容偏好', ['videos', 'people', 'tags']],
+  ['觀看行為', ['timeline']],
+  ['影片片段', ['segments']],
+  ['收藏與成就', ['photos', 'achievements']],
+  ['年度回顧', ['wrapped']],
+]
+const group = computed(() => groups.find(([, keys]) => keys.includes(tab.value)))
 const data = ref(null)
 const settings = ref(null)
 const loading = ref(false)
@@ -34,17 +42,31 @@ const collections = ref([])
 const selectedCollection = ref('')
 const showClear = ref(false)
 const player = ref(null)
+const universeMapRef = ref(null)
 const recap = ref(null)
-const chapter = ref(0)
+
+function openPlayer(item) {
+  if (!item?.target) return
+  player.value = item
+}
+
+function closePlayer() {
+  const wasFromUniverse = Boolean(player.value?.fromUniverse)
+  player.value = null
+  if (wasFromUniverse) {
+    universeMapRef.value?.releaseCapture?.()
+  }
+}
 const year = ref(today.getFullYear())
-const recapYear = computed(() => recap.value?.summary?.year || year.value)
-const autoplay = ref(false)
-const recapHost = ref(null)
-let slideTimer = null
+const yearOptions = computed(() =>
+  Array.from({ length: 10 }, (_, index) => ({
+    value: today.getFullYear() - index,
+    label: `${today.getFullYear() - index} 年`,
+  }))
+)
 let requestId = 0
-let touchStart = 0
 const button =
-  'shrink-0 rounded-lg border border-white/10 bg-bg-secondary px-4 py-2 text-text-primary transition-colors duration-200 hover:bg-bg-primary disabled:opacity-50'
+  'insights-border shrink-0 rounded-lg border bg-bg-secondary px-4 py-2 text-text-primary transition-colors duration-200 hover:bg-bg-primary disabled:opacity-50'
 const tabs = [
   ['overview', '概覽'],
   ['videos', '影片'],
@@ -63,21 +85,57 @@ const periods = [
   { value: 'year', label: '今年' },
   { value: 'custom', label: '自訂期間' },
 ]
+const hoveredTrend = ref(null)
 const summary = computed(() => data.value?.summary || {})
 const metrics = computed(() => [
-  ['有效播放', durationLabel(summary.value.watch_seconds)],
-  ['觀看影片', `${summary.value.videos || 0} 部`],
-  ['活躍天數', `${summary.value.active_days || 0} 天`],
-  ['重播內容', durationLabel(summary.value.replay_seconds)],
+  { id: 'watch', label: '有效播放', value: durationLabel(summary.value.watch_seconds) },
+  { id: 'videos', label: '觀看影片', value: `${summary.value.videos || 0} 部` },
+  { id: 'days', label: '活躍天數', value: `${summary.value.active_days || 0} 天` },
+  { id: 'replay', label: '重播內容', value: durationLabel(summary.value.replay_seconds) },
 ])
 const timeline = computed(() =>
-  Object.entries(data.value?.timeline || {}).filter(([, seconds]) => seconds > 0).sort(([a], [b]) => a.localeCompare(b))
+  Object.entries(data.value?.timeline || {})
+    .filter(([, seconds]) => seconds > 0)
+    .sort(([a], [b]) => a.localeCompare(b))
 )
 const maxDay = computed(() => Math.max(1, ...timeline.value.map(([, seconds]) => seconds)))
+const maxTagSeconds = computed(() =>
+  Math.max(1, ...(data.value?.tags || []).map((tag) => tag.seconds))
+)
+const trendWindow = computed(() => {
+  if (!timeline.value.length)
+    return { min: 0, max: 1, firstLabel: start.value, lastLabel: end.value }
+  const firstActive = Date.parse(timeline.value[0][0] + 'T12:00:00')
+  const lastActive = Date.parse(timeline.value[timeline.value.length - 1][0] + 'T12:00:00')
+  const periodStart = Date.parse(start.value + 'T12:00:00')
+  const periodEnd = Date.parse(end.value + 'T12:00:00')
+  const activeSpan = lastActive - firstActive
+  const periodSpan = Math.max(86400000, periodEnd - periodStart)
+  if (timeline.value.length === 1 || activeSpan < periodSpan * 0.4) {
+    return {
+      min: firstActive,
+      max: lastActive,
+      firstLabel: timeline.value[0][0],
+      lastLabel: timeline.value[timeline.value.length - 1][0],
+    }
+  }
+  return { min: periodStart, max: periodEnd, firstLabel: start.value, lastLabel: end.value }
+})
 const trendPoints = computed(() => {
-  const first = Date.parse(start.value + 'T12:00:00')
-  const span = Math.max(86400000, Date.parse(end.value + 'T12:00:00') - first)
-  return timeline.value.map(([date, seconds]) => ({ date, seconds, x: 10 + (Date.parse(date + 'T12:00:00') - first) / span * 580, y: 145 - seconds / maxDay.value * 130 }))
+  if (!timeline.value.length) return []
+  const { min, max } = trendWindow.value
+  const span = max - min
+  return timeline.value.map(([date, seconds]) => {
+    const t = Date.parse(date + 'T12:00:00')
+    const x = span <= 0 ? 316 : 56 + ((t - min) / span) * 524
+    const y = 134 - (seconds / maxDay.value) * 114
+    return { date, seconds, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 }
+  })
+})
+const trendAreaPoints = computed(() => {
+  if (trendPoints.value.length < 2) return ''
+  const pts = trendPoints.value
+  return `${pts[0].x},134 ${pts.map((p) => `${p.x},${p.y}`).join(' ')} ${pts[pts.length - 1].x},134`
 })
 const maxHour = computed(() => Math.max(1, ...Object.values(data.value?.hours || {})))
 const weights = [
@@ -143,73 +201,15 @@ async function clear() {
   }
 }
 async function buildRecap() {
-  autoplay.value = false
   busy.value = true
   try {
     const response = await insightsApi.recap(year.value)
     recap.value = response.data
-    chapter.value = 0
   } catch (err) {
     toast.error(err?.message || '回顧載入失敗')
   } finally {
     busy.value = false
   }
-}
-function move(step) {
-  if (!recap.value) return
-  chapter.value = Math.max(0, Math.min(recap.value.chapters.length - 1, chapter.value + step))
-  if (chapter.value === recap.value.chapters.length - 1) autoplay.value = false
-}
-function keydown(event) {
-  if (tab.value !== 'wrapped' || !recap.value || /INPUT|SELECT|TEXTAREA/.test(event.target.tagName))
-    return
-  if (event.key === 'ArrowRight') {
-    event.preventDefault()
-    move(1)
-  }
-  if (event.key === 'ArrowLeft') {
-    event.preventDefault()
-    move(-1)
-  }
-}
-async function fullscreen() {
-  try {
-    await recapHost.value?.requestFullscreen?.()
-  } catch {
-    toast.error('此裝置無法開啟全螢幕')
-  }
-}
-function downloadCard() {
-  const c = recap.value?.chapters[chapter.value]
-  if (!c) return
-  const canvas = document.createElement('canvas')
-  canvas.width = 1080
-  canvas.height = 1350
-  const ctx = canvas.getContext('2d')
-  const style = getComputedStyle(document.body)
-  ctx.fillStyle = style.getPropertyValue('--bg-secondary').trim()
-  ctx.fillRect(0, 0, 1080, 1350)
-  ctx.fillStyle = style.getPropertyValue('--text-primary').trim()
-  ctx.font = '36px sans-serif'
-  ctx.fillText(`Nyxia Replay · ${recapYear.value}`, 80, 140)
-  ctx.font = 'bold 64px sans-serif'
-  ctx.fillText(c.title, 80, 300)
-  ctx.font = '42px sans-serif'
-  const lines = []
-  let line = ''
-  for (const char of c.text) {
-    if (ctx.measureText(line + char).width > 900) {
-      lines.push(line)
-      line = ''
-    }
-    line += char
-  }
-  lines.push(line)
-  lines.slice(0, 15).forEach((text, index) => ctx.fillText(text, 80, 440 + index * 54))
-  const a = document.createElement('a')
-  a.href = canvas.toDataURL('image/png')
-  a.download = `nyxia-replay-${recapYear.value}-${chapter.value + 1}.png`
-  a.click()
 }
 async function favorite(item) {
   busy.value = true
@@ -249,19 +249,15 @@ async function loadCollection() {
     toast.error(err?.message || '清單載入失敗')
   }
 }
-watch(autoplay, (value) => {
-  clearInterval(slideTimer)
-  if (value) slideTimer = setInterval(() => move(1), 6000)
+watch(tab, (nextTab) => {
+  if (nextTab === 'wrapped' && (!recap.value || recap.value.summary?.year !== year.value)) {
+    void buildRecap()
+  }
 })
-watch(tab, () => {
-  autoplay.value = false
+watch(year, () => {
+  if (tab.value === 'wrapped') void buildRecap()
 })
-function pauseWhenHidden() {
-  if (document.hidden) autoplay.value = false
-}
 onMounted(async () => {
-  document.addEventListener('visibilitychange', pauseWhenHidden)
-  document.addEventListener('keydown', keydown)
   try {
     const response = await insightsApi.settings()
     settings.value = response.data
@@ -274,9 +270,6 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => {
   requestId += 1
-  clearInterval(slideTimer)
-  document.removeEventListener('keydown', keydown)
-  document.removeEventListener('visibilitychange', pauseWhenHidden)
 })
 </script>
 
@@ -291,7 +284,8 @@ onBeforeUnmount(() => {
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-3">
-        <button :class="button" @click="tab = 'settings'">資料設定</button><label class="flex items-center gap-2 text-sm"
+        <button :class="button" @click="tab = 'settings'">資料設定</button
+        ><label class="flex items-center gap-2 text-sm"
           ><input v-model="privateViewing" type="checkbox" @change="togglePrivate" />隱私觀看</label
         >
         <CustomSelect
@@ -324,69 +318,333 @@ onBeforeUnmount(() => {
     </p>
     <p v-if="error" role="alert" class="text-accent-danger">{{ error }}</p>
     <p v-if="loading" role="status" class="text-text-muted">正在整理觀看軌跡…</p>
-    <nav class="flex flex-wrap gap-2" aria-label="洞察分類"><button v-for="[label,keys] in groups" :key="label" :class="[button, keys.includes(tab) ? 'text-accent-primary' : 'text-text-secondary']" :aria-current="keys.includes(tab) ? 'page' : undefined" @click="tab = keys[0]">{{ label }}</button></nav><nav v-if="group && group[1].length > 1" class="flex gap-3" aria-label="分類子頁"><button v-for="key in group[1]" :key="key" :class="[button,tab === key ? 'text-accent-primary' : '']" @click="tab = key">{{ tabs.find(item => item[0] === key)?.[1] }}</button></nav>
-    <InsightsVideoPlayer
-      v-if="player"
-      :key="`${player.target}:${player.start || 0}`"
-      :target="player.target"
-      :start="player.start || 0"
-      :end="player.end || 0"
-    />
-    <button v-if="player" :class="button" @click="player = null">關閉播放</button>
+    <nav class="flex flex-wrap gap-2" aria-label="洞察分類">
+      <button
+        v-for="[label, keys] in groups"
+        :key="label"
+        :class="[button, keys.includes(tab) ? 'text-accent-primary' : 'text-text-secondary']"
+        :aria-current="keys.includes(tab) ? 'page' : undefined"
+        @click="tab = keys[0]"
+      >
+        {{ label }}
+      </button>
+    </nav>
+    <nav v-if="group && group[1].length > 1" class="flex gap-3" aria-label="分類子頁">
+      <button
+        v-for="key in group[1]"
+        :key="key"
+        :class="[button, tab === key ? 'text-accent-primary' : '']"
+        @click="tab = key"
+      >
+        {{ tabs.find((item) => item[0] === key)?.[1] }}
+      </button>
+    </nav>
 
     <template v-if="data">
       <section v-if="tab === 'overview'" class="flex flex-col gap-6">
-        <button class="wrapped-banner flex flex-wrap items-center justify-between gap-6 rounded-2xl border border-white/10 p-8 text-left" @click="tab = 'wrapped'; buildRecap()"><span class="flex flex-col gap-3"><span class="text-sm tracking-widest">YOUR YEAR IN VIDEO</span><span class="text-4xl font-semibold">{{ today.getFullYear() }} Wrapped</span><span>每一次觀看，都留下屬於你的軌跡。</span></span><span class="rounded-lg border border-white/10 px-5 py-3">探索年度回顧 →</span></button><div class="grid grid-cols-2 gap-4 md:grid-cols-4">
-          <article
-            v-for="[label, value] in metrics"
-            :key="label"
-            class="rounded-lg border border-white/10 bg-bg-secondary p-6 shadow-sm"
+        <button
+          type="button"
+          class="wrapped-banner insights-border flex flex-wrap items-center justify-between gap-6 rounded-2xl border p-8 text-left shadow-sm transition-transform duration-200 hover:-translate-y-0.5"
+          @click="tab = 'wrapped'"
+        >
+          <span class="flex flex-col gap-2">
+            <span
+              class="flex items-center gap-2 text-xs font-semibold tracking-widest text-accent-primary"
+            >
+              <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z" />
+              </svg>
+              <span>YOUR YEAR IN VIDEO</span>
+            </span>
+            <span class="text-3xl font-bold md:text-4xl">{{ today.getFullYear() }} Wrapped</span>
+            <span class="text-sm text-text-secondary">每一次觀看，都留下屬於你的軌跡。</span>
+          </span>
+          <span
+            class="inline-flex items-center gap-2 rounded-xl bg-accent-primary px-5 py-2.5 text-sm font-semibold text-bg-primary shadow-sm"
           >
-            <p class="text-sm text-text-secondary">{{ label }}</p>
-            <p class="mt-3 text-3xl font-semibold">{{ value }}</p>
+            <span>探索年度回顧</span>
+            <svg
+              class="h-4 w-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+            >
+              <path d="M5 12h14m-6-6l6 6-6 6" />
+            </svg>
+          </span>
+        </button>
+
+        <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
+          <article
+            v-for="item in metrics"
+            :key="item.id"
+            class="insights-card flex flex-col justify-between gap-3 p-5 shadow-sm"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-sm font-medium text-text-secondary">{{ item.label }}</p>
+              <span
+                class="flex h-8 w-8 items-center justify-center rounded-lg bg-bg-primary text-accent-primary"
+              >
+                <svg
+                  v-if="item.id === 'watch'"
+                  class="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 2" />
+                </svg>
+                <svg
+                  v-else-if="item.id === 'videos'"
+                  class="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <rect x="2" y="5" width="20" height="14" rx="2" />
+                  <polygon points="10,9 15,12 10,15" fill="currentColor" stroke="none" />
+                </svg>
+                <svg
+                  v-else-if="item.id === 'days'"
+                  class="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <rect x="3" y="4" width="18" height="17" rx="2" />
+                  <path d="M16 2v4M8 2v4M3 10h18" />
+                </svg>
+                <svg
+                  v-else
+                  class="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8" />
+                  <path d="M3 3v5h5" />
+                </svg>
+              </span>
+            </div>
+            <p class="text-3xl font-bold">{{ item.value }}</p>
           </article>
         </div>
+
         <p class="text-sm text-text-muted">
           {{ start }} → {{ end }} ·
           有效播放扣除暫停、緩衝與跳轉；多播放器的有效時間分別累計。舊觀看次數不推算成觀看時長。
         </p>
-        <div class="grid grid-cols-12 gap-4"><article class="insights-card col-span-12 flex flex-col gap-4 p-6 lg:col-span-7"><h2 class="text-xl">觀看時間趨勢</h2><p v-if="!timeline.length" class="text-text-muted">此期間尚無有效播放資料。</p><svg v-else viewBox="0 0 600 160" class="h-40 w-full text-accent-primary" role="img" aria-label="每日有效播放趨勢"><polyline :points="trendPoints.map(point => point.x + ',' + point.y).join(' ')" fill="none" stroke="currentColor" stroke-width="3" /><circle v-for="point in trendPoints" :key="point.date" :cx="point.x" :cy="point.y" r="4" fill="currentColor"><title>{{ point.date }} · {{ formatTime(point.seconds) }}</title></circle></svg><p class="text-xs text-text-muted">{{ start }} → {{ end }} · 僅呈現實際記錄</p></article><article class="insights-card col-span-12 flex flex-col gap-4 p-6 lg:col-span-5"><h2 class="text-xl">觀看偏好</h2><div v-for="item in data.tags.slice(0,5)" :key="item.name" class="flex flex-col gap-2"><div class="flex justify-between gap-4"><span>{{ item.name }}</span><span class="text-text-secondary">{{ formatTime(item.seconds) }}</span></div><progress class="w-full" :value="item.seconds" :max="Math.max(1,...data.tags.map(tag => tag.seconds))" /></div><p v-if="!data.tags.length" class="text-text-muted">有標籤的觀看紀錄累積後，會顯示偏好分布。</p></article></div><div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <article
-            class="flex flex-col gap-4 rounded-lg border border-white/10 bg-bg-secondary p-6"
-          >
-            <h2 class="text-xl">觀看軌跡</h2>
+
+        <div class="grid grid-cols-12 gap-4">
+          <article class="insights-card col-span-12 flex flex-col gap-4 p-6 lg:col-span-7">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-xl font-semibold">觀看時間趨勢</h2>
+              <span v-if="hoveredTrend" class="text-xs font-medium text-accent-primary">
+                {{ hoveredTrend.date }} · {{ formatTime(hoveredTrend.seconds) }}
+              </span>
+            </div>
+            <p v-if="!timeline.length" class="text-text-muted">此期間尚無有效播放資料。</p>
+            <svg
+              v-else
+              viewBox="0 0 600 160"
+              class="h-44 w-full text-accent-primary"
+              role="img"
+              aria-label="每日有效播放趨勢"
+            >
+              <line x1="56" y1="20" x2="580" y2="20" class="insights-gridline" stroke-width="1" />
+              <line x1="56" y1="77" x2="580" y2="77" class="insights-gridline" stroke-width="1" />
+              <line x1="56" y1="134" x2="580" y2="134" class="insights-gridline" stroke-width="1" />
+              <text
+                x="50"
+                y="23"
+                text-anchor="end"
+                class="fill-current text-[10px] text-text-muted"
+              >
+                {{ formatTime(maxDay) }}
+              </text>
+              <text
+                x="50"
+                y="80"
+                text-anchor="end"
+                class="fill-current text-[10px] text-text-muted"
+              >
+                {{ formatTime(maxDay / 2) }}
+              </text>
+              <text
+                x="50"
+                y="137"
+                text-anchor="end"
+                class="fill-current text-[10px] text-text-muted"
+              >
+                0
+              </text>
+              <polygon
+                v-if="trendAreaPoints"
+                :points="trendAreaPoints"
+                fill="currentColor"
+                fill-opacity="0.14"
+              />
+              <polyline
+                v-if="trendPoints.length > 1"
+                :points="trendPoints.map((point) => point.x + ',' + point.y).join(' ')"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+              />
+              <circle
+                v-for="point in trendPoints"
+                :key="point.date"
+                :cx="point.x"
+                :cy="point.y"
+                r="4.5"
+                fill="currentColor"
+                class="cursor-pointer"
+                @mouseenter="hoveredTrend = point"
+                @mouseleave="hoveredTrend = null"
+              >
+                <title>{{ point.date }} · {{ formatTime(point.seconds) }}</title>
+              </circle>
+              <text
+                x="56"
+                y="152"
+                text-anchor="start"
+                class="fill-current text-[10px] text-text-muted"
+              >
+                {{ trendWindow.firstLabel }}
+              </text>
+              <text
+                x="580"
+                y="152"
+                text-anchor="end"
+                class="fill-current text-[10px] text-text-muted"
+              >
+                {{ trendWindow.lastLabel }}
+              </text>
+            </svg>
+            <p class="text-xs text-text-muted">
+              {{ trendWindow.firstLabel }} → {{ trendWindow.lastLabel }} · 僅呈現實際記錄
+            </p>
+          </article>
+
+          <article class="insights-card col-span-12 flex flex-col gap-4 p-6 lg:col-span-5">
+            <h2 class="text-xl font-semibold">觀看偏好</h2>
+            <div
+              v-for="item in data.tags.slice(0, 5)"
+              :key="item.name"
+              class="flex flex-col gap-1.5"
+            >
+              <div class="flex justify-between gap-4 text-sm">
+                <span class="font-medium">{{ item.name }}</span>
+                <span class="text-text-secondary">{{ formatTime(item.seconds) }}</span>
+              </div>
+              <div class="h-2.5 w-full overflow-hidden rounded-full bg-bg-primary">
+                <div
+                  class="h-full rounded-full bg-accent-primary transition-all duration-300"
+                  :style="{ width: `${Math.min(100, (item.seconds / maxTagSeconds) * 100)}%` }"
+                />
+              </div>
+            </div>
+            <p v-if="!data.tags.length" class="text-text-muted">
+              有標籤的觀看紀錄累積後，會顯示偏好分布。
+            </p>
+          </article>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <article class="insights-card flex flex-col gap-4 p-6">
+            <h2 class="text-xl font-semibold">觀看軌跡</h2>
             <InsightsCalendar :start="start" :end="end" :timeline="data.timeline" />
             <p v-if="!summary.watch_seconds" class="text-text-secondary">
               還沒有實際播放紀錄。從資源詳情的「站內播放」開始，洞察會逐步累積。
             </p>
           </article>
-          <article
-            class="flex flex-col gap-4 rounded-lg border border-white/10 bg-bg-secondary p-6"
-          >
-            <h2 class="text-xl">你的觀看偏好</h2>
-            <p>{{ data.analysis.narrative }}</p>
-            <p
-              v-for="personality in data.analysis.personalities"
-              :key="personality.name"
-              class="text-accent-primary"
-            >
-              {{ personality.name }} · {{ personality.score }} 分
-            </p>
-            <p class="text-sm text-text-muted">
+          <article class="insights-card flex flex-col justify-between gap-4 p-6">
+            <div class="flex flex-col gap-4">
+              <h2 class="text-xl font-semibold">你的觀看偏好</h2>
+              <p class="leading-relaxed text-text-secondary">{{ data.analysis.narrative }}</p>
+              <div v-if="data.analysis.personalities?.length" class="flex flex-col gap-3">
+                <div
+                  v-for="personality in data.analysis.personalities"
+                  :key="personality.name"
+                  class="insights-border flex flex-col gap-1.5 rounded-xl border bg-bg-primary p-3"
+                >
+                  <div class="flex items-center justify-between gap-2 text-sm">
+                    <span class="font-semibold text-accent-primary">{{ personality.name }}</span>
+                    <span class="font-bold text-text-primary">{{ personality.score }} 分</span>
+                  </div>
+                  <div class="h-2 w-full overflow-hidden rounded-full bg-bg-secondary">
+                    <div
+                      class="h-full rounded-full bg-accent-primary"
+                      :style="{ width: `${Math.min(100, Math.max(0, personality.score))}%` }"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-text-muted">
               根據觀看行為的娛樂分類，並非真實人格評估。少於三部或十分鐘時不產生分類。
             </p>
           </article>
         </div>
-        <article class="flex flex-col gap-3 rounded-lg border border-white/10 bg-bg-secondary p-6">
-          <h2 class="text-xl">你的影片宇宙</h2>
-          <InsightsRelationshipMap :edges="data.relationships" />
+
+        <article class="insights-card flex flex-col gap-3 p-6">
+          <h2 class="text-xl font-semibold">你的影片宇宙</h2>
+          <InsightsRelationshipMap
+            ref="universeMapRef"
+            :edges="data.relationships"
+            :videos="data.videos"
+            @play="openPlayer"
+          />
         </article>
-        <article class="flex flex-col gap-3 rounded-lg border border-white/10 bg-bg-secondary p-6">
-          <h2 class="text-xl">回味推薦</h2>
+
+        <article class="insights-card flex flex-col gap-3 p-6">
+          <h2 class="text-xl font-semibold">回味推薦</h2>
           <p class="text-sm text-text-muted">
             整合觀看、重播、現有收藏、覆蓋率與近期活躍權重，挑選值得再次播放的作品。
           </p>
-<div class="flex gap-4 overflow-x-auto pb-3"><button v-for="item in data.recommendations" :key="item.target" class="insights-card w-60 shrink-0 overflow-hidden text-left" @click="player = item"><img :src="item.target.startsWith('x:') ? '/nassav/api/xvideos/' + item.target.slice(2) + '/cover' : resourceApi.getCoverUrl(item.target, 'medium')" :alt="item.title || item.target" loading="lazy" class="aspect-video w-full object-cover" /><span class="flex flex-col gap-2 p-4"><span class="line-clamp-2 font-medium">{{ item.title || item.target }}</span><span class="text-xs text-text-muted">{{ item.target }} · {{ formatTime(item.seconds) }}</span><span class="text-sm text-accent-primary">{{ recommendationReason(item) }}</span></span></button><p v-if="!data.recommendations.length" class="text-text-muted">完成實際觀看後，這裡會出現值得回味的作品。</p></div>
+          <div class="flex gap-4 overflow-x-auto pb-3">
+            <button
+              v-for="item in data.recommendations"
+              :key="item.target"
+              type="button"
+              class="insights-card group w-60 shrink-0 overflow-hidden text-left transition-transform duration-200 hover:-translate-y-0.5"
+              @click="openPlayer(item)"
+            >
+              <div class="aspect-video w-full overflow-hidden bg-bg-primary">
+                <img
+                  :src="
+                    item.target.startsWith('x:')
+                      ? '/nassav/api/xvideos/' + item.target.slice(2) + '/cover'
+                      : resourceApi.getCoverUrl(item.target, 'medium')
+                  "
+                  :alt="item.title || item.target"
+                  loading="lazy"
+                  class="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                  @error="($event) => ($event.target.style.display = 'none')"
+                />
+              </div>
+              <span class="flex flex-col gap-2 p-4">
+                <span class="line-clamp-2 font-medium">{{ item.title || item.target }}</span>
+                <span class="text-xs text-text-muted">
+                  {{ item.target }} · {{ formatTime(item.seconds) }}
+                </span>
+                <span class="text-sm font-medium text-accent-primary">
+                  {{ recommendationReason(item) }}
+                </span>
+              </span>
+            </button>
+            <p v-if="!data.recommendations.length" class="text-text-muted">
+              完成實際觀看後，這裡會出現值得回味的作品。
+            </p>
+          </div>
         </article>
       </section>
       <section v-if="tab === 'videos'" class="flex flex-col gap-4">
@@ -405,7 +663,7 @@ onBeforeUnmount(() => {
               {{ formatTime(item.replay_seconds) }}
             </p>
           </div>
-          <button :class="button" @click="player = item">播放</button>
+          <button :class="button" @click="openPlayer(item)">播放</button>
           <RouterLink
             v-if="!item.target.startsWith('x:')"
             :to="item.url"
@@ -483,7 +741,7 @@ onBeforeUnmount(() => {
               {{ item.start }}–{{ item.end }} 秒 · {{ item.plays }} 次完整區塊等值播放
             </p>
           </div>
-          <button :class="button" @click="player = item">播放此區間</button>
+          <button :class="button" @click="openPlayer(item)">播放此區間</button>
         </article>
         <p v-if="!data.segments.length" class="text-text-muted">
           重播資料仍在累積，尚無熱門區間建議。
@@ -510,7 +768,12 @@ onBeforeUnmount(() => {
             :key="item.id"
             :class="button"
             @click="
-              player = { target: item.resource.avid, start: item.clip_start, end: item.clip_end }
+              openPlayer({
+                target: item.resource.avid,
+                title: item.resource.original_title || item.resource.avid,
+                start: item.clip_start,
+                end: item.clip_end,
+              })
             "
           >
             {{ item.resource.original_title || item.resource.avid }} · {{ item.clip_start }}–{{
@@ -544,60 +807,32 @@ onBeforeUnmount(() => {
             {{ achievement.name }}
           </h2>
           <p>{{ achievement.unlocked ? '已達成本期間里程碑' : '累積中的里程碑' }}</p>
-          <progress class="w-full" :value="achievement.value" :max="achievement.threshold" />
+          <div class="h-2.5 w-full overflow-hidden rounded-full bg-bg-primary">
+            <div
+              class="h-full rounded-full bg-accent-primary transition-all duration-300"
+              :style="{
+                width: `${Math.min(100, (achievement.value / Math.max(1, achievement.threshold)) * 100)}%`,
+              }"
+            />
+          </div>
           <p class="text-xs text-text-muted">
             {{ Math.floor(achievement.value) }} / {{ achievement.threshold }}
             {{ achievement.key.includes('hours') || achievement.key === 'night50' ? '秒' : '' }}
           </p>
         </article>
       </section>
-      <section v-if="tab === 'wrapped'" class="flex flex-col gap-4">
-        <div class="flex flex-wrap items-center gap-3">
-          <CustomSelect
-            v-model="year"
-            :options="
-              Array.from({ length: 10 }, (_, index) => ({
-                value: today.getFullYear() - index,
-                label: `${today.getFullYear() - index} 年`,
-              }))
-            "
-            aria-label="回顧年份"
-          /><button :class="button" :disabled="busy" @click="buildRecap">探索年度回顧</button>
-        </div>
-        <div
-          v-if="recap"
-          ref="recapHost"
-          class="flex flex-col gap-4 rounded-lg border border-white/10 bg-bg-secondary p-6"
-          @touchstart="touchStart = $event.changedTouches[0].clientX"
-          @touchend="
-            Math.abs($event.changedTouches[0].clientX - touchStart) > 50 &&
-            move($event.changedTouches[0].clientX < touchStart ? 1 : -1)
-          "
-        >
-          <p class="text-sm text-text-secondary">
-            {{ recap.provisional ? '今年持續更新中，年結後保存快照' : '已保存的年度快照' }} ·
-            {{ chapter + 1 }} / {{ recap.chapters.length }}
-          </p>
-          <progress class="w-full" :value="chapter + 1" :max="recap.chapters.length" />
-          <div class="flex min-h-80 flex-col justify-center gap-6 py-8" aria-live="polite">
-            <p class="text-sm tracking-widest text-accent-primary">{{ recapYear }} WRAPPED</p>
-            <h2 class="text-3xl font-semibold">{{ recap.chapters[chapter].title }}</h2>
-            <p class="max-w-3xl text-2xl leading-relaxed">{{ recap.chapters[chapter].text }}</p>
-          </div>
-          <div class="flex flex-wrap gap-3">
-            <button :class="button" :disabled="chapter === 0" @click="move(-1)">上一章</button
-            ><button
-              :class="button"
-              :disabled="chapter === recap.chapters.length - 1"
-              @click="move(1)"
-            >
-              下一章</button
-            ><button :class="button" @click="autoplay = !autoplay">
-              {{ autoplay ? '暫停自動播放' : '自動播放' }}</button
-            ><button :class="button" @click="fullscreen">全螢幕</button
-            ><button :class="button" @click="downloadCard">儲存本章圖片</button>
-          </div>
-        </div>
+      <section v-if="tab === 'wrapped'">
+        <InsightsAnnualReplay
+          :recap="recap"
+          :year="year"
+          :years="yearOptions"
+          :busy="busy"
+          :embedded="embedded"
+          :private-viewing="privateViewing"
+          @update:year="year = $event"
+          @refresh="buildRecap"
+          @play="openPlayer"
+        />
       </section>
       <section
         v-if="tab === 'settings' && settings"
@@ -670,9 +905,43 @@ onBeforeUnmount(() => {
       confirm-text="清除統計"
       @confirm="clear"
     />
+    <InsightsCinemaPlayer
+      v-if="player"
+      :key="`${player.target}:${player.start || 0}`"
+      :target="player.target"
+      :title="player.title || ''"
+      :start="player.start || 0"
+      :end="player.end || 0"
+      :from-universe="Boolean(player.fromUniverse)"
+      @close="closePlayer"
+    />
   </div>
 </template>
 
 <style scoped>
-.wrapped-banner{background:linear-gradient(120deg,color-mix(in srgb,var(--accent-primary) 24%,var(--bg-secondary)),color-mix(in srgb,var(--accent-secondary) 22%,var(--bg-secondary)));min-height:170px}.insights-card{background:color-mix(in srgb,var(--bg-secondary) 88%,transparent);border:1px solid var(--border-color);border-radius:var(--radius-lg,16px)}progress{accent-color:var(--accent-primary)}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+.wrapped-banner {
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--accent-primary) 22%, var(--bg-secondary)),
+    color-mix(in srgb, var(--accent-secondary) 20%, var(--bg-secondary))
+  );
+  min-height: 156px;
+}
+.insights-card {
+  background: color-mix(in srgb, var(--bg-secondary) 90%, transparent);
+  border: 1px solid var(--border-color, color-mix(in srgb, var(--text-muted) 22%, transparent));
+  border-radius: var(--radius-lg, 16px);
+}
+.insights-border {
+  border-color: var(--border-color, color-mix(in srgb, var(--text-muted) 22%, transparent));
+}
+.insights-gridline {
+  stroke: color-mix(in srgb, var(--text-muted) 20%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}
 </style>

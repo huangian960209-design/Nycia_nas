@@ -44,6 +44,8 @@ export const EXCLUDED_SELF_SELECTOR = [
   '[data-liquid-glass="off"]',
   // Ready glass clears the host background and border, including warning colors.
   '.confirm-btn.is-danger',
+  '.confirm-btn.is-warning',
+  'button[style*="var(--accent-danger)"]',
   '.photo-danger',
   '.text-accent-danger',
   '.bg-accent-danger',

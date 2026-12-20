@@ -72,12 +72,15 @@ async function setup(t, { parallel = true, linked = true } = {}) {
   const canvas = new EventTarget()
   canvas.getContext = (kind) => (kind === 'webgl2' ? gl : {})
   const browser = {
-    document: {
+    document: Object.assign(new EventTarget(), {
       createElement: () => canvas,
       documentElement: new EventTarget(),
       body: {},
-    },
+    }),
     window: Object.assign(new EventTarget(), { matchMedia: () => new EventTarget() }),
+    Node: EventTarget,
+    Element: EventTarget,
+    getComputedStyle: (el) => el.style,
     MutationObserver: class {
       observe() {}
       disconnect() {}
@@ -88,8 +91,8 @@ async function setup(t, { parallel = true, linked = true } = {}) {
   t.after(() => {
     for (const key of Object.keys(browser)) delete globalThis[key]
   })
-  const tick = async () => {
-    for (const callback of frames.splice(0)) callback(performance.now())
+  const tick = async (now = performance.now()) => {
+    for (const callback of frames.splice(0)) callback(now)
     await Promise.resolve()
   }
   return { api, tick, state, gl, shaders, programs, fences, frames, canvas }
@@ -103,11 +106,75 @@ test('losing a running context releases global handlers before a retry', async (
   assert.equal(await ready, true)
   canvas.dispatchEvent(new Event('webglcontextlost'))
   assert.equal(api.getGlassEngine(), null)
-  for (const name of ['pointermove', 'pointerup', 'keydown', 'resize']) {
+  for (const name of ['pointermove', 'pointerup', 'keydown', 'resize', 'blur']) {
     assert.equal(getEventListeners(window, name).length, 0, name)
   }
+  assert.equal(getEventListeners(document, 'visibilitychange').length, 0)
   assert.equal(getEventListeners(document.documentElement, 'pointerleave').length, 0)
 })
+
+for (const reason of ['blur', 'visibilitychange']) {
+  test(`a missing pointer release does not leave glass pulled after ${reason}`, async (t) => {
+    const { api, tick, state, frames } = await setup(t)
+    state.ready = true
+    const ready = api.warmupGlassEngine()
+    await tick()
+    assert.equal(await ready, true)
+    const engine = api.getGlassEngine()
+    const host = Object.assign(new EventTarget(), {
+      style: {},
+      offsetWidth: 80,
+      offsetHeight: 42,
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 80, height: 42 }),
+      matches: () => false,
+      closest: () => null,
+      contains: (node) => node === host,
+    })
+    let pressed = true
+    const view = {
+      host,
+      visible: false,
+      button: true,
+      pull: true,
+      step: () => false,
+      cancelInteraction() {
+        pressed = false
+      },
+    }
+    engine.add(view)
+    const pointer = (type, clientX) => {
+      const event = Object.assign(new Event(type), {
+        button: 0,
+        pointerId: 1,
+        clientX,
+        clientY: 20,
+      })
+      Object.defineProperty(event, 'target', { value: host })
+      window.dispatchEvent(event)
+    }
+    pointer('pointerdown', 30)
+    pointer('pointermove', 155)
+    for (let i = 1; i <= 20; i++) await tick(i * 16)
+    assert.equal(view.held, true)
+    assert.ok(host.style.translate)
+    assert.equal(engine.lit(view), true)
+    if (reason === 'blur') window.dispatchEvent(new Event('blur'))
+    else {
+      document.hidden = true
+      document.dispatchEvent(new Event('visibilitychange'))
+      document.hidden = false
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+    for (let i = 21; i <= 220; i++) await tick(i * 16)
+    assert.equal(view.held, false)
+    assert.equal(pressed, false)
+    assert.equal(engine.lit(view), false)
+    assert.equal(host.style.translate, '')
+    assert.equal(host.style.scale, '')
+    assert.equal(frames.length, 0)
+    engine.remove(view)
+  })
+}
 
 test('an empty engine ignores pointer motion and wakes for a driver or a new surface', async (t) => {
   const { api, tick, state, frames } = await setup(t)

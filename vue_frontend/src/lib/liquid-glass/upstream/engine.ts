@@ -239,6 +239,8 @@ export type GlassView = {
   lens: (refresh: boolean) => GlassLens | null
   /** The first frame reached the canvas. */
   drawn?: () => void
+  /** Release local press and hover state if the page missed the end of a gesture. */
+  cancelInteraction?: () => void
   /** The GPU context is gone: return to the plain CSS look. */
   lost: () => void
   /**
@@ -3534,6 +3536,24 @@ async function createEngine(): Promise<GlassEngine | null> {
     },
     { capture: true, signal },
   )
+  // Switching windows or tabs can interrupt a drag without pointerup or pointercancel.
+  const cancelInteractions = () => {
+    pointer.active = false
+    beam.id = -1
+    beam.over = null
+    for (const [v, p] of pulls) if (p.by) letGo(v, p)
+    for (const s of lights.values()) s.press = s.key = false
+    for (const f of flashes.values()) {
+      f.by = -1
+      f.key = false
+    }
+    for (const v of views) v.cancelInteraction?.()
+    lightMoved()
+  }
+  window.addEventListener('blur', cancelInteractions, { signal })
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) cancelInteractions()
+  }, { signal })
   // Theme switches (class="dark", data-theme, color-scheme) re-read every colour.
   const themeObserver = new MutationObserver(invalidateAll)
   themeObserver.observe(document.documentElement, {

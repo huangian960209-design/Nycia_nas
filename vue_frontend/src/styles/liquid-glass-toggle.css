@@ -363,7 +363,11 @@ html[data-nyxia-liquid-glass='on'] div:has(> button[title='清除評價']) > but
 /* ==========================================================================
    Site-Wide Neutral Glass Cleanup, Overflow Protection & Frosted Overlays
    ========================================================================== */
-html[data-nyxia-liquid-glass='on'] [data-glass-host][data-glass-ready] {
+/* Filled hearts inherit the active color from their own photo or feed button. */
+html[data-nyxia-liquid-glass='on']
+  [data-glass-host][data-glass-ready]:not(
+    :where(.photo-favorite[aria-pressed='true'], .home-feed-actions button[aria-pressed='true'])
+  ) {
   color: var(--text-primary);
 }
 

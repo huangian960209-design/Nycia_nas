@@ -371,10 +371,12 @@ for (const [control, active] of [
 }
 
 test('independent favorite toggles stay eligible in both states', () => {
-  for (const state of ['[aria-pressed="true"]', '[aria-pressed="false"]']) {
-    const favorite = mockElement({ matchedSelectors: ['button', '.photo-favorite', state] })
-    assert.equal(isEligibleGlassButton(favorite), true)
-    assert.equal(classifyGlassSurfaceRole(favorite), 'clearAction')
+  for (const selector of ['.photo-favorite', '.home-feed-actions button']) {
+    for (const state of ['[aria-pressed="true"]', '[aria-pressed="false"]']) {
+      const favorite = mockElement({ matchedSelectors: ['button', selector, state] })
+      assert.equal(isEligibleGlassButton(favorite), true)
+      assert.equal(classifyGlassSurfaceRole(favorite), 'clearAction')
+    }
   }
 })
 
@@ -390,6 +392,8 @@ test('destructive actions keep their warning colors, including dangerous confirm
     ['.nyxia-btn-danger'],
     ['.photo-danger'],
     ['.confirm-btn', '.is-danger', '.confirm-btn.is-danger'],
+    ['.confirm-btn', '.is-warning', '.confirm-btn.is-warning'],
+    ['.resource-action-button', 'button[style*="var(--accent-danger)"]'],
     ['.text-accent-danger'],
     ['.bg-accent-danger'],
     ['[class~="bg-[var(--accent-danger)]"]'],

@@ -1219,10 +1219,12 @@ export function attachGlassSurface(
     dirty()
   }
   const onLeave = () => {
+    if (!pressed && !hovered) return
     pressed = false
     hovered = false
     dirty()
   }
+  view.cancelInteraction = onLeave
 
   const target: HTMLElement = (trigger ? host.closest<HTMLElement>(trigger) : null) ?? host
   if (target !== host) view.pressArea = target

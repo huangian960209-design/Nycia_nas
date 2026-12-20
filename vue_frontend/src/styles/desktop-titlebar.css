@@ -36,8 +36,12 @@ html.desktop-chrome-active {
     display: none;
   }
 
+  /* The reel also uses .reel-chrome for its bottom seek and playback controls. */
   html.desktop-chrome-active:not([data-layout='mobile']):not(.desktop-chrome-hidden)
-    :is(.theater-overlay, .wall-stage, .resources-wheel-layer) {
+    .reel-root[role='dialog']
+    header.reel-chrome,
+  html.desktop-chrome-active:not([data-layout='mobile']):not(.desktop-chrome-hidden)
+    :is(.theater-overlay, .quad-theater-overlay, .wall-stage, .resources-wheel-layer) {
     top: var(--desktop-titlebar-height);
   }
 
@@ -243,6 +247,55 @@ html.desktop-chrome-active {
     #app
     .main-content {
     margin-left: 0;
+  }
+}
+
+/* Below the host's lg breakpoint a non-shrinking queue can consume the entire stage. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .theater-overlay > div:has(> section + aside),
+  .quad-theater-overlay > div:has(> .quad-theater-grid) {
+    flex-direction: row;
+  }
+
+  .theater-overlay > div > section + aside,
+  .quad-theater-overlay .quad-queue-column {
+    width: clamp(15rem, 28vw, 18rem);
+  }
+
+  .quad-theater-overlay .quad-queue-column.quad-queue-sidebar--collapsed {
+    display: none;
+  }
+
+  .quad-header-shell header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+
+  .quad-header-shell header > div:first-child {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .quad-header-shell header > div:first-child > :is(h2, p:first-child) {
+    flex-shrink: 0;
+  }
+
+  .quad-header-shell header > div:last-child > :is(button, label) {
+    padding-inline: 0.5rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .theater-overlay > div > section + aside,
+  .quad-theater-overlay .quad-queue-column {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .theater-overlay > div > section + aside > ol {
+    min-height: 9rem;
   }
 }
 

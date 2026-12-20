@@ -424,6 +424,45 @@ html[data-nyxia-liquid-glass='on'] .mobile-topbar {
   -webkit-backdrop-filter: blur(20px) saturate(140%);
 }
 
+/* Keep keyboard and playback controls accessible in the preserved video hosts. */
+.nyxia-player-controls--hidden:has(:focus-visible) {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.nyxia-player-controls--compact .nyxia-rate-menu,
+.quad-theater-cell .nyxia-rate-menu {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(3.25rem, 1fr));
+  right: -2rem;
+}
+
+.quad-theater-cell .quad-theater-cell-bar:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* The selector occupies the top of the tile, above the center play target. */
+.quad-theater-cell .theater-center-play-anchor {
+  top: 3.5rem;
+}
+
+.quad-theater-cell:has(.nyxia-player-controls) .quad-theater-cell-badge {
+  bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
+  color: var(--text-inverse);
+}
+
+.quad-theater-cell:has(.nyxia-rate-menu) .quad-theater-cell-badge {
+  visibility: hidden;
+}
+
+/* Both arrows are disabled when there is no subtitle track to select. */
+:is(.quad-theater-video-host, .theater-video-host)
+  > [data-nassav-subtitle-panel]:has([aria-label='字幕選擇'] > button:disabled ~ button:disabled) {
+  display: none;
+}
+
 /* Theater Mode Overlay, Switches & Disabled Header Pills */
 html[data-nyxia-liquid-glass='on'] .theater-overlay {
   background: color-mix(in srgb, var(--bg-primary) 86%, transparent);

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import postcss from 'postcss'
 import { installDesktopTitlebar } from '../insights-addon/desktop-titlebar.js'
 
 function createFakeClassList(initial = []) {
@@ -46,6 +48,9 @@ function createFakeElement(tag) {
     _selectors: new Map(),
     setAttribute(name, value) {
       attrs.set(name, String(value))
+    },
+    removeAttribute(name) {
+      attrs.delete(name)
     },
     getAttribute(name) {
       return attrs.has(name) ? attrs.get(name) : null
@@ -379,4 +384,47 @@ test('hidden window controls leave the sidebar available without changing the sa
     env.emitWindowState({ available: true, borderless: false, fullscreen: false })
     assert.equal(env.root.classList.contains('desktop-sidebar-collapsed'), true)
   }
+})
+
+test('desktop chrome offsets both theater layouts and only the header of an open reel', () => {
+  const css = readFileSync(new URL('../src/styles/desktop-titlebar.css', import.meta.url), 'utf8')
+  const offsets = []
+  postcss.parse(css).walkDecls('top', (decl) => {
+    if (decl.value === 'var(--desktop-titlebar-height)') offsets.push(...decl.parent.selectors)
+  })
+  const players = offsets.filter((s) => /theater-overlay|reel-chrome/.test(s))
+  assert.ok(players.some((s) => s.includes('.theater-overlay')))
+  assert.ok(players.some((s) => s.includes('.quad-theater-overlay')))
+  const reel = players.filter((s) => s.includes('.reel-chrome'))
+  assert.equal(reel.length, 1)
+  assert.match(reel[0], /\.reel-root\[role=['"]dialog['"]\]\s+header\.reel-chrome/)
+  for (const selector of players) assert.ok(selector.includes(':not(.desktop-chrome-hidden)'))
+})
+
+test('window icons stay bright over an open reel and follow the page again on close', (t) => {
+  const env = createEnvironment({ withDesktop: true })
+  env.body.classList.add('light-mode')
+  let reel = null
+  env.doc.querySelector = (selector) => (selector === '.reel-root' ? reel : null)
+  t.after(installDesktopTitlebar({ router: env.router, win: env.win, doc: env.doc }))
+  const observer = env.observers[0]
+  reel = createFakeElement('div')
+  observer.trigger()
+  assert.deepEqual(env.calls.theme, ['light'])
+  reel.setAttribute('role', 'dialog')
+  observer.trigger()
+  assert.deepEqual(env.calls.theme, ['light', 'dark'])
+  env.body.classList.remove('light-mode')
+  observer.trigger()
+  env.body.classList.add('light-mode')
+  observer.trigger()
+  assert.deepEqual(env.calls.theme, ['light', 'dark'])
+  reel.removeAttribute('role')
+  observer.trigger()
+  assert.deepEqual(env.calls.theme, ['light', 'dark', 'light'])
+  reel.setAttribute('role', 'dialog')
+  observer.trigger()
+  reel = null
+  observer.trigger()
+  assert.deepEqual(env.calls.theme.slice(-2), ['dark', 'light'])
 })

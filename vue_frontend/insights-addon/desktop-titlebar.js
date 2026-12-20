@@ -96,6 +96,8 @@ export function installDesktopTitlebar({ router, win = window, doc = document } 
   let activeMenu = null
   let searchTimer = 0
   let stopped = false
+  let watchedReel = null
+  let windowTheme = null
 
   function syncSidebarButton() {
     if (!sidebarBtn) return
@@ -126,7 +128,18 @@ export function installDesktopTitlebar({ router, win = window, doc = document } 
   }
 
   function syncTheme() {
-    const theme = body.classList.contains('light-mode') ? 'light' : 'dark'
+    // The black player is teleported to body and can stay mounted for preloading.
+    const reel = doc.querySelector('.reel-root')
+    if (reel !== watchedReel) {
+      watchedReel = reel
+      themeObserver?.disconnect()
+      themeObserver?.observe(body, themeOptions)
+      if (reel) themeObserver?.observe(reel, { attributeFilter: ['role'] })
+    }
+    const isLight = body.classList.contains('light-mode') && reel?.getAttribute('role') !== 'dialog'
+    const theme = isLight ? 'light' : 'dark'
+    if (windowTheme === theme) return
+    windowTheme = theme
     void desktop.setWindowTitleBarTheme?.(theme)?.catch?.(() => {})
   }
 
@@ -319,7 +332,8 @@ export function installDesktopTitlebar({ router, win = window, doc = document } 
       : typeof MutationObserver === 'function'
         ? new MutationObserver(syncTheme)
         : null
-  themeObserver?.observe(body, { attributes: true, attributeFilter: ['class'] })
+  const themeOptions = { childList: true, attributeFilter: ['class'] }
+  themeObserver?.observe(body, themeOptions)
 
   const stopRoute = router?.afterEach?.(() => {
     syncHistoryButtons()

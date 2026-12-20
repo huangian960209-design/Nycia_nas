@@ -28,6 +28,8 @@ export const EXCLUDED_ANCESTOR_SELECTOR = [
   '.desktop-titlebar',
   'video',
   '.progress-bar',
+  '.quad-theater-cell-bar',
+  '.theater-seek-overlay',
   '.video-progress',
   '.timestamp-marker-bar',
   '.scrub-preview',

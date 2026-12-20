@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { vPanelMotion } from '../../lib/content-transition.js'
 import QrCodeDialog from '../QrCodeDialog.vue'
 import RemoteGuideImage from './RemoteGuideImage.vue'
 import { remoteSteps, troubleshooting } from '../../transport/remote-guide.js'
@@ -246,7 +247,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="remote-settings text-primary space-y-5">
+  <section v-panel-motion="tab" class="remote-settings text-primary space-y-5">
     <header class="space-y-2">
       <div class="flex items-center gap-3">
         <svg

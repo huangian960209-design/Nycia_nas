@@ -6,6 +6,7 @@
 - 首頁資訊流位於 `vue_frontend/home-feed/`，透過 `desktop/scripts/home-feed-adapter.mjs` 掛載於 `/`（詳見 [首頁資訊流](../home-feed.md)）。
 - 照片庫位於 `vue_frontend/photo-library/`，透過 `desktop/scripts/photo-library-adapter.mjs` 掛載於 `/photos`、`/photos/favorites`、`/photos/albums`、`/photos/recent`（詳見 [照片庫](../photo-library.md)）。
 - 觀看洞察、遠端存取設定（`insights-addon/`）、本機 AI 字幕管理中心（`SubtitlePanel.vue` / `insights-addon/subtitles.js`）與 X 影片詳情均透過 `install-insights-addon.mjs` 接入新版側邊欄宿主。
+- 共用同一元件的跨路徑轉場、首頁、洞察及遠端存取分頁動畫見 `vue_frontend/src/lib/content-transition.js`，測試 `vue_frontend/tests/content-transition.test.js`。
 - 样式与色彩先查 `src/styles/main.css`、`tailwind.config.js`，遵循根规范的语义色彩、SVG 与组件复用要求。
 
 ## 路由已注册的页面

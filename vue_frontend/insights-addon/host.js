@@ -9,6 +9,7 @@ import {
 import { recordLibraryResponse } from '../src/lib/insights-library-events.js'
 import { pruneDetachedPlayers } from '../src/lib/player-cleanup.js'
 import { releaseTheaterVideo } from '../src/lib/theater-stream-prepare.js'
+import { animateReusedPage } from '../src/lib/content-transition.js'
 import { installDesktopTitlebar } from './desktop-titlebar.js'
 import { installLiquidGlassButtons } from './liquid-glass-buttons.js'
 export { apiTransport, installApiTransport } from '../src/transport/api-transport.js'
@@ -197,7 +198,8 @@ export function install({ router }) {
   })
   const themeObserver = new MutationObserver(theme)
   themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] })
-  const stopRoute = router.afterEach(() => {
+  const stopRoute = router.afterEach((to, from, failure) => {
+    animateReusedPage(to, from, failure)
     schedule()
     void refresh()
   })

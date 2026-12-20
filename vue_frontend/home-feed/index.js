@@ -6,6 +6,7 @@ import {
   PAGE_SIZE,
   tabs,
 } from './state.js'
+import { animatePanel, cancelContentTransition } from '../src/lib/content-transition.js'
 import './style.css'
 import { coverPresentation, preloadImages } from './media.js'
 
@@ -1124,6 +1125,7 @@ export function createHomeFeed(host) {
             })
           )
           if (!valid()) return
+          cancelContentTransition(element)
           refreshPhase.value = 'transitioning-out'
           await animateList(element, [{ opacity: 1 }, { opacity: 0 }], 150)
           if (!valid()) return
@@ -1163,6 +1165,8 @@ export function createHomeFeed(host) {
         active.value = id
         await nextTick()
         scrollTo(states[id].scroll)
+        animatePanel(root.value?.querySelector('#home-feed-list'))
+        animatePanel(sentinel.value)
         if (!states[id].loaded) void load()
       }
       onMounted(async () => {

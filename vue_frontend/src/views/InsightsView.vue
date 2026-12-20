@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { vPanelMotion } from '../lib/content-transition.js'
 import { insightsApi, resourceApi } from '../api/index.js'
 import CustomSelect from '../components/CustomSelect.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
@@ -280,7 +281,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 text-text-primary">
+  <div v-panel-motion="tab" class="flex flex-col gap-6 text-text-primary">
     <header class="flex flex-wrap items-end justify-between gap-4">
       <div class="flex flex-col gap-2">
         <p class="text-sm tracking-widest text-accent-primary">YOUR VIDEO INSIGHTS</p>

@@ -596,7 +596,10 @@
    Targets both the source SFC class and the preserved host bundle DOM.
    ========================================================================== */
 
-:is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])) {
+:is(
+  .theater-preset-edit-bar,
+  .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+) {
   border: 1px solid var(--border-color);
   border-radius: 14px;
   background: var(--bg-secondary);
@@ -604,7 +607,10 @@
   box-shadow: 0 2px 10px color-mix(in srgb, var(--text-primary) 5%, transparent);
 }
 
-:is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+:is(
+    .theater-preset-edit-bar,
+    .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+  )
   > div:first-child {
   display: flex;
   flex-wrap: wrap;
@@ -613,13 +619,19 @@
   gap: 0.5rem 0.75rem;
 }
 
-:is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+:is(
+    .theater-preset-edit-bar,
+    .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+  )
   > div:first-child
   > div:first-child {
   min-width: 0;
 }
 
-:is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+:is(
+    .theater-preset-edit-bar,
+    .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+  )
   > div:first-child
   > div:first-child
   > p:first-child {
@@ -630,7 +642,10 @@
   color: var(--text-primary);
 }
 
-:is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+:is(
+    .theater-preset-edit-bar,
+    .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+  )
   > div:first-child
   > div:first-child
   > p:last-child {
@@ -640,7 +655,10 @@
   color: var(--text-muted);
 }
 
-:is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+:is(
+    .theater-preset-edit-bar,
+    .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+  )
   > div:first-child
   > div:last-child {
   display: flex;
@@ -649,7 +667,10 @@
   gap: 0.5rem;
 }
 
-:is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+:is(
+    .theater-preset-edit-bar,
+    .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+  )
   > div:first-child
   > div:last-child
   > button {
@@ -667,7 +688,10 @@
   flex-shrink: 0;
 }
 
-:is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+:is(
+    .theater-preset-edit-bar,
+    .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+  )
   > div:first-child
   > div:last-child
   > button:first-child {
@@ -676,7 +700,10 @@
   color: var(--text-primary);
 }
 
-:is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+:is(
+    .theater-preset-edit-bar,
+    .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+  )
   > div:first-child
   > div:last-child
   > button:nth-child(2) {
@@ -685,7 +712,10 @@
   color: var(--text-muted);
 }
 
-:is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+:is(
+    .theater-preset-edit-bar,
+    .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+  )
   > div:first-child
   > div:last-child
   > button:last-child {
@@ -696,7 +726,10 @@
 }
 
 html[data-nyxia-liquid-glass='on']
-  :is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+  :is(
+    .theater-preset-edit-bar,
+    .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+  )
   > div:first-child
   > div:last-child
   > button:last-child {
@@ -706,7 +739,10 @@ html[data-nyxia-liquid-glass='on']
   outline-offset: -1px;
 }
 
-:is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+:is(
+    .theater-preset-edit-bar,
+    .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+  )
   > div:last-child {
   display: flex;
   flex-wrap: wrap;
@@ -717,7 +753,10 @@ html[data-nyxia-liquid-glass='on']
   border-top: 1px solid var(--border-color);
 }
 
-:is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+:is(
+    .theater-preset-edit-bar,
+    .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+  )
   > div:last-child
   > button {
   display: inline-flex;
@@ -734,7 +773,10 @@ html[data-nyxia-liquid-glass='on']
   flex-shrink: 0;
 }
 
-:is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+:is(
+    .theater-preset-edit-bar,
+    .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+  )
   > div:last-child
   > button
   > span:last-child:not(:first-child) {
@@ -747,7 +789,10 @@ html[data-nyxia-liquid-glass='on']
   font-variant-numeric: tabular-nums;
 }
 
-:is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+:is(
+    .theater-preset-edit-bar,
+    .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+  )
   > div:last-child
   > div:has(> input[aria-label='區段持續秒數']) {
   display: inline-flex;
@@ -766,7 +811,10 @@ html[data-nyxia-liquid-glass='on']
   flex-shrink: 0;
 }
 
-:is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+:is(
+    .theater-preset-edit-bar,
+    .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+  )
   input[aria-label='區段持續秒數'] {
   width: 3.25rem;
   height: 26px;
@@ -782,12 +830,18 @@ html[data-nyxia-liquid-glass='on']
   transition: border-color 0.16s ease;
 }
 
-:is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+:is(
+    .theater-preset-edit-bar,
+    .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+  )
   input[aria-label='區段持續秒數']:focus {
   border-color: var(--accent-primary);
 }
 
-:is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+:is(
+    .theater-preset-edit-bar,
+    .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+  )
   > div:last-child
   > div:has(> input[aria-label='區段持續秒數'])
   > button {
@@ -809,7 +863,10 @@ html[data-nyxia-liquid-glass='on']
 }
 
 @media (min-width: 1180px) {
-  :is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])) {
+  :is(
+    .theater-preset-edit-bar,
+    .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+  ) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -817,19 +874,28 @@ html[data-nyxia-liquid-glass='on']
     gap: 0.5rem 1rem;
   }
 
-  :is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+  :is(
+      .theater-preset-edit-bar,
+      .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+    )
     > div:first-child {
     display: contents;
   }
 
-  :is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+  :is(
+      .theater-preset-edit-bar,
+      .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+    )
     > div:first-child
     > div:first-child {
     order: 1;
     flex: 0 1 auto;
   }
 
-  :is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+  :is(
+      .theater-preset-edit-bar,
+      .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+    )
     > div:last-child {
     order: 2;
     margin-top: 0;
@@ -837,7 +903,10 @@ html[data-nyxia-liquid-glass='on']
     border-top: 0;
   }
 
-  :is(.theater-preset-edit-bar, .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數']))
+  :is(
+      .theater-preset-edit-bar,
+      .theater-overlay > div > section > div:has(input[aria-label='區段持續秒數'])
+    )
     > div:first-child
     > div:last-child {
     order: 3;

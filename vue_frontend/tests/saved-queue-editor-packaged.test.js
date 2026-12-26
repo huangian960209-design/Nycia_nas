@@ -208,7 +208,16 @@ test('createSavedQueueEditorSetup supports collapsed list, switch toggles, segme
   assert.equal(savedPayload.settings.playSegmentsOnly, true)
   assert.equal(savedPayload.items[0].segments.length, 1)
   assert.equal(reloadedId, 'p1')
-  assert.equal(emitted.some(([e]) => e === 'saved'), true)
-  assert.equal(emitted.some(([e, v]) => e === 'update:show' && v === false), true)
-  assert.equal(toasts.some(([k]) => k === 's'), true)
+  assert.equal(
+    emitted.some(([e]) => e === 'saved'),
+    true
+  )
+  assert.equal(
+    emitted.some(([e, v]) => e === 'update:show' && v === false),
+    true
+  )
+  assert.equal(
+    toasts.some(([k]) => k === 's'),
+    true
+  )
 })

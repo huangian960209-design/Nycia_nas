@@ -321,6 +321,20 @@ def test_native_model_path(tmp_path, monkeypatch):
         assert native_data_path(directory).samefile(directory)
 
 
+@pytest.fixture
+def fast_engine_poll(monkeypatch):
+    """Poll short-lived fixture processes promptly, preserving real deadlines."""
+    import time
+    from types import SimpleNamespace
+    from nassav.subtitles import engine
+
+    clock = SimpleNamespace(
+        monotonic=time.monotonic, sleep=lambda seconds: time.sleep(min(seconds, 0.02))
+    )
+    monkeypatch.setattr(engine, "time", clock)
+
+
+@pytest.mark.usefixtures("fast_engine_poll")
 @pytest.mark.parametrize("cancel", [False, True])
 def test_engine_process_boundary(settings, tmp_path, cancel):
     import sys
@@ -360,6 +374,7 @@ def test_engine_process_boundary(settings, tmp_path, cancel):
         ("GpuBudgetError: private diagnostics", "顯存"),
     ],
 )
+@pytest.mark.usefixtures("fast_engine_poll")
 def test_invalid_timing_process_error_is_reported_without_private_log(
     settings, tmp_path, detail, expected
 ):

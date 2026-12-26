@@ -367,7 +367,8 @@ with gpu_lease(sys.argv[1], lambda: False):
     Path(sys.argv[2]).write_text('ready')
     time.sleep(30)
 """
-    env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1]))
+    # The base executable bypasses the venv redirector and its site-packages.
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join(sys.path))
     process = subprocess.Popen(
         # Windows venv python.exe can be a redirector with a surviving child.
         [

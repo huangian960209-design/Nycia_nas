@@ -388,4 +388,3 @@ def test_photo_posts_groups_and_merges_mixed_xvideo_without_duplicating_feed(cli
     assert feed_resp["data"][0] is not None
     x_items = [item for item in feed_resp["data"] if item.get("media_kind") == "x"]
     assert x_items[0]["title"] == "Standalone clip"
-

@@ -155,7 +155,9 @@ export function createHomeFeed(host) {
       [],
       postsResp.flatMap((res) => (res.data || []).map(normalizePost))
     )
-    const postMore = postsResp.some((res) => page * PAGE_SIZE < (Number(res.pagination?.total) || 0))
+    const postMore = postsResp.some(
+      (res) => page * PAGE_SIZE < (Number(res.pagination?.total) || 0)
+    )
     const mixedXIds = new Set(
       postItems.flatMap((post) =>
         (post.media_items || [])
@@ -542,17 +544,13 @@ export function createHomeFeed(host) {
                   h('div', { class: 'home-feed-identity' }, [
                     h('div', { class: 'home-feed-cast-group' }, [
                       h('div', { class: 'home-feed-stacked-avatars' }, [
-                        h(
-                          'span',
-                          { class: 'home-feed-stacked-avatar', 'aria-hidden': 'true' },
-                          [
-                            h(
-                              'span',
-                              { class: 'home-feed-actor-photo home-feed-actor-fallback' },
-                              initial
-                            ),
-                          ]
-                        ),
+                        h('span', { class: 'home-feed-stacked-avatar', 'aria-hidden': 'true' }, [
+                          h(
+                            'span',
+                            { class: 'home-feed-actor-photo home-feed-actor-fallback' },
+                            initial
+                          ),
+                        ]),
                       ]),
                       h('div', { class: 'home-feed-cast-copy' }, [
                         h('div', { class: 'home-feed-cast-names' }, [
@@ -583,9 +581,7 @@ export function createHomeFeed(host) {
                     { default: () => [icon('M4 12h.01M12 12h.01M20 12h.01')] }
                   ),
                 ]),
-                post.title
-                  ? h('h2', { class: 'home-feed-title' }, post.title)
-                  : null,
+                post.title ? h('h2', { class: 'home-feed-title' }, post.title) : null,
                 (post.tags || []).length
                   ? h(
                       'div',
@@ -612,7 +608,11 @@ export function createHomeFeed(host) {
                 ]),
                 h('footer', { class: 'home-feed-actions home-feed-x-actions' }, [
                   isVideo
-                    ? inlinePlayButton(slide, { name: 'XVideoDetail', params: { videoId: String(slide.id) } }, inlinePlaying)
+                    ? inlinePlayButton(
+                        slide,
+                        { name: 'XVideoDetail', params: { videoId: String(slide.id) } },
+                        inlinePlaying
+                      )
                     : h(
                         'button',
                         {
@@ -620,10 +620,7 @@ export function createHomeFeed(host) {
                           onClick: () => openViewer(slideIndex.value),
                           'aria-label': '全螢幕檢視照片',
                         },
-                        [
-                          icon('M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'),
-                          '檢視',
-                        ]
+                        [icon('M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'), '檢視']
                       ),
                   h(
                     'button',
@@ -667,10 +664,7 @@ export function createHomeFeed(host) {
                             albumOpen.value = !albumOpen.value
                           },
                         },
-                        [
-                          icon('M4 6h16M4 12h16M4 18h10'),
-                          '清單',
-                        ]
+                        [icon('M4 6h16M4 12h16M4 18h10'), '清單']
                       ),
                 ]),
                 ratingOpen.value && slide
@@ -1786,12 +1780,17 @@ export function createHomeFeed(host) {
                     if (event.key === 'ArrowLeft' && viewerState.index > 0) {
                       viewerState.index--
                       const slide = viewerState.items[viewerState.index]
-                      if (slide?.media_type === 'photo') void photoApi.viewed(slide.id).catch(() => {})
+                      if (slide?.media_type === 'photo')
+                        void photoApi.viewed(slide.id).catch(() => {})
                     }
-                    if (event.key === 'ArrowRight' && viewerState.index < viewerState.items.length - 1) {
+                    if (
+                      event.key === 'ArrowRight' &&
+                      viewerState.index < viewerState.items.length - 1
+                    ) {
                       viewerState.index++
                       const slide = viewerState.items[viewerState.index]
-                      if (slide?.media_type === 'photo') void photoApi.viewed(slide.id).catch(() => {})
+                      if (slide?.media_type === 'photo')
+                        void photoApi.viewed(slide.id).catch(() => {})
                     }
                   },
                 },
@@ -1800,7 +1799,11 @@ export function createHomeFeed(host) {
                   const totalItems = viewerState.items.length
                   return [
                     h('div', { class: 'home-feed-lightbox-bar' }, [
-                      h('span', { class: 'home-feed-lightbox-counter' }, `${viewerState.index + 1} / ${totalItems}`),
+                      h(
+                        'span',
+                        { class: 'home-feed-lightbox-counter' },
+                        `${viewerState.index + 1} / ${totalItems}`
+                      ),
                       h(
                         'button',
                         {

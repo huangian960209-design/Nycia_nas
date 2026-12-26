@@ -125,21 +125,11 @@ const loopRange = computed(() =>
 )
 
 const prevMarkerTarget = computed(() =>
-  findAdjacentJumpTarget(
-    effectiveCurrentTime.value,
-    props.markers,
-    'prev',
-    effectiveDuration.value
-  )
+  findAdjacentJumpTarget(effectiveCurrentTime.value, props.markers, 'prev', effectiveDuration.value)
 )
 
 const nextMarkerTarget = computed(() =>
-  findAdjacentJumpTarget(
-    effectiveCurrentTime.value,
-    props.markers,
-    'next',
-    effectiveDuration.value
-  )
+  findAdjacentJumpTarget(effectiveCurrentTime.value, props.markers, 'next', effectiveDuration.value)
 )
 
 const containingRange = computed(() =>
@@ -1153,11 +1143,7 @@ onBeforeUnmount(() => {
             stroke-width="2"
             aria-hidden="true"
           >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              d="M4 6h16M4 12h16M4 18h16"
-            />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
             <circle cx="9" cy="6" r="2" fill="currentColor" />
             <circle cx="15" cy="12" r="2" fill="currentColor" />
             <circle cx="11" cy="18" r="2" fill="currentColor" />

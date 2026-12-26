@@ -57,8 +57,7 @@ const totalSegmentCount = computed(() =>
 
 const allExpanded = computed(
   () =>
-    draftItems.value.length > 0 &&
-    draftItems.value.every((item) => expandedIds.value.has(item.id))
+    draftItems.value.length > 0 && draftItems.value.every((item) => expandedIds.value.has(item.id))
 )
 
 function secondsToInputLabel(seconds) {

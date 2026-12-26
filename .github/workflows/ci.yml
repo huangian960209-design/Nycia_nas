@@ -9,11 +9,6 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
-    services:
-      redis:
-        image: redis:7
-        ports:
-          - 6379:6379
     defaults:
       run:
         working-directory: django_backend
@@ -23,20 +18,20 @@ jobs:
         uses: astral-sh/setup-uv@v5
         with:
           python-version: '3.12'
+          enable-cache: true
+          cache-dependency-glob: django_backend/uv.lock
       - name: Install dependencies
-        run: uv sync --frozen --group dev
+        run: uv sync --frozen --group dev --extra mcp
       - name: Check migrations
         env:
           NASSAV_CONFIG_PATH: config/template-config.yaml
           SECRET_KEY: ci-test-secret-key
-        run: uv run python manage.py makemigrations --check --dry-run
+        run: uv run --frozen --extra mcp python manage.py makemigrations --check --dry-run
       - name: Run pytest
         env:
           NASSAV_CONFIG_PATH: config/template-config.yaml
           SECRET_KEY: ci-test-secret-key
-          REDIS_HOST: 127.0.0.1
-          REDIS_PORT: 6379
-        run: uv run pytest tests/ -v
+        run: uv run --frozen --extra mcp pytest tests/ -v --durations=15
 
   frontend:
     runs-on: ubuntu-latest
@@ -75,6 +70,8 @@ jobs:
         run: corepack enable
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Install agent runtime for desktop packaging
+        run: pnpm --dir ../remote-access install --prod --frozen-lockfile
       - name: Lint
         run: pnpm run lint
       - name: Typecheck

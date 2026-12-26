@@ -326,7 +326,9 @@ def list_home_feed(feed: str, page: int, page_size: int):
 
         # Collect photo groups first so mixed XVideo clips are excluded from standalone rows.
         photo_groups: dict[str, dict] = {}
-        for row in Photo.objects.order_by().values("id", "source_post_key", "created_at"):
+        for row in Photo.objects.order_by().values(
+            "id", "source_post_key", "created_at"
+        ):
             post_key = row["source_post_key"] or f"photo:{row['id']}"
             group = photo_groups.get(post_key)
             if group is None:
@@ -349,7 +351,9 @@ def list_home_feed(feed: str, page: int, page_size: int):
         ):
             entries.append((row["feed_time"], "av", row["avid"], row["id"], row["id"]))
 
-        for row in XVideo.objects.order_by().values("id", "relative_path", "created_at"):
+        for row in XVideo.objects.order_by().values(
+            "id", "relative_path", "created_at"
+        ):
             _acc, tweet_id, _serial = filename_media_identity(row["relative_path"])
             if tweet_id and f"x:{tweet_id}" in photo_x_keys:
                 continue
@@ -416,7 +420,9 @@ def list_home_feed(feed: str, page: int, page_size: int):
 
         cards = {"av": av_map, "x": x_map, "post": post_map}
         items = [
-            cards[kind][pk] for _t, kind, _a, _i, pk in page_entries if pk in cards[kind]
+            cards[kind][pk]
+            for _t, kind, _a, _i, pk in page_entries
+            if pk in cards[kind]
         ]
         return items, {
             "feed": feed,

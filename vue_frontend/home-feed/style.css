@@ -1282,7 +1282,9 @@ html[data-layout='mobile'] .home-feed-layout.is-scrolled .home-feed-top {
   color: var(--text-primary);
   border: 1px solid var(--border-color);
   opacity: 0;
-  transition: opacity 180ms, background-color 180ms;
+  transition:
+    opacity 180ms,
+    background-color 180ms;
 }
 .home-feed-carousel-arrow.is-prev {
   left: 12px;

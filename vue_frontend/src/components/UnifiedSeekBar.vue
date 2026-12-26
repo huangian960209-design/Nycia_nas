@@ -111,7 +111,9 @@ const overviewWindowStyle = computed(() => {
   }
 })
 
-const overviewPlayheadLeft = computed(() => `${ratioFromTime(props.currentTime, liveDuration.value) * 100}%`)
+const overviewPlayheadLeft = computed(
+  () => `${ratioFromTime(props.currentTime, liveDuration.value) * 100}%`
+)
 
 const overviewRangeLabel = computed(() => {
   const vp = effectiveViewport.value

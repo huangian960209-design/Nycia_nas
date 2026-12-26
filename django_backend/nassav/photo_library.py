@@ -420,11 +420,17 @@ def _serialize_xvideo_media_item(video, order: int) -> dict:
     }
 
 
-def xvideo_post_keys(videos=None) -> tuple[dict[str, list[tuple[int, object]]], set[int]]:
+def xvideo_post_keys(
+    videos=None,
+) -> tuple[dict[str, list[tuple[int, object]]], set[int]]:
     """Map x:<tweet_id> -> [(serial, XVideo)] and return the set of mapped video IDs."""
     from .models import XVideo
 
-    qs = videos if videos is not None else XVideo.objects.prefetch_related("creators", "tags")
+    qs = (
+        videos
+        if videos is not None
+        else XVideo.objects.prefetch_related("creators", "tags")
+    )
     grouped: dict[str, list[tuple[int, object]]] = defaultdict(list)
     ids: set[int] = set()
     for video in qs:
@@ -472,18 +478,18 @@ def build_photo_posts(photos=None, *, include_xvideos: bool = True) -> list[dict
         primary = items[0]
         latest_created = max(
             [p.created_at for p in items]
-            + [v.created_at for _s, v in video_entries if getattr(v, "created_at", None)]
+            + [
+                created_at
+                for _s, v in video_entries
+                if (created_at := getattr(v, "created_at", None))
+            ]
         )
         post_text = next((p.post_text for p in items if p.post_text), "")
         source_account = next((p.source_account for p in items if p.source_account), "")
         source_url = next((p.source_url for p in items if p.source_url), "")
         tags = sorted(
             {tag for p in items for tag in (p.tags or [])}
-            | {
-                tag.name
-                for _s, v in video_entries
-                for tag in getattr(v, "tags").all()
-            }
+            | {tag.name for _s, v in video_entries for tag in getattr(v, "tags").all()}
         )
         albums = sorted({album for p in items for album in (p.albums or [])})
         is_favorite = any(p.is_favorite for p in items) or any(

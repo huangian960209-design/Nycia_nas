@@ -6,13 +6,13 @@ import {
   randomDurationSeconds,
   randomPerceivedRate,
   type FocusClock,
-} from '../src/focus-training/services/focusTimerEngine'
+} from '../src/focus-training/services/focusTimerEngine.ts'
 import {
   calculatePerceptionRatio,
   calculateSummary,
   formatDuration,
-} from '../src/focus-training/services/perceptionCalculator'
-import type { FocusTrainingSession } from '../src/focus-training/types/focusTraining'
+} from '../src/focus-training/services/perceptionCalculator.ts'
+import type { FocusTrainingSession } from '../src/focus-training/types/focusTraining.ts'
 
 test('timer uses timestamp differences and survives a suspended monotonic clock', () => {
   let wall = 1_000

@@ -61,24 +61,18 @@ test('persists and loads desktop settings', async () => {
 })
 
 test('renders a native environment without storing the password', async () => {
-  const config = await makeDesktopConfig({
-    videoDir: 'C:\\Media Library',
-    password: 'not-written',
-  })
-  const rendered = renderEnvironment(config, 'C:\\NASSAV Data', '0.2.0', 'fixed-secret')
+  const videoDir = path.resolve('Media Library')
+  const dataDir = path.resolve('NASSAV Data')
+  const xvideoDir = path.resolve('X Videos')
+  const config = await makeDesktopConfig({ videoDir, password: 'not-written' })
+  const rendered = renderEnvironment(config, dataDir, '0.2.0', 'fixed-secret')
 
   assert.match(rendered, /SECRET_KEY="fixed-secret"/)
-  assert.match(rendered, /DATABASE_PATH="C:\/NASSAV Data\/db\/db.sqlite3"/)
-  assert.match(rendered, /NASSAV_VIDEO_DIR="C:\/Media Library"/)
+  assert.ok(rendered.includes(`DATABASE_PATH="${dataDir.split(path.sep).join('/')}/db/db.sqlite3"`))
+  assert.ok(rendered.includes(`NASSAV_VIDEO_DIR="${videoDir.split(path.sep).join('/')}"`))
   assert.doesNotMatch(rendered, /NASSAV_XVIDEO_DIR/)
-  const withXvideo = renderEnvironment(
-    config,
-    'C:\\NASSAV Data',
-    '0.2.0',
-    'fixed-secret',
-    'E:\\X Videos'
-  )
-  assert.match(withXvideo, /NASSAV_XVIDEO_DIR="E:\/X Videos"/)
+  const withXvideo = renderEnvironment(config, dataDir, '0.2.0', 'fixed-secret', xvideoDir)
+  assert.ok(withXvideo.includes(`NASSAV_XVIDEO_DIR="${xvideoDir.split(path.sep).join('/')}"`))
   assert.match(rendered, /CSRF_TRUSTED_ORIGINS="http:\/\/127.0.0.1:9780,http:\/\/localhost:9780"/)
   assert.doesNotMatch(rendered, /NASSAV_IMAGE_TAG|NASSAV_DATA_DIR/)
   assert.doesNotMatch(rendered, /not-written/)
@@ -118,10 +112,11 @@ test('copies native runtime and creates persistent data junctions', async () => 
   const env = await readFile(paths.envFile, 'utf8')
   assert.match(env, /REDIS_URL="redis:\/\/127.0.0.1:6379\/0"/)
 
-  await writeFile(paths.envFile, `${env}NASSAV_XVIDEO_DIR="E:/xvideos"\n`, 'utf8')
+  const xvideoDir = path.join(root, 'xvideos').split(path.sep).join('/')
+  await writeFile(paths.envFile, `${env}NASSAV_XVIDEO_DIR="${xvideoDir}"\n`, 'utf8')
   await prepareRuntime(paths, config, '0.2.0')
   const rewritten = await readFile(paths.envFile, 'utf8')
-  assert.match(rewritten, /NASSAV_XVIDEO_DIR="E:\/xvideos"/)
+  assert.ok(rewritten.includes(`NASSAV_XVIDEO_DIR="${xvideoDir}"`))
 })
 
 test('resolves external dataRoot for import and validates database file', async () => {

@@ -40,7 +40,11 @@ def filename_media_identity(relative: str) -> tuple[str, str, int]:
     matched = _FILENAME.fullmatch(stem)
     if not matched:
         return "", "", 0
-    return matched.group("account"), matched.group("tweet"), int(matched.group("serial"))
+    return (
+        matched.group("account"),
+        matched.group("tweet"),
+        int(matched.group("serial")),
+    )
 
 
 def filename_identity(relative: str) -> tuple[str, str]:

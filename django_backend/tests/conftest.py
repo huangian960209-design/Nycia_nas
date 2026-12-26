@@ -5,18 +5,35 @@ import pytest
 from nassav.models import Actor, AVResource
 
 
+@pytest.fixture
+def closed_native_outputs(monkeypatch):
+    """The fake CLI closes each file before signalling its heartbeat."""
+    import os
+
+    if os.name != "nt":
+        from nassav.subtitles import checkpoints, recognition_recovery
+
+        # POSIX cannot check Win32 sharing modes. Keep the real JSON validation.
+        def read_closed(path, *, running):
+            return checkpoints.read_json(path)
+
+        monkeypatch.setattr(recognition_recovery, "read_json", read_closed)
+
+
 @pytest.fixture(scope="session", autouse=True)
-def isolated_test_cache():
+def isolated_test_settings():
     """Tests must never clear the desktop Redis cache or task database."""
     from django.test import override_settings
 
     with override_settings(
+        # Only for disposable test accounts. Keep real login and password checks.
+        PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"],
         CACHES={
             "default": {
                 "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
                 "LOCATION": "nassav-test-cache",
             }
-        }
+        },
     ):
         yield
 

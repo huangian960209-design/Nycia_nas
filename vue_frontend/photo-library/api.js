@@ -24,8 +24,7 @@ async function request(path = '', { method = 'GET', body, signal } = {}) {
 
 export const photoApi = {
   list: (params, signal) => request(`?${new URLSearchParams(params)}`, { signal }),
-  listPosts: (params = {}, signal) =>
-    request(`/posts?${new URLSearchParams(params)}`, { signal }),
+  listPosts: (params = {}, signal) => request(`/posts?${new URLSearchParams(params)}`, { signal }),
   upload: (file) => {
     const body = new FormData()
     body.append('file', file)

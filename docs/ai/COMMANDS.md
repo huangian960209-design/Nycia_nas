@@ -3,23 +3,23 @@
 命令按工作目录执行；Windows 使用 PowerShell。依赖已安装时不要为普通文档修改重新安装或升级环境。
 本页提供导航，不自动启动服务、迁移数据库、运行修复脚本或访问真实外站。
 
-| 工作目录          | 命令                                                                                                   | 用途                                                                                                               |
-| ----------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| 仓库根            | `git status --short`、`git diff --stat`                                                                | 确认已有变更与任务范围；大量变更时限制到目标路径                                                                   |
-| 仓库根            | `pre-commit run -a`                                                                                    | 必须执行的全仓检查；可能自动格式化，运行后复查差异                                                                 |
-| `django_backend/` | `uv run pytest tests/test_playback_progress.py -v`                                                     | 定向测试示例，替换为目标模块测试                                                                                   |
-| `django_backend/` | `uv run pytest tests/ -v`                                                                              | 完整后端测试；仅后端修改时优先补充                                                                                 |
-| `django_backend/` | `uv run --extra mcp pytest tests/ -v`                                                                  | 含可选 MCP 的完整验收，需相应依赖                                                                                  |
-| `django_backend/` | `uv run python -m compileall -q nassav django_project manage.py`                                       | 编译检查，与本地 hook 一致                                                                                         |
-| `vue_frontend/`   | `pnpm run lint`、`pnpm run lint:fix`                                                                   | ESLint 检查 / 自动修复；遵循子项目要求并复查修改                                                                   |
-| `vue_frontend/`   | `node --test tests/playback-progress.test.js`                                                          | 定向前端测试示例                                                                                                   |
-| `vue_frontend/`   | `pnpm run test`                                                                                        | 执行 `tests/*.test.js`；不包含 `.test.ts`                                                                          |
-| `vue_frontend/`   | `pnpm run build`、`pnpm run check`                                                                     | 由 `current-frontend.mjs` 建置唯一正式前端（保留版側邊欄宿主 + 首頁資訊流 + 照片庫 + 洞察）/ lint + JS 測試 + 建置 |
-| `vue_frontend/`   | `corepack pnpm run build:insights`                                                                     | 仅构建新版桌面的洞察增量模块，不替换现有侧边栏                                                                     |
-| 仓库根            | `node desktop/scripts/install-insights-addon.mjs`、`node desktop/scripts/install-insights-backend.mjs` | 默认仅检查；`--apply` 更新工作区打包副本，`--target` 指定已安装副本；见 `docs/desktop-insights.md`                 |
-| `desktop/`        | `corepack pnpm run test`、`corepack pnpm run typecheck`                                                | 桌面测试与类型检查                                                                                                 |
-| `desktop/`        | `corepack pnpm run check`                                                                              | 桌面 lint、测试、类型与构建                                                                                        |
-| `desktop/`        | `corepack pnpm run sync:shell`、`corepack pnpm run dist:win:fast`                                      | 快速同步 `app.asar`（~3 秒）與跳過高壓縮的快速 Windows 打包                                                        |
+| 工作目录          | 命令                                                                                                   | 用途                                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| 仓库根            | `git status --short`、`git diff --stat`                                                                | 确认已有变更与任务范围；大量变更时限制到目标路径                                                                      |
+| 仓库根            | `pre-commit run -a`                                                                                    | 必须执行的全仓检查；可能自动格式化，运行后复查差异                                                                    |
+| `django_backend/` | `uv run pytest tests/test_playback_progress.py -v`                                                     | 定向测试示例，替换为目标模块测试                                                                                      |
+| `django_backend/` | `uv run pytest tests/ -v`                                                                              | 完整后端测试；仅后端修改时优先补充                                                                                    |
+| `django_backend/` | `uv run --extra mcp pytest tests/ -v`                                                                  | 含可选 MCP 的完整验收，需相应依赖                                                                                     |
+| `django_backend/` | `uv run python -m compileall -q nassav django_project manage.py`                                       | 编译检查，与本地 hook 一致                                                                                            |
+| `vue_frontend/`   | `pnpm run lint`、`pnpm run lint:fix`                                                                   | ESLint 检查 / 自动修复；遵循子项目要求并复查修改                                                                      |
+| `vue_frontend/`   | `node --test tests/playback-progress.test.js`                                                          | 定向前端测试示例                                                                                                      |
+| `vue_frontend/`   | `pnpm run test`                                                                                        | Node 22.13+ 执行 `tests/*.test.js` 和 `tests/*.test.ts`                                                               |
+| `vue_frontend/`   | `pnpm run build`、`pnpm run check`                                                                     | 由 `current-frontend.mjs` 建置唯一正式前端（保留版側邊欄宿主 + 首頁資訊流 + 照片庫 + 洞察）/ lint + JS/TS 測試 + 建置 |
+| `vue_frontend/`   | `corepack pnpm run build:insights`                                                                     | 仅构建新版桌面的洞察增量模块，不替换现有侧边栏                                                                        |
+| 仓库根            | `node desktop/scripts/install-insights-addon.mjs`、`node desktop/scripts/install-insights-backend.mjs` | 默认仅检查；`--apply` 更新工作区打包副本，`--target` 指定已安装副本；见 `docs/desktop-insights.md`                    |
+| `desktop/`        | `corepack pnpm run test`、`corepack pnpm run typecheck`                                                | 桌面测试与类型检查                                                                                                    |
+| `desktop/`        | `corepack pnpm run check`                                                                              | 桌面 lint、测试、类型与构建                                                                                           |
+| `desktop/`        | `corepack pnpm run sync:shell`、`corepack pnpm run dist:win:fast`                                      | 快速同步 `app.asar`（~3 秒）與跳過高壓縮的快速 Windows 打包                                                           |
 
 ## 运行与故障定位
 

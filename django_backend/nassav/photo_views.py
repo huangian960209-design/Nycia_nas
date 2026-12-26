@@ -115,7 +115,11 @@ class PhotoDetailView(SchemaAPIView):
                 photo.is_favorite = payload["is_favorite"]
             if "rating" in payload:
                 rating = payload["rating"]
-                if isinstance(rating, bool) or not isinstance(rating, int) or not 0 <= rating <= 4:
+                if (
+                    isinstance(rating, bool)
+                    or not isinstance(rating, int)
+                    or not 0 <= rating <= 4
+                ):
                     raise ValueError("評分必須為 0–4 的整數")
                 photo.rating = rating
         except ValueError as exc:

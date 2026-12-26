@@ -1833,9 +1833,9 @@ curl -i -H 'If-None-Match: "123abc"' "http://<host>/nassav/api/resource/cover?av
 | 方法   | 路徑（相對 `/nassav/api`）          | 行為                                                                                                                                                        |
 | ------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GET    | `/photos`                           | `page`、`page_size`（最多 100）、`search`、`tag`、`album`、`favorite=true`、`recent=true`、`sort=newest/oldest/title/random`；data 包含 items、tags、albums |
-| GET    | `/photos/posts`                     | 分組後的照片及照片／影片混合貼文；支援 `page`、`page_size`、`favorite=true`、`min_rating`、`sort=newest/random`、`seed` |
-| POST   | `/photos`                           | multipart 欄位 `file`，驗證圖片、建立副本及縮圖；SHA-256 重複回傳既有照片 |
-| PATCH  | `/photos/{uuid}`                    | 更新 title、tags、albums、is_favorite、rating（0–4 整數）；標籤及相簿最多各 30 個、各 50 字 |
+| GET    | `/photos/posts`                     | 分組後的照片及照片／影片混合貼文；支援 `page`、`page_size`、`favorite=true`、`min_rating`、`sort=newest/random`、`seed`                                     |
+| POST   | `/photos`                           | multipart 欄位 `file`，驗證圖片、建立副本及縮圖；SHA-256 重複回傳既有照片                                                                                   |
+| PATCH  | `/photos/{uuid}`                    | 更新 title、tags、albums、is_favorite、rating（0–4 整數）；標籤及相簿最多各 30 個、各 50 字                                                                 |
 | DELETE | `/photos/{uuid}`                    | 刪除庫內副本與縮圖、保留下載來源原檔                                                                                                                        |
 | POST   | `/photos/{uuid}/viewed`             | 記錄最近瀏覽時間並遞增次數                                                                                                                                  |
 | GET    | `/photos/{uuid}/image`              | 登入後存取原始圖片，private/no-store                                                                                                                        |

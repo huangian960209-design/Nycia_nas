@@ -268,7 +268,8 @@ export function createSavedQueueEditorSetup({
       }
     }
 
-    const summaryText = () => `共 ${draftItems.value.length} 部作品 · ${totalSegmentCount.value} 個區段`
+    const summaryText = () =>
+      `共 ${draftItems.value.length} 部作品 · ${totalSegmentCount.value} 個區段`
 
     return () =>
       h(Teleport, { to: 'body' }, [
@@ -294,7 +295,11 @@ export function createSavedQueueEditorSetup({
                   [
                     h('header', { class: 'sqe-header' }, [
                       h('div', { class: 'sqe-header-text' }, [
-                        h('h2', { id: 'saved-queue-editor-title', class: 'sqe-title' }, '編輯收藏佇列'),
+                        h(
+                          'h2',
+                          { id: 'saved-queue-editor-title', class: 'sqe-title' },
+                          '編輯收藏佇列'
+                        ),
                         h('p', { class: 'sqe-subtitle' }, summaryText()),
                       ]),
                       h(
@@ -402,16 +407,17 @@ export function createSavedQueueEditorSetup({
                                     'button',
                                     {
                                       type: 'button',
-                                      class: [
-                                        'sqe-count-btn',
-                                        hasSegs ? 'sqe-count-btn--has' : '',
-                                      ],
+                                      class: ['sqe-count-btn', hasSegs ? 'sqe-count-btn--has' : ''],
                                       'data-liquid-glass': 'off',
                                       'aria-expanded': String(isExpanded),
                                       onClick: () => toggleExpand(item.id),
                                     },
                                     [
-                                      h('span', null, hasSegs ? `${item.segmentRows.length} 段` : '整部'),
+                                      h(
+                                        'span',
+                                        null,
+                                        hasSegs ? `${item.segmentRows.length} 段` : '整部'
+                                      ),
                                       svgIcon(
                                         h,
                                         `sqe-chevron${isExpanded ? ' sqe-chevron--open' : ''}`,
@@ -518,7 +524,11 @@ export function createSavedQueueEditorSetup({
                                                 'li',
                                                 { key: rowIndex, class: 'sqe-seg-row' },
                                                 [
-                                                  h('span', { class: 'sqe-seg-num' }, `#${rowIndex + 1}`),
+                                                  h(
+                                                    'span',
+                                                    { class: 'sqe-seg-num' },
+                                                    `#${rowIndex + 1}`
+                                                  ),
                                                   h('input', {
                                                     type: 'text',
                                                     placeholder: '0:00',
@@ -534,7 +544,10 @@ export function createSavedQueueEditorSetup({
                                                   }),
                                                   h(
                                                     'span',
-                                                    { class: 'sqe-seg-dash', 'aria-hidden': 'true' },
+                                                    {
+                                                      class: 'sqe-seg-dash',
+                                                      'aria-hidden': 'true',
+                                                    },
                                                     '—'
                                                   ),
                                                   h('input', {

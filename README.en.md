@@ -49,43 +49,43 @@ An AI-powered, self-hosted personal media management platform (formerly NASSAV)
 
 ## Core Features
 
-| Module                                    | Highlights                                                                                                                                                                                                                                                                                                |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Nyxia v3 & Liquid Glass UI**            | Brand v3 visual system, optional **Liquid Glass** mode with WebGL/CSS fallback, animated route and tab transitions, modern sidebar host, Home Feed carousel, and the built-in Focus Training module.                                                                                                      |
+| Module                                    | Highlights                                                                                                                                                                                                                                                                                                      |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Nyxia v3 & Liquid Glass UI**            | Brand v3 visual system, optional **Liquid Glass** mode with WebGL/CSS fallback, animated route and tab transitions, modern sidebar host, Home Feed carousel, and the built-in Focus Training module.                                                                                                            |
 | **Local AI Subtitle System (Phase 6)**    | Windows local Whisper ASR (`turbo`, standalone CUDA verification & device reporting, GPU memory budget & staging), multi-language recognition, Chinese correction, contextual segment translation (Ollama `hy-mt3` / local models), pause/resume/cancel job control at safe boundaries, and speaker dictionary. |
-| **Unified Playback & Media Experience**   | New `UnifiedPlayerControls` and `UnifiedSeekBar`, subtitle controls bridge, Theater and Quad Theater modes, Saved Playback Queue Preset Editor, Playback Wall with filter wheel, Downloaded Reel feed, star ratings, and timestamped notes.                                                             |
-| **Insights Universe & Annual Replay**     | Local rule-based interactive **Insights Universe** (WebGL/2D renderer), Annual Replay & **Cinema Player**, segment heatmaps, preference breakdowns, and achievements—paired with a multi-strategy recommendation engine, feedback learning, and blocklists.                                                 |
-| **Photo Library & X Video Library**       | Dedicated Photo Library (`/photos`) with post grouping (Migration `0047`), 4-column masonry gallery, albums, and favorites; X (Twitter) video library with sidecar metadata and the rebranded **Nyxia Media Harvest** Chrome extension.                                                                   |
-| **Cross-Device, Desktop & Read-Only MCP** | Multi-source scraping (Byparr browser-fetch layer) & Celery async downloads; Docker-free Electron Windows desktop app (6-stage splash & local gateway), Docker Compose, PWA + WebRTC P2P remote access, and a dedicated Bearer-token read-only Streamable HTTP MCP server.                                 |
+| **Unified Playback & Media Experience**   | New `UnifiedPlayerControls` and `UnifiedSeekBar`, subtitle controls bridge, Theater and Quad Theater modes, Saved Playback Queue Preset Editor, Playback Wall with filter wheel, Downloaded Reel feed, star ratings, and timestamped notes.                                                                     |
+| **Insights Universe & Annual Replay**     | Local rule-based interactive **Insights Universe** (WebGL/2D renderer), Annual Replay & **Cinema Player**, segment heatmaps, preference breakdowns, and achievements—paired with a multi-strategy recommendation engine, feedback learning, and blocklists.                                                     |
+| **Photo Library & X Video Library**       | Dedicated Photo Library (`/photos`) with post grouping (Migration `0047`), 4-column masonry gallery, albums, and favorites; X (Twitter) video library with sidecar metadata and the rebranded **Nyxia Media Harvest** Chrome extension.                                                                         |
+| **Cross-Device, Desktop & Read-Only MCP** | Multi-source scraping (Byparr browser-fetch layer) & Celery async downloads; Docker-free Electron Windows desktop app (6-stage splash & local gateway), Docker Compose, PWA + WebRTC P2P remote access, and a dedicated Bearer-token read-only Streamable HTTP MCP server.                                      |
 
 ---
 
 ## Interface Preview
 
-| Resource Library & Filtering                                                       | Resource Detail & Unified Playback                                                               |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| ![Resource Library](vue_frontend/public/preview/resource.png)                      | ![Resource Detail](vue_frontend/public/preview/resourceDetail.png)                               |
-| Advanced search syntax, region/status filters, randomizer wheel, and batch actions | Unified player and seek bar, favorite/watched toggles, star ratings, and timestamped notes       |
+| Resource Library & Filtering                                                       | Resource Detail & Unified Playback                                                         |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| ![Resource Library](vue_frontend/public/preview/resource.png)                      | ![Resource Detail](vue_frontend/public/preview/resourceDetail.png)                         |
+| Advanced search syntax, region/status filters, randomizer wheel, and batch actions | Unified player and seek bar, favorite/watched toggles, star ratings, and timestamped notes |
 
-| Local AI Subtitle Center                                                               | Playback Wall & Filter Wheel (`/wall`)                                                       |
-| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| ![Local AI Subtitles](vue_frontend/public/preview/subtitles.png)                       | ![Playback Wall](vue_frontend/public/preview/wall.png)                                       |
-| Multi-language ASR, quality presets, GPU scheduling, pause/resume, and smart segment   | Multi-tile visual browser for downloaded videos with search, wheel picker, shuffle, and zoom |
+| Local AI Subtitle Center                                                             | Playback Wall & Filter Wheel (`/wall`)                                                       |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| ![Local AI Subtitles](vue_frontend/public/preview/subtitles.png)                     | ![Playback Wall](vue_frontend/public/preview/wall.png)                                       |
+| Multi-language ASR, quality presets, GPU scheduling, pause/resume, and smart segment | Multi-tile visual browser for downloaded videos with search, wheel picker, shuffle, and zoom |
 
-| Actors Library & Filters                                                           | Custom Collections & Saved Queues                                                     |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| ![Actors Library](vue_frontend/public/preview/actors.png)                          | ![Collections](vue_frontend/public/preview/collections.png)                           |
-| Sort by count or name with cup size, age, and height filters plus optional avatars | Synced work/highlight collections and the saved playback queue preset editor          |
+| Actors Library & Filters                                                           | Custom Collections & Saved Queues                                            |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| ![Actors Library](vue_frontend/public/preview/actors.png)                          | ![Collections](vue_frontend/public/preview/collections.png)                  |
+| Sort by count or name with cup size, age, and height filters plus optional avatars | Synced work/highlight collections and the saved playback queue preset editor |
 
 | Viewing Insights Universe & Replay                                               | Personalized Recommendations (`/recommendations`)                                             |
 | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | ![Viewing Insights](vue_frontend/public/preview/insights.png)                    | ![Recommendations](vue_frontend/public/preview/recommendations.png)                           |
 | Effective watch time, Insights Universe star map, and Annual Replay CinemaPlayer | Tunable seed/actor/genre preference weights, external refresh, and feedback/blocklist metrics |
 
-| Photo Library (`/photos`)                                                     | Batch Resource Import (`/add`)                                                                    |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| ![Photo Library](vue_frontend/public/preview/photos.png)                      | ![Batch Import](vue_frontend/public/preview/addResource.png)                                      |
-| Post-grouped masonry gallery with All Photos, Favorites, Albums, and Recent   | Single or batch AVID entry with auto-dedup, keyboard shortcuts, region tags, and source selection |
+| Photo Library (`/photos`)                                                   | Batch Resource Import (`/add`)                                                                    |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| ![Photo Library](vue_frontend/public/preview/photos.png)                    | ![Batch Import](vue_frontend/public/preview/addResource.png)                                      |
+| Post-grouped masonry gallery with All Photos, Favorites, Albums, and Recent | Single or batch AVID entry with auto-dedup, keyboard shortcuts, region tags, and source selection |
 
 | Download & Task Queue                                               | System Settings, Liquid Glass & Remote Access                                                |
 | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
@@ -185,12 +185,12 @@ flowchart LR
     Workers --> DB
 ```
 
-| Layer               | Stack                                                                                                                 |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| **Backend & Async** | Python `>=3.12` (`uv`) · Django · DRF · Channels (Daphne / Uvicorn) · Celery · Redis · `curl-cffi` · Byparr 3.0.4     |
-| **Frontend & PWA**  | Vue 3 · Vite 5 · Pinia · Vue Router · Axios · Tailwind CSS v4 (`pnpm`) · WebGL Liquid Glass · PWA Service Worker      |
-| **Desktop & P2P**   | Electron 38 · TypeScript · Node.js `>=22` · WebRTC DataChannel · Cloudflare Workers + Durable Objects                 |
-| **Data & Local AI** | SQLite WAL (default) · PostgreSQL `psycopg` (opt) · Whisper (`turbo`) · Ollama · FFmpeg · `N_m3u8DL-RE` · MCP SDK     |
+| Layer               | Stack                                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| **Backend & Async** | Python `>=3.12` (`uv`) · Django · DRF · Channels (Daphne / Uvicorn) · Celery · Redis · `curl-cffi` · Byparr 3.0.4 |
+| **Frontend & PWA**  | Vue 3 · Vite 5 · Pinia · Vue Router · Axios · Tailwind CSS v4 (`pnpm`) · WebGL Liquid Glass · PWA Service Worker  |
+| **Desktop & P2P**   | Electron 38 · TypeScript · Node.js `>=22` · WebRTC DataChannel · Cloudflare Workers + Durable Objects             |
+| **Data & Local AI** | SQLite WAL (default) · PostgreSQL `psycopg` (opt) · Whisper (`turbo`) · Ollama · FFmpeg · `N_m3u8DL-RE` · MCP SDK |
 
 ---
 
@@ -219,11 +219,11 @@ See [ROADMAP.md](ROADMAP.md) for upcoming milestones and [CHANGELOG.md](CHANGELO
 
 Browse the full documentation index at **[docs/index.md](docs/index.md)**:
 
-| Audience                  | Key Guides                                                                                                                                                                                                                                                                                                                                       |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Audience                  | Key Guides                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Users**                 | [Windows Desktop](docs/desktop-windows.md) · [Remote Access User Guide](docs/remote-access-user-guide.md) · [Local AI Subtitles](django_backend/doc/subtitles.md) · [Subtitle Center UI](docs/subtitle-center.md) · [Viewing Insights](django_backend/doc/video-insights.md) · [Photo Library](docs/photo-library.md) · [Extension Download](docs/media-harvest-download.md) |
-| **Operators / Deploys**   | [Compose Deployment](django_backend/doc/compose-deployment.md) · [Windows Local Dev](docs/local-dev-windows.md) · [Config Contract](django_backend/doc/configuration-contract.md) · [Proxy Routing](django_backend/doc/proxy-routing.md) · [Database & Backups](django_backend/doc/database.md) · [PWA Setup](docs/pwa.md) · [Project Quality](docs/project-quality.md) |
-| **Developers / AI Tools** | [Backend README](django_backend/README.md) · [Frontend README](vue_frontend/README.md) · [Remote Access Deploy](remote-access/README.md) · [API Interface](django_backend/doc/interface.md) · [MCP Connector](django_backend/doc/mcp-connector.md) · [Agent Rules (AGENTS.md)](AGENTS.md) · [AI Index](docs/ai/README.md)                          |
+| **Operators / Deploys**   | [Compose Deployment](django_backend/doc/compose-deployment.md) · [Windows Local Dev](docs/local-dev-windows.md) · [Config Contract](django_backend/doc/configuration-contract.md) · [Proxy Routing](django_backend/doc/proxy-routing.md) · [Database & Backups](django_backend/doc/database.md) · [PWA Setup](docs/pwa.md) · [Project Quality](docs/project-quality.md)      |
+| **Developers / AI Tools** | [Backend README](django_backend/README.md) · [Frontend README](vue_frontend/README.md) · [Remote Access Deploy](remote-access/README.md) · [API Interface](django_backend/doc/interface.md) · [MCP Connector](django_backend/doc/mcp-connector.md) · [Agent Rules (AGENTS.md)](AGENTS.md) · [AI Index](docs/ai/README.md)                                                    |
 
 ---
 

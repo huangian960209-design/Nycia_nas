@@ -5,6 +5,21 @@ import pytest
 from nassav.models import Actor, AVResource
 
 
+@pytest.fixture
+def closed_native_outputs(monkeypatch):
+    """The fake CLI closes each file before signalling its heartbeat."""
+    import os
+
+    if os.name != "nt":
+        from nassav.subtitles import checkpoints, recognition_recovery
+
+        # POSIX cannot check Win32 sharing modes. Keep the real JSON validation.
+        def read_closed(path, *, running):
+            return checkpoints.read_json(path)
+
+        monkeypatch.setattr(recognition_recovery, "read_json", read_closed)
+
+
 @pytest.fixture(scope="session", autouse=True)
 def isolated_test_cache():
     """Tests must never clear the desktop Redis cache or task database."""

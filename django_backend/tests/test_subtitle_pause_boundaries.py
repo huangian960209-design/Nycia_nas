@@ -80,7 +80,7 @@ def test_pause_while_waiting_avoids_inference(tmp_path):
         translate(item, stop)
 
 
-def test_native_pause_waits_for_complete_checkpoint_and_resumes_only_missing(tmp_path):
+def test_native_pause_waits_for_complete_checkpoint_and_resumes_only_missing(tmp_path, closed_native_outputs):
     names = ["island-00000.wav", "island-00001.wav"]
     for name in ["whisper.exe", "model.bin", *names]:
         (tmp_path / name).write_bytes(name.encode())

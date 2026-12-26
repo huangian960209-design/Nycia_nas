@@ -153,6 +153,8 @@ def test_identity_failure_cannot_fall_back_to_different_shared_model(
     def reject(*args):
         raise model_runtime.ModelIdentityError("changed identity")
 
+    # Exercise the owned-runtime path without changing pathlib's platform.
+    monkeypatch.setattr(model_runtime, "os", SimpleNamespace(name="nt"))
     monkeypatch.setattr(model_runtime, "prepare_catalog", reject)
     with pytest.raises(model_runtime.ModelIdentityError, match="changed identity"):
         runtime.open(MODEL, "identity", lambda: False)

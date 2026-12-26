@@ -172,13 +172,17 @@ def test_watch_signature_preserves_read_errors(tmp_path, monkeypatch):
         return original_stat(path, follow_symlinks=follow_symlinks)
 
     monkeypatch.setattr(Path, "stat", denied_stat)
-    try:
-        clip.is_file()
-    except PermissionError:
-        with pytest.raises(PermissionError):
-            _signature(tmp_path)
-    else:
-        assert _signature(tmp_path) == ()
+    # Windows may answer is_file() without calling the patched stat().
+    original_is_file = Path.is_file
+
+    def denied_file(path):
+        if path == clip:
+            raise PermissionError(errno.EACCES, "unreadable")
+        return original_is_file(path)
+
+    monkeypatch.setattr(Path, "is_file", denied_file)
+    with pytest.raises(PermissionError):
+        _signature(tmp_path)
 
 
 def test_watch_signature_does_not_report_transient_read_failure_as_removal(

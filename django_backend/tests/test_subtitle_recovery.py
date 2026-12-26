@@ -208,7 +208,7 @@ def test_resume_counts_verified_windows_before_new_inference(native, tmp_path):
 
 
 def test_mid_batch_cancel_saves_only_complete_valid_windows_and_resumes_pending(
-    native, tmp_path
+    native, tmp_path, closed_native_outputs
 ):
     old, exe, model, _ = native
     engine = SimpleNamespace(**vars(old))

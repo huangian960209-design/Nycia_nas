@@ -33,7 +33,7 @@ def isolated_test_settings():
                 "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
                 "LOCATION": "nassav-test-cache",
             }
-        }
+        },
     ):
         yield
 

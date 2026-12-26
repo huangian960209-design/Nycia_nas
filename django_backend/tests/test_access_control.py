@@ -145,7 +145,7 @@ def test_task_websocket_rejects_anonymous_and_cross_origin(monkeypatch, ws_heade
             )
             connected, _ = await communicator.connect()
             assert not connected
-            await communicator.wait()
+            await communicator.disconnect()
         communicator = WebsocketCommunicator(
             application, "/nassav/ws/tasks/", headers=ws_headers
         )
@@ -194,7 +194,7 @@ def test_revoked_session_cannot_receive_task_events(monkeypatch, ws_headers, cli
         closing = await communicator.receive_output(timeout=1)
         assert closing["type"] == "websocket.close"
         assert closing["code"] == 4401
-        await communicator.wait()
+        await communicator.disconnect()
 
     asyncio.run(run())
 

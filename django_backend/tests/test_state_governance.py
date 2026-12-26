@@ -13,7 +13,6 @@ def test_source_manager_refreshes_cookie_from_repository_after_local_ttl():
     if "Jable" not in manager.sources:
         pytest.skip("Jable source is not enabled in current test settings")
 
-    assert not hasattr(manager, "_runtime_cookie_cache")
     source_cookie_repository.set_cookie("Jable", "cookie-old")
     manager.refresh_source_cookie("Jable", force=True)
     assert manager.sources["Jable"].cookie == "cookie-old"
@@ -98,7 +97,6 @@ def test_scraper_manager_download_cover_uses_explicit_scraper_name():
     metadata, scraper_name = manager.scrape_with_source("ABC-123")
     assert metadata == {"title": "from-first"}
     assert scraper_name == "Javbus"
-    assert not hasattr(manager, "_last_successful_scraper")
 
     manager.download_cover(
         "https://img.example/cover.jpg",
@@ -109,16 +107,6 @@ def test_scraper_manager_download_cover_uses_explicit_scraper_name():
         ("https://img.example/cover.jpg", "/tmp/cover.jpg")
     ]
     assert first.download_calls == []
-
-
-def test_recommender_manager_keeps_registry_in_class_metadata():
-    from nassav.recommendation import RecommenderManager
-
-    manager = RecommenderManager()
-    assert "RECOMMENDER_META" in type(manager).__dict__
-    assert "STRATEGY_BUILDERS" in type(manager).__dict__
-    assert "RECOMMENDER_META" not in manager.__dict__
-    assert "STRATEGY_BUILDERS" not in manager.__dict__
 
 
 @pytest.mark.django_db

@@ -201,9 +201,9 @@ uv run pytest tests/test_database_configuration.py -q
 #### 9. test_javbus_actor_parsing.py
 
 - **功能**: 测试 Javbus 女优名解析（防止括号内容被截断）
-- **覆盖**: 从 img title 属性提取完整女优名
+- **覆盖**: 从 img title 属性提取完整姓名、头像 URL 和元数据
 - **运行**: `uv run pytest tests/test_javbus_actor_parsing.py -v`
-- **fixtures**: `javbus_html_content`, `javbus_scraper`
+- 使用内嵌 HTML，不需要本机样本或外站。
 
 #### 10. test_fix_actor_names.py
 
@@ -211,11 +211,11 @@ uv run pytest tests/test_database_configuration.py -q
 - **覆盖**: 判断演员名是否被截断（括号匹配检测）
 - **运行**: `uv run pytest tests/test_fix_actor_names.py -v`
 
-#### 11. test_actor_avatar_extraction.py
+#### 11. test_javbus_cover_extraction.py
 
-- **功能**: 测试演员头像 URL 提取
+- **功能**: 使用合成 HTML 验证封面相对与绝对 URL
 - **类型**: 纯单元测试，不依赖数据库
-- **运行**: `uv run pytest tests/test_actor_avatar_extraction.py -v`
+- **运行**: `uv run pytest tests/test_javbus_cover_extraction.py -v`
 
 #### 12. test_user_settings.py
 
